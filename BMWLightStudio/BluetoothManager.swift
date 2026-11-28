@@ -510,4 +510,3 @@ extension BluetoothManager: CBPeripheralDelegate {
             obdLog.append("Ошибка TX: \(error.localizedDescription)")
         }
     }
-}
