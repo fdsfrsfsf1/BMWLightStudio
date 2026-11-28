@@ -340,7 +340,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         obdWriteCharacteristic = nil
         obdNotifyCharacteristic = nil
 
-        elm.reset()
+        responseBuffer = ""
 
         gattDetails.removeAll()
 
