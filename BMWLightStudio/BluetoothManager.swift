@@ -274,7 +274,8 @@ extension BluetoothManager: CBCentralManagerDelegate {
         obdTestRunning = false
 
         connectedPeripheral = nil
-        obdWriteCharacteristic = nilobdNotifyCharacteristic = nil
+        obdWriteCharacteristic = nil
+        obdNotifyCharacteristic = nil
 
         gattDetails.removeAll()
 
