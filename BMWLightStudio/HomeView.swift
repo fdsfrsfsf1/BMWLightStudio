@@ -691,4 +691,41 @@ struct LightShowEditorView: View {
         isPlaying = false
         activeStepID = nil
     }
+    // MARK: - Сохранение сценария
+
+private func saveScenario() {
+    let scenario = SavedLightShow(
+        steps: steps,
+        speed: speed,
+        repeats: repeats
+    )
+
+    guard let data = try? JSONEncoder().encode(scenario) else {
+        saveStatus = "Ошибка сохранения"
+        return
+    }
+
+    UserDefaults.standard.set(data, forKey: saveKey)
+    saveStatus = "Сценарий сохранён"
+}
+
+private func loadScenario() {
+    guard let data = UserDefaults.standard.data(forKey: saveKey) else {
+        saveScenario()
+        return
+    }
+
+    guard let scenario = try? JSONDecoder().decode(
+        SavedLightShow.self,
+        from: data
+    ) else {
+        saveStatus = "Ошибка загрузки"
+        return
+    }
+
+    steps = scenario.steps
+    speed = scenario.speed
+    repeats = scenario.repeats
+    saveStatus = "Сценарий загружен"
+}
 }
