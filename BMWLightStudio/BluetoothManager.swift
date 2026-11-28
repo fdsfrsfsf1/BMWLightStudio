@@ -261,8 +261,14 @@ final class BluetoothManager: NSObject, ObservableObject {
             return
         }
 
+        guard let profile = selectedProfile else {
+            obdLog.append("Ошибка: сначала выбери BMW-протокол")
+            return
+        }
+
         obdTestRunning = true
-        obdLog.append("Начинаю проверку ELM327…")
+        obdLog.append("Начинаю проверку адаптера")
+        obdLog.append("Выбран профиль: \(profile.description)")
 
         let commands: [(String, UInt64)] = [
             ("ATZ", 5_000_000_000),
@@ -270,7 +276,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             ("ATL0", 3_000_000_000),
             ("ATS0", 3_000_000_000),
             ("ATH1", 3_000_000_000),
-            ("ATSP5", 5_000_000_000),
+            (profile.elmCommand, 5_000_000_000),
             ("ATDP", 3_000_000_000),
             ("ATDPN", 3_000_000_000),
             ("0100", 8_000_000_000)
@@ -305,9 +311,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 } else if properties.contains(.writeWithoutResponse) {
                     writeType = .withoutResponse
                 } else {
-                    self.obdLog.append(
-                        "Ошибка: характеристика не поддерживает запись"
-                    )
+                    self.obdLog.append("Ошибка: запись не поддерживается")
                     break
                 }
 
@@ -343,7 +347,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                     self.processOBDResponse(cleaned)
                 } else {
                     self.obdLog.append(
-                        "TIMEOUT: \(command) — не получен символ >"
+                        "TIMEOUT: \(command) — ответ не получен"
                     )
                 }
             }
@@ -351,6 +355,9 @@ final class BluetoothManager: NSObject, ObservableObject {
             self.obdTestRunning = false
             self.testTask = nil
             self.obdLog.append("Проверка завершена")
+            self.obdLog.append(
+                "Важно: результат 0100 проверяет стандартный OBD, не FRM"
+            )
         }
     }
 
