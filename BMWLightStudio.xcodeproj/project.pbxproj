@@ -4,7 +4,7 @@
   classes = {};
   objectVersion = 56;
   objects = {
-    A10000000000000000000001 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600;}; buildConfigurationList = A10000000000000000000008; compatibilityVersion = "Xcode 14.0"; mainGroup = A10000000000000000000002; productRefGroup = A10000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (A10000000000000000000005,);};
+    A10000000000000000000001 /* Project object */ = {isa = PBXProject; buildConfigurationList = A10000000000000000000016; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600;}; buildConfigurationList = A10000000000000000000008; compatibilityVersion = "Xcode 14.0"; mainGroup = A10000000000000000000002; productRefGroup = A10000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (A10000000000000000000005,);};
     A10000000000000000000002 /* Main group */ = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000004,); sourceTree = "<group>";};
     A10000000000000000000003 /* Sources */ = {isa = PBXGroup; children = (A10000000000000000000009, A1000000000000000000000A, A1000000000000000000000B, A10000000000000000000014,); path = BMWLightStudio; sourceTree = "<group>";};
     A10000000000000000000004 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000006,); name = Products; sourceTree = "<group>";};
@@ -22,6 +22,9 @@
     A1000000000000000000000D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000007, A10000000000000000000010, A10000000000000000000011, A10000000000000000000015,); runOnlyForDeploymentPostprocessing = 0;};
     A1000000000000000000000E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
     A1000000000000000000000F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+    A10000000000000000000016 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000017, A10000000000000000000018,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+    A10000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0;}; name = Debug;};
+    A10000000000000000000018 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0;}; name = Release;};
     A10000000000000000000012 = {isa = XCBuildConfiguration; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.example.BMWLightStudio; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Для поиска и подключения к адаптеру vLinker BM+."; INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Для обмена данными с автомобильным адаптером.";}; name = Debug;};
     A10000000000000000000013 = {isa = XCBuildConfiguration; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.example.BMWLightStudio; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Для поиска и подключения к адаптеру vLinker BM+."; INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Для обмена данными с автомобильным адаптером.";}; name = Release;};
   };
