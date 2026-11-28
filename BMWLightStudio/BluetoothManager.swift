@@ -193,34 +193,34 @@ final class BluetoothManager: NSObject, ObservableObject {
     // MARK: - Wait for ELM327 prompt
 
     private func waitForPrompt(
-    timeoutNanoseconds: UInt64
-) async -> String? {
+        timeoutNanoseconds: UInt64
+    ) async -> String? {
 
-    let start = DispatchTime.now().uptimeNanoseconds
+        let start = DispatchTime.now().uptimeNanoseconds
 
-    while !Task.isCancelled {
+        while !Task.isCancelled {
 
-        if let response = elm.takeCompletedResponse() {
-            return response
-        }
-
-        let elapsed = DispatchTime.now().uptimeNanoseconds - start
-
-        if elapsed >= timeoutNanoseconds {
-            let partial = elm.takePartialResponse()
-
-            if !partial.isEmpty {
-                obdLog.append("Частичный ответ: \(partial)")
+            if let response = elm.takeCompletedResponse() {
+                return response
             }
 
-            return nil
+            let elapsed = DispatchTime.now().uptimeNanoseconds - start
+
+            if elapsed >= timeoutNanoseconds {
+                let partial = elm.takePartialResponse()
+
+                if !partial.isEmpty {
+                    obdLog.append("Частичный ответ: \(partial)")
+                }
+
+                return nil
+            }
+
+            try? await Task.sleep(nanoseconds: 20_000_000)
         }
 
-        try? await Task.sleep(nanoseconds: 20_000_000)
-    }
-
-    elm.reset()
-    return nil
+        elm.reset()
+        return nil
             }
 
             let elapsed = DispatchTime.now().uptimeNanoseconds - start
