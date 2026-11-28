@@ -9,7 +9,12 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     headerView
                     ConnectionCard(bluetooth: bluetooth)
-                    menuView
+
+NavigationLink("ПЕРЕДНИЕ СТРОБОСКОПЫ") {
+    StrobeView()
+}
+
+menuView
                     footerView
                 }
                 .padding(20)
@@ -353,6 +358,56 @@ struct PlaceholderView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.background)
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+struct StrobeView: View {
+    @State private var isHolding = false
+
+    var body: some View {
+        VStack(spacing: 35) {
+            Spacer()
+
+            Image(systemName: "light.beacon.max.fill")
+                .font(.system(size: 75))
+                .foregroundStyle(isHolding ? .orange : .gray)
+
+            Text("FRONT STROBE")
+                .font(.title.bold())
+
+            Text("BMW E90 · FRM1")
+                .foregroundStyle(.secondary)
+
+            Text(isHolding ? "КНОПКА УДЕРЖИВАЕТСЯ" : "ГОТОВО")
+                .font(.caption)
+                .tracking(2)
+
+            Text("УПРАВЛЕНИЕ ФАРАМИ ПОКА НЕ ПОДКЛЮЧЕНО")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+
+            Spacer()
+
+            Text("УДЕРЖИВАЙ ДЛЯ ВСПЫШЕК")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .frame(height: 75)
+                .background(.white)
+                .foregroundStyle(.black)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .onLongPressGesture(
+                    minimumDuration: 0,
+                    pressing: { holding in
+                        isHolding = holding
+                    },
+                    perform: {}
+                )
+        }
+        .padding(25)
+        .background(.black)
+        .foregroundStyle(.white)
+        .preferredColorScheme(.dark)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
