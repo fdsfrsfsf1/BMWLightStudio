@@ -84,6 +84,30 @@ struct HomeView: View {
                 }
                 .padding(.top, 4)
             }
+            if bluetooth.isConnected {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("OBD / ELM327")
+                        .font(.caption.weight(.bold)).tracking(1)
+                        .foregroundStyle(.secondary)
+                    Text(bluetooth.obdReady ? "Канал 18F0 готов" : "Ожидание OBD-канала…")
+                        .font(.footnote)
+                        .foregroundStyle(bluetooth.obdReady ? .green : .secondary)
+                    Button("Проверить адаптер (ATI)") {
+                        bluetooth.identifyOBDAdapter()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!bluetooth.obdReady)
+                    Text("Отправляется только команда идентификации адаптера. Команды управления блоками автомобиля не отправляются.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                    ForEach(Array(bluetooth.obdLog.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(.top, 8)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

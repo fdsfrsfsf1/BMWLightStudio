@@ -1,11 +1,10 @@
-# BMW Light Studio
+# BMW Light Studio — Vgate OBD transport test
 
-SwiftUI starter project for BMW E90 (2006) with a dark minimal interface and BLE discovery scaffold for vLinker BM+.
+This version uses the GATT profile observed on the user's vLinker BM-IOS adapter:
 
-## Important
-- The current app is a UI/BLE discovery prototype only.
-- It does not send FRM coding or lighting-control commands.
-- Do not use any control as a real vehicle function until FRM communication is implemented and tested safely.
+- Service `18F0`
+- Notify / receive characteristic `2AF0`
+- Write / transmit characteristic `2AF1`
 
-## GitHub Actions
-The workflow `.github/workflows/build-ipa.yml` builds an unsigned iOS app on a macOS GitHub Actions runner and packages it as an unsigned IPA artifact. Download the artifact from the completed workflow run, then sign it with Sideloadly using your own Apple ID.
+Once notifications are enabled, the app offers one safe ELM identification request: `ATI\r`.
+It does not send ECU diagnostic, coding, or FRM control commands. A successful ATI response confirms the BLE-to-ELM transport only, not access to the BMW FRM module.
