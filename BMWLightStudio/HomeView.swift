@@ -413,3 +413,257 @@ struct StrobeView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+import SwiftUI
+
+enum LightElement: String, CaseIterable, Identifiable {
+    case leftAngel = "Левое ангельское кольцо"
+    case rightAngel = "Правое ангельское кольцо"
+    case leftFog = "Левая туманка"
+    case rightFog = "Правая туманка"
+    case leftTurn = "Левый поворотник"
+    case rightTurn = "Правый поворотник"
+    case lowBeam = "Ближний свет"
+    case highBeam = "Дальний свет"
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .leftAngel, .rightAngel: return "circle.circle"
+        case .leftFog, .rightFog: return "light.fog"
+        case .leftTurn, .rightTurn: return "arrow.left.arrow.right"
+        case .lowBeam: return "light.lowbeam"
+        case .highBeam: return "light.highbeam"
+        }
+    }
+}
+
+enum LightShowSpeed: String, CaseIterable, Identifiable {
+    case slow = "Медленная"
+    case medium = "Средняя"
+    case fast = "Быстрая"
+
+    var id: String { rawValue }
+
+    var duration: UInt64 {
+        switch self {
+        case .slow: return 1_000_000_000
+        case .medium: return 500_000_000
+        case .fast: return 200_000_000
+        }
+    }
+}
+
+struct LightShowStep: Identifiable {
+    let id = UUID()
+    var element: LightElement
+}
+
+struct LightShowEditorView: View {
+    @State private var steps: [LightShowStep] = [
+        LightShowStep(element: .leftAngel),
+        LightShowStep(element: .rightAngel),
+        LightShowStep(element: .leftFog),
+        LightShowStep(element: .rightFog),
+        LightShowStep(element: .leftTurn),
+        LightShowStep(element: .rightTurn)
+    ]
+
+    @State private var speed: LightShowSpeed = .medium
+    @State private var repeats = true
+    @State private var isPlaying = false
+    @State private var activeStepID: UUID?
+    @State private var playbackTask: Task<Void, Never>?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text("РЕДАКТОР СЦЕНАРИЕВ")
+                    .font(.title.bold())
+
+                Text("BMW E90 · FRM1")
+                    .foregroundStyle(.secondary)
+
+                VStack(spacing: 12) {
+                    Image(systemName: "light.beacon.max.fill")
+                        .font(.system(size: 45))
+                        .foregroundStyle(.orange)
+
+                    Text(activeElement?.rawValue ?? "Сценарий готов")
+                        .font(.headline)
+
+                    Text(isPlaying ? "ВОСПРОИЗВЕДЕНИЕ" : "ОЖИДАНИЕ")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(22)
+                .background(Color.white.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+
+                Text("ПОСЛЕДОВАТЕЛЬНОСТЬ")
+                    .font(.caption.bold())
+                    .tracking(1.5)
+
+                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                    HStack(spacing: 10) {
+                        Text(String(format: "%02d", index + 1))
+                            .foregroundStyle(.secondary)
+
+                        Image(systemName: step.element.symbol)
+                            .foregroundStyle(activeStepID == step.id ? .orange : .white)
+
+                        Text(step.element.rawValue)
+                            .font(.subheadline)
+
+                        Spacer()
+
+                        Button {
+                            moveStep(step, offset: -1)
+                        } label: {
+                            Image(systemName: "chevron.up")
+                        }
+                        .disabled(index == 0 || isPlaying)
+
+                        Button {
+                            moveStep(step, offset: 1)
+                        } label: {
+                            Image(systemName: "chevron.down")
+                        }
+                        .disabled(index == steps.count - 1 || isPlaying)
+                        Button {
+                            steps.removeAll { $0.id == step.id }
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
+                        .disabled(isPlaying)
+                    }
+                    .padding(13)
+                    .background(Color.white.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+
+                Menu {
+                    ForEach(LightElement.allCases) { element in
+                        Button(element.rawValue, systemImage: element.symbol) {
+                            if steps.count < 20 {
+                                steps.append(LightShowStep(element: element))
+                            }
+                        }
+                    }
+                } label: {
+                    Label("Добавить шаг", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                        .padding(14)
+                        .background(Color.white.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .disabled(isPlaying || steps.count >= 20)
+
+                Divider()
+
+                Text("СКОРОСТЬ")
+                    .font(.caption.bold())
+
+                Picker("Скорость", selection: $speed) {
+                    ForEach(LightShowSpeed.allCases) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(isPlaying)
+
+                Toggle("Повторять сценарий", isOn: $repeats)
+                    .tint(.orange)
+                    .disabled(isPlaying)
+
+                Button {
+                    if isPlaying {
+                        stopPlayback()
+                    } else {
+                        startPlayback()
+                    }
+                } label: {
+                    Label(
+                        isPlaying ? "ОСТАНОВИТЬ" : "ЗАПУСТИТЬ СЦЕНАРИЙ",
+                        systemImage: isPlaying ? "stop.fill" : "play.fill"
+                    )
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 58)
+                    .foregroundStyle(isPlaying ? .white : .black)
+                    .background(isPlaying ? Color.red : Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 15))
+                }
+                .disabled(steps.isEmpty)
+                
+                Text("Пока работает только экранный предпросмотр. Управление FRM1 ещё не подключено.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(20)
+        }
+        .background(Color.black)
+        .foregroundStyle(.white)
+        .preferredColorScheme(.dark)
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear {
+            stopPlayback()
+        }
+    }
+
+    private var activeElement: LightElement? {
+        steps.first { $0.id == activeStepID }?.element
+    }
+
+    private func moveStep(_ step: LightShowStep, offset: Int) {
+        guard let index = steps.firstIndex(where: { $0.id == step.id }) else {
+            return
+        }
+
+        let newIndex = index + offset
+
+        guard steps.indices.contains(newIndex) else { return }
+        steps.swapAt(index, newIndex)
+    }
+
+    private func startPlayback() {
+        guard !steps.isEmpty, !isPlaying else { return }
+
+        isPlaying = true
+        let sequence = steps
+        let delay = speed.duration
+        let shouldRepeat = repeats
+
+        playbackTask = Task {
+            repeat {
+                for step in sequence {
+                    if Task.isCancelled { return }
+
+                    await MainActor.run {
+                        activeStepID = step.id
+                    }
+
+                    try? await Task.sleep(nanoseconds: delay)
+
+                    if Task.isCancelled { return }
+                }
+            } while shouldRepeat && !Task.isCancelled
+
+            await MainActor.run {
+                isPlaying = false
+                activeStepID = nil
+                playbackTask = nil
+            }
+        }
+    }
+
+    private func stopPlayback() {
+        playbackTask?.cancel()
+        playbackTask = nil
+        isPlaying = false
+        activeStepID = nil
+    }
+}
