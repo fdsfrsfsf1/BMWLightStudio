@@ -1,0 +1,29 @@
+// !$*UTF8*$!
+{
+  archiveVersion = 1;
+  classes = {};
+  objectVersion = 56;
+  objects = {
+    A10000000000000000000001 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600;}; buildConfigurationList = A10000000000000000000008; compatibilityVersion = "Xcode 14.0"; mainGroup = A10000000000000000000002; productRefGroup = A10000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (A10000000000000000000005,);};
+    A10000000000000000000002 /* Main group */ = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000004,); sourceTree = "<group>";};
+    A10000000000000000000003 /* Sources */ = {isa = PBXGroup; children = (A10000000000000000000009, A1000000000000000000000A, A1000000000000000000000B, A10000000000000000000014,); path = BMWLightStudio; sourceTree = "<group>";};
+    A10000000000000000000004 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000006,); name = Products; sourceTree = "<group>";};
+    A10000000000000000000005 /* BMWLightStudio */ = {isa = PBXNativeTarget; buildConfigurationList = A1000000000000000000000C; buildPhases = (A1000000000000000000000D, A1000000000000000000000E, A1000000000000000000000F,); buildRules = (); dependencies = (); name = BMWLightStudio; productName = BMWLightStudio; productReference = A10000000000000000000006; productType = "com.apple.product-type.application";};
+    A10000000000000000000006 /* BMWLightStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BMWLightStudio.app; sourceTree = BUILT_PRODUCTS_DIR;};
+    A10000000000000000000007 = {isa = PBXBuildFile; fileRef = A10000000000000000000009;};
+    A10000000000000000000010 = {isa = PBXBuildFile; fileRef = A1000000000000000000000A;};
+    A10000000000000000000011 = {isa = PBXBuildFile; fileRef = A1000000000000000000000B;};
+    A10000000000000000000015 = {isa = PBXBuildFile; fileRef = A10000000000000000000014;};
+    A10000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWLightStudioApp.swift; sourceTree = "<group>";};
+    A1000000000000000000000A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>";};
+    A1000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>";};
+    A10000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManager.swift; sourceTree = "<group>";};
+    A1000000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000012, A10000000000000000000013,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+    A1000000000000000000000D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000007, A10000000000000000000010, A10000000000000000000011, A10000000000000000000015,); runOnlyForDeploymentPostprocessing = 0;};
+    A1000000000000000000000E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+    A1000000000000000000000F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+    A10000000000000000000012 = {isa = XCBuildConfiguration; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.example.BMWLightStudio; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Для поиска и подключения к адаптеру vLinker BM+."; INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Для обмена данными с автомобильным адаптером.";}; name = Debug;};
+    A10000000000000000000013 = {isa = XCBuildConfiguration; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 16.0; PRODUCT_BUNDLE_IDENTIFIER = com.example.BMWLightStudio; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Для поиска и подключения к адаптеру vLinker BM+."; INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Для обмена данными с автомобильным адаптером.";}; name = Release;};
+  };
+  rootObject = A10000000000000000000001;
+}
