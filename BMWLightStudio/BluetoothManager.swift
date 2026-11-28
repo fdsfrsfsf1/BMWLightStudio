@@ -28,7 +28,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     private var testTask: Task<Void, Never>?
 
     // Буфер для сбора фрагментов ответа ELM327
-    private var responseBuffer = ""
+    private let elm = ELM327Manager()
 
     override init() {
         super.init()
@@ -135,7 +135,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                           break
                 }
 
-                self.responseBuffer = ""
+                self.elm.reset()
                 self.obdLog.append("TX: \(command)")
 
                 let data = Data((command + "\r").utf8)
@@ -193,16 +193,34 @@ final class BluetoothManager: NSObject, ObservableObject {
     // MARK: - Wait for ELM327 prompt
 
     private func waitForPrompt(
-        timeoutNanoseconds: UInt64
-    ) async -> String? {
+    timeoutNanoseconds: UInt64
+) async -> String? {
 
-        let start = DispatchTime.now().uptimeNanoseconds
+    let start = DispatchTime.now().uptimeNanoseconds
 
-        while !Task.isCancelled {
-            if responseBuffer.contains(">") {
-                let response = responseBuffer
-                responseBuffer = ""
-                return response
+    while !Task.isCancelled {
+
+        if let response = elm.takeCompletedResponse() {
+            return response
+        }
+
+        let elapsed = DispatchTime.now().uptimeNanoseconds - start
+
+        if elapsed >= timeoutNanoseconds {
+            let partial = elm.takePartialResponse()
+
+            if !partial.isEmpty {
+                obdLog.append("Частичный ответ: \(partial)")
+            }
+
+            return nil
+        }
+
+        try? await Task.sleep(nanoseconds: 20_000_000)
+    }
+
+    elm.reset()
+    return nil
             }
 
             let elapsed = DispatchTime.now().uptimeNanoseconds - start
@@ -338,7 +356,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         obdWriteCharacteristic = nil
         obdNotifyCharacteristic = nil
 
-        responseBuffer = ""
+        elm.reset()
 
         gattDetails.removeAll()
 
@@ -474,7 +492,7 @@ extension BluetoothManager: CBPeripheralDelegate {
             return
         }
 
-        responseBuffer += text
+        elm.receive(text)
     }
 
     func peripheral(
