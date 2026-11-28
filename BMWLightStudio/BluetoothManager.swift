@@ -107,17 +107,17 @@ final class BluetoothManager: NSObject, ObservableObject {
         obdTestRunning = true
         obdLog.append("Начинаю проверку ELM327…")
 
-        let commands: [(String, UInt64)] = [
-            ("ATZ", 5_000_000_000),
-            ("ATE0", 3_000_000_000),
-            ("ATL0", 3_000_000_000),
-            ("ATS0", 3_000_000_000),
-            ("ATH0", 3_000_000_000),
-            ("ATSP0", 5_000_000_000),
-            ("ATDP", 3_000_000_000),
-            ("ATDPN", 3_000_000_000),
-            ("0100", 8_000_000_000)
-        ]
+       let commands: [(String, UInt64)] = [
+    ("ATZ", 5_000_000_000),
+    ("ATE0", 3_000_000_000),
+    ("ATL0", 3_000_000_000),
+    ("ATS0", 3_000_000_000),
+    ("ATH1", 3_000_000_000),
+    ("ATSP5", 5_000_000_000),
+    ("ATDP", 3_000_000_000),
+    ("ATDPN", 3_000_000_000),
+    ("0100", 8_000_000_000)
+]
 
         testTask = Task { @MainActor [weak self] in
             guard let self else { return }
