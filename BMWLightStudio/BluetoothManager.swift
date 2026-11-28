@@ -14,6 +14,10 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var obdLog: [String] = []
     @Published private(set) var obdTestRunning = false
 
+    @Published private(set) var selectedBMWProtocol = "Не выбран"
+
+    private let bmwTransport = BMWKLineTransport()
+
     private var central: CBCentralManager!
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var connectedPeripheral: CBPeripheral?
@@ -40,6 +44,24 @@ final class BluetoothManager: NSObject, ObservableObject {
     override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    // MARK: - BMW protocol selection
+
+    func selectBMWProtocol(_ profile: BMWKLineProfile) {
+        bmwTransport.selectProfile(profile)
+        selectedBMWProtocol = profile.rawValue
+
+        obdLog.append("Выбран BMW-протокол: \(profile.rawValue)")
+        obdLog.append("Профиль: \(profile.description)")
+        obdLog.append("Команда инициализации: \(profile.elmCommand)")
+        obdLog.append("Команда пока не отправлена в адаптер")
+    }
+
+    func resetBMWProtocol() {
+        bmwTransport.reset()
+        selectedBMWProtocol = "Не выбран"
+        obdLog.append("Настройки BMW-протокола сброшены")
     }
 
     // MARK: - Bluetooth
@@ -134,7 +156,8 @@ final class BluetoothManager: NSObject, ObservableObject {
                     break
                 }
 
-                guard self.isConnected,let peripheral = self.connectedPeripheral,
+                guard self.isConnected,
+                      let peripheral = self.connectedPeripheral,
                       let characteristic = self.obdWriteCharacteristic,
                       peripheral.state == .connected else {
                     self.obdLog.append("Ошибка: соединение потеряно")
@@ -181,6 +204,11 @@ final class BluetoothManager: NSObject, ObservableObject {
 
                     if !cleaned.isEmpty {
                         self.obdLog.append("RX: \(cleaned)")
+
+                        let parsed = self.bmwTransport.parseResponse(cleaned)
+                        self.obdLog.append(
+                            "Анализ ответа: \(self.bmwTransport.statusDescription(for: parsed.status))"
+                        )
                     }
 
                     self.processOBDResponse(cleaned)
@@ -228,7 +256,6 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
-
         responseBuffer = ""
         return nil
     }
@@ -263,27 +290,18 @@ final class BluetoothManager: NSObject, ObservableObject {
         bmwNativeCharacteristic = characteristic
 
         gattDetails.append("Дополнительный BLE-канал найден")
-        gattDetails.append(
-            "UUID: \(characteristic.uuid.uuidString)"
-        )
+        gattDetails.append("UUID: \(characteristic.uuid.uuidString)")
 
         let properties = characteristic.properties
 
         if properties.contains(.read) {
             gattDetails.append("Запрашиваю чтение дополнительного канала")
             peripheral.readValue(for: characteristic)
-        } else {
-            gattDetails.append("Чтение характеристики не поддерживается")
         }
 
-        if properties.contains(.notify) {
-            gattDetails.append("Включаю BLE Notify")
+        if properties.contains(.notify) || properties.contains(.indicate) {
+            gattDetails.append("Включаю уведомления дополнительного канала")
             peripheral.setNotifyValue(true, for: characteristic)
-        } else if properties.contains(.indicate) {
-            gattDetails.append("Включаю BLE Indicate")
-            peripheral.setNotifyValue(true, for: characteristic)
-        } else {
-            gattDetails.append("Notify/Indicate не поддерживаются")
         }
     }
 
@@ -300,15 +318,14 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         let utf8 = String(data: data, encoding: .utf8) ?? "не UTF-8"
 
-        let message = """
-        Дополнительный BLE RX
-        UUID: \(characteristic.uuid.uuidString)
-        HEX: \(hex)
-        TEXT: \(utf8)
-        """
-
-        gattDetails.append("Получены данные дополнительного BLE-канала")
-        obdLog.append(message)
+        obdLog.append(
+            """
+            Дополнительный BLE RX
+            UUID: \(characteristic.uuid.uuidString)
+            HEX: \(hex)
+            TEXT: \(utf8)
+            """
+        )
     }
 }
 
@@ -371,7 +388,6 @@ extension BluetoothManager: CBCentralManagerDelegate {
         ]
 
         stateText = "BLE подключён. Изучаю сервисы…"
-
         peripheral.discoverServices(nil)
     }
 
@@ -394,6 +410,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
     ) {
         testTask?.cancel()
         testTask = nil
+
         isConnected = false
         obdReady = false
         obdTestRunning = false
@@ -509,7 +526,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         _ peripheral: CBPeripheral,
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
-    ) {
+        ) {
         if let error {
             let message = "Ошибка уведомлений \(characteristic.uuid): \(error.localizedDescription)"
             gattDetails.append(message)
@@ -526,16 +543,16 @@ extension BluetoothManager: CBPeripheralDelegate {
                obdWriteCharacteristic != nil {
                 obdReady = true
                 stateText = "BLE подключён. OBD-канал готов"
-                   gattDetails.append("Уведомления 2AF0 включены")
+                gattDetails.append("Уведомления 2AF0 включены")
             }
         }
 
         if characteristic.uuid == bmwNativeCharacteristicUUID {
-            let status = characteristic.isNotifying
-                ? "Дополнительные уведомления включены"
-                : "Дополнительные уведомления выключены"
-
-            gattDetails.append(status)
+            gattDetails.append(
+                characteristic.isNotifying
+                    ? "Дополнительные уведомления включены"
+                    : "Дополнительные уведомления выключены"
+            )
         }
     }
 
