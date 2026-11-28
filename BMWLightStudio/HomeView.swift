@@ -1,3 +1,4 @@
+import SwiftUI
 .foregroundStyle(.white)
 
                 Text(detail)
