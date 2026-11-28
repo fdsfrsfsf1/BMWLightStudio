@@ -1,197 +1,201 @@
+
 import Foundation
 
-// MARK: - K-Line protocol profiles
+// MARK: - Transport protocol
 
-enum BMWKLineProfile: String, CaseIterable, Identifiable {
-
-    case iso9141 = "ISO 9141-2"
-    case kwpSlow = "KWP2000 Slow Init"
-    case kwpFast = "KWP2000 Fast Init"
-
-    var id: String { rawValue }
-
-    var elmCommand: String {
-        switch self {
-        case .iso9141:
-            return "ATSP3"
-        case .kwpSlow:
-            return "ATSP4"
-        case .kwpFast:
-            return "ATSP5"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .iso9141:
-            return "ISO 9141-2, стандартная K-Line"
-        case .kwpSlow:
-            return "KWP2000 с медленной инициализацией"
-        case .kwpFast:
-            return "KWP2000 с быстрой инициализацией"
-        }
-    }
+/// Общий интерфейс обмена кадрами.
+/// Реальный K-Line адаптер можно будет подключить позже.
+protocol BMWKLineTransport {
+    func exchange(
+        frame: [UInt8],
+        timeoutNanoseconds: UInt64
+    ) async throws -> [UInt8]
 }
 
-// MARK: - Response types
+// MARK: - Transport errors
 
-enum BMWKLineResponseStatus {
-    case success
-    case noData
-    case unableToConnect
-    case adapterError
+enum BMWKLineTransportError: LocalizedError {
+    case emptyRequest
+    case invalidRequest(String)
     case timeout
-    case unknown
+    case unsupportedCommand
+    case emulatorError(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyRequest:
+            return "Пустой запрос"
+        case .invalidRequest(let message):
+            return "Некорректный запрос: \(message)"
+        case .timeout:
+            return "Превышено время ожидания ответа"
+        case .unsupportedCommand:
+            return "Команда не поддерживается эмулятором"
+        case .emulatorError(let message):
+            return "Ошибка эмулятора: \(message)"
+        }
+    }
 }
 
-struct BMWKLineResponse {
+// MARK: - Virtual FRM1
 
-    let raw: String
-    let lines: [String]
-    let status: BMWKLineResponseStatus
+/// Синтетическая модель FRM1.
+/// Не подключается к автомобилю и не управляет светом.
+struct BMWFRM1Emulator {
 
-    var isSuccessful: Bool {
-        status == .success
+    let ecuAddress: UInt8
+    let testerAddress: UInt8
+
+    init(
+        ecuAddress: UInt8 = 0x72,
+        testerAddress: UInt8 = 0xF1
+    ) {
+        self.ecuAddress = ecuAddress
+        self.testerAddress = testerAddress
+    }
+
+    func process(_ request: [UInt8]) throws -> [UInt8] {
+
+        guard !request.isEmpty else {
+            throw BMWKLineTransportError.emptyRequest
+        }
+
+        let parsed: BMWKWPFrame
+
+        do {
+            parsed = try BMWKWPCodec.parseFrame(request)
+        } catch {
+            throw BMWKLineTransportError.invalidRequest(
+                error.localizedDescription
+            )
+        }
+
+        guard parsed.target == ecuAddress else {
+            throw BMWKLineTransportError.invalidRequest(
+                "Запрос адресован другому блоку"
+            )
+        }
+
+        guard parsed.source == testerAddress else {
+            throw BMWKLineTransportError.invalidRequest(
+                "Неизвестный адрес диагностического тестера"
+            )
+        }
+
+        guard let service = parsed.payload.first else {
+            throw BMWKLineTransportError.emptyRequest
+        }
+
+        let responsePayload: [UInt8]
+
+        switch service {
+
+        // Синтетический ответ на Read ECU Identification.
+        case 0x1A:
+            responsePayload = [
+                0x5A,
+                0x80,
+                0x46, 0x52, 0x4D, 0x31
+            ]
+
+        // Синтетический ответ на Tester Present.
+        case 0x3E:
+            responsePayload = [
+                0x7E,
+                0x00
+            ]
+
+        default:
+            throw BMWKLineTransportError.unsupportedCommand
+        }
+
+        return try BMWKWPCodec.makeRequest(
+            payload: responsePayload,
+            target: testerAddress,
+            tester: ecuAddress
+        )
     }
 }
 
-// MARK: - BMW K-Line transport foundation
+// MARK: - Mock transport
 
-final class BMWKLineTransport {
+/// Локальный транспорт для проверки обмена.
+/// Вместо Bluetooth и физической K-Line использует эмулятор.
+final class BMWKLineMockTransport: BMWKLineTransport {
 
-    static let profiles = BMWKLineProfile.allCases
+    private let emulator: BMWFRM1Emulator
+    private let responseDelayNanoseconds: UInt64
 
-    private(set) var selectedProfile: BMWKLineProfile?
-
-    private(set) var isInitialized = false
-
-    private(set) var lastResponse: BMWKLineResponse?
-
-    init() {}
-
-    // MARK: - Profile selection
-
-    func selectProfile(_ profile: BMWKLineProfile) {
-        selectedProfile = profile
-        isInitialized = false
-        lastResponse = nil
+    init(
+        emulator: BMWFRM1Emulator = BMWFRM1Emulator(),
+        responseDelayNanoseconds: UInt64 = 50_000_000
+    ) {
+        self.emulator = emulator
+        self.responseDelayNanoseconds = responseDelayNanoseconds
     }
 
-    func getInitializationCommand() -> String? {
-        guard let selectedProfile else {
-            return nil
+    func exchange(
+        frame: [UInt8],
+        timeoutNanoseconds: UInt64 = 1_000_000_000
+    ) async throws -> [UInt8] {
+
+        guard !frame.isEmpty else {
+            throw BMWKLineTransportError.emptyRequest
         }
 
-        return selectedProfile.elmCommand
-    }
-
-    func markInitialized(_ initialized: Bool) {
-        isInitialized = initialized
-    }
-
-    // MARK: - ELM327 command preparation
-
-    func prepareAdapterCommands() -> [String] {
-        return [
-            "ATE0",
-            "ATL0",
-            "ATS0",
-            "ATH1"
-        ]
-    }
-
-    // MARK: - Response parsing
-
-    func parseResponse(_ raw: String) -> BMWKLineResponse {
-
-        let normalized = raw
-            .uppercased()
-            .replacingOccurrences(of: "\r", with: "\n")
-            .replacingOccurrences(of: ">", with: "")
-
-        let lines = normalized
-            .components(separatedBy: .newlines)
-            .map {
-                $0.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            .filter {
-                !$0.isEmpty
-            }
-
-        let content = lines.joined(separator: " ")
-
-        let status: BMWKLineResponseStatus
-
-        if content.contains("UNABLE TO CONNECT")
-            || content.contains("UNABLETOCONNECT") {
-            status = .unableToConnect
-
-        } else if content.contains("NO DATA")
-            || content.contains("NODATA") {
-            status = .noData
-
-        } else if content.contains("BUS ERROR")
-            || content.contains("CAN ERROR")
-            || content.contains("BUFFER FULL")
-            || content.contains("?") {
-            status = .adapterError
-
-        } else if content.contains("SEARCHING")
-            || content.contains("STOPPED") {
-            status = .unknown
-
-        } else if lines.contains(where: {
-            $0.range(
-                of: "^[0-9A-F]{2}([0-9A-F]{2})+$",
-                options: .regularExpression
-            ) != nil
-        }) {
-            status = .success
-
-        } else {
-            status = .unknown
+        guard responseDelayNanoseconds <= timeoutNanoseconds else {
+            try await Task.sleep(nanoseconds: timeoutNanoseconds)
+            throw BMWKLineTransportError.timeout
         }
 
-        let result = BMWKLineResponse(
-            raw: raw,
-            lines: lines,
-            status: status
+        try await Task.sleep(
+            nanoseconds: responseDelayNanoseconds
         )
 
-        lastResponse = result
+        try Task.checkCancellation()
 
-        return result
+        return try emulator.process(frame)
     }
+}
 
-    // MARK: - Diagnostics
+// MARK: - Offline self-test
 
-    func reset() {
-        selectedProfile = nil
-        isInitialized = false
-        lastResponse = nil
-    }
+enum BMWKLineOfflineTest {
 
-    func statusDescription(
-        for status: BMWKLineResponseStatus
-    ) -> String {
-      switch status {
-        case .success:
-            return "Получен ответ"
+    static func run() async -> String {
 
-        case .noData:
-            return "Адаптер не получил данные"
+        let transport = BMWKLineMockTransport()
 
-        case .unableToConnect:
-            return "Не удалось установить соединение"
+        do {
+            let request = try BMWKWPCodec.makeRequest(
+                payload: [0x1A, 0x80],
+                target: 0x72,
+                tester: 0xF1
+            )
 
-        case .adapterError:
-            return "Ошибка адаптера или протокола"
+            let response = try await transport.exchange(
+                frame: request,
+                timeoutNanoseconds: 1_000_000_000
+            )
 
-        case .timeout:
-            return "Истекло время ожидания"
+            let parsed = try BMWKWPCodec.parseFrame(response)
 
-        case .unknown:
-            return "Ответ не распознан"
+            guard parsed.target == 0xF1,
+                  parsed.source == 0x72,
+                  parsed.payload.first == 0x5A else {
+                return "FAILED: неожиданный ответ эмулятора"
+            }
+
+            return """
+            PASSED: offline transport
+            Request: \(BMWKWPCodec.hex(request))
+            Response: \(BMWKWPCodec.hex(response))
+            ECU: virtual FRM1
+            Real vehicle: not connected
+            """
+
+        } catch {
+            return "FAILED: \(error.localizedDescription)"
         }
     }
 }
