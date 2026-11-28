@@ -415,7 +415,7 @@ struct StrobeView: View {
 }
 import SwiftUI
 
-enum LightElement: String, CaseIterable, Identifiable {
+enum LightElement: String, CaseIterable, Identifiable, Codable {
     case leftAngel = "Левое ангельское кольцо"
     case rightAngel = "Правое ангельское кольцо"
     case leftFog = "Левая туманка"
@@ -438,7 +438,7 @@ enum LightElement: String, CaseIterable, Identifiable {
     }
 }
 
-enum LightShowSpeed: String, CaseIterable, Identifiable {
+enum LightShowSpeed: String, CaseIterable, Identifiable, Codable {
     case slow = "Медленная"
     case medium = "Средняя"
     case fast = "Быстрая"
@@ -454,9 +454,15 @@ enum LightShowSpeed: String, CaseIterable, Identifiable {
     }
 }
 
-struct LightShowStep: Identifiable {
-    let id = UUID()
+struct LightShowStep: Identifiable, Codable, Equatable {
+    var id = UUID()
     var element: LightElement
+}
+
+struct SavedLightShow: Codable {
+    var steps: [LightShowStep]
+    var speed: LightShowSpeed
+    var repeats: Bool
 }
 
 struct LightShowEditorView: View {
@@ -468,7 +474,9 @@ struct LightShowEditorView: View {
         LightShowStep(element: .leftTurn),
         LightShowStep(element: .rightTurn)
     ]
-
+    
+    @State private var saveStatus = "Сценарий загружен"
+    private let saveKey = "BMWLightStudio.SavedLightShow"
     @State private var speed: LightShowSpeed = .medium
     @State private var repeats = true
     @State private var isPlaying = false
@@ -609,9 +617,22 @@ struct LightShowEditorView: View {
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear {
-            stopPlayback()
-        }
+        .onAppear {
+    loadScenario()
+}
+.onChange(of: steps) { _ in
+    saveScenario()
+}
+.onChange(of: speed) { _ in
+    saveScenario()
+}
+.onChange(of: repeats) { _ in
+    saveScenario()
+}
+.onDisappear {
+    stopPlayback()
+    saveScenario()
+}
     }
 
     private var activeElement: LightElement? {
