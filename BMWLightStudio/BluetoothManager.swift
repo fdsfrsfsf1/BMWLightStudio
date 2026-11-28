@@ -114,6 +114,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             ("ATS0", 600_000_000),
             ("ATH0", 600_000_000),
             ("ATSP0", 800_000_000),
+            ("ATDP", 800_000_000),
+            ("ATDPN", 800_000_000),
             ("0100", 3_000_000_000)
         ]
 
