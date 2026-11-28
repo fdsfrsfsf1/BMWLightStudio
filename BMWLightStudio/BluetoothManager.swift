@@ -391,7 +391,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         }
     }
 
-   func peripheral(
+func peripheral(
     _ peripheral: CBPeripheral,
     didDiscoverCharacteristicsFor service: CBService,
     error: Error?
@@ -437,27 +437,25 @@ extension BluetoothManager: CBPeripheralDelegate {
             gattDetails.append("BMW NATIVE CHANNEL FOUND")
         }
     }
-}
-    
-        guard service.uuid == obdServiceUUID else {
-            return
-        }
 
-        for characteristic in characteristics {
-            if characteristic.uuid == obdWriteUUID {
-                obdWriteCharacteristic = characteristic
-                gattDetails.append("Канал отправки 2AF1 найден")
-            }
-
-            if characteristic.uuid == obdNotifyUUID {
-                obdNotifyCharacteristic = characteristic
-
-                gattDetails.append("Включаю уведомления 2AF0")
-                peripheral.setNotifyValue(true, for: characteristic)
-            }
-        }
+    guard service.uuid == obdServiceUUID else {
+        return
     }
 
+    for characteristic in characteristics {
+        if characteristic.uuid == obdWriteUUID {
+            obdWriteCharacteristic = characteristic
+            gattDetails.append("Канал отправки 2AF1 найден")
+        }
+
+        if characteristic.uuid == obdNotifyUUID {
+            obdNotifyCharacteristic = characteristic
+            gattDetails.append("Включаю уведомления 2AF0")
+            peripheral.setNotifyValue(true, for: characteristic)
+        }
+    }
+}
+    
     func peripheral(
         _ peripheral: CBPeripheral,
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
