@@ -13,7 +13,9 @@ struct HomeView: View {
 NavigationLink("ПЕРЕДНИЕ СТРОБОСКОПЫ") {
     StrobeView()
 }
-
+NavigationLink("РЕДАКТОР СЦЕНАРИЕВ") {
+    LightShowEditorView()
+}
 menuView
                     footerView
                 }
