@@ -2,7 +2,6 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-@MainActor
 final class BluetoothManager: NSObject, ObservableObject {
 
     @Published private(set) var stateText = "Не подключено"
