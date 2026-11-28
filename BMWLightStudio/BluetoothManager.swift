@@ -32,6 +32,141 @@ enum BMWKLineProfile: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - BMW KWP2000 frame
+
+struct BMWKWPFrame {
+    let format: UInt8
+    let target: UInt8
+    let source: UInt8
+    let payload: [UInt8]
+    let raw: [UInt8]
+}
+
+enum BMWKWPCodecError: Error {
+    case emptyPayload
+    case payloadTooLong
+    case frameTooShort
+    case invalidLength
+    case invalidChecksum
+
+    var description: String {
+        switch self {
+        case .emptyPayload:
+            return "Пустой KWP2000 payload"
+        case .payloadTooLong:
+            return "Payload превышает допустимую длину"
+        case .frameTooShort:
+            return "Кадр слишком короткий"
+        case .invalidLength:
+            return "Неверная длина KWP2000-кадра"
+        case .invalidChecksum:
+            return "Неверная контрольная сумма"
+        }
+    }
+}
+
+enum BMWKWPCodec {
+
+    static let testerAddress: UInt8 = 0xF1
+
+    // Формирование физического KWP2000-запроса.
+    // Это только кодирование кадра, не физическая передача.
+    static func makeRequest(
+        payload: [UInt8],
+        target: UInt8,
+        tester: UInt8 = testerAddress
+    ) throws -> [UInt8] {
+
+        guard !payload.isEmpty else {
+            throw BMWKWPCodecError.emptyPayload
+        }
+
+        guard payload.count <= 0x3F else {
+            throw BMWKWPCodecError.payloadTooLong
+        }
+
+        let format = UInt8(0x80 | payload.count)
+
+        var frame: [UInt8] = [
+            format,
+            target,
+            tester
+        ]
+
+        frame.append(contentsOf: payload)
+
+        let checksum = calculateChecksum(frame)
+        frame.append(checksum)
+
+        return frame
+    }
+
+    // Контрольная сумма KWP2000.
+    static func calculateChecksum(_ bytes: [UInt8]) -> UInt8 {
+        UInt8(bytes.reduce(0) {
+            ($0 + Int($1)) & 0xFF
+        })
+    }
+
+    // Проверка и разбор входящего кадра.
+    static func parseFrame(
+        _ bytes: [UInt8]
+    ) throws -> BMWKWPFrame {
+
+        guard bytes.count >= 5 else {
+            throw BMWKWPCodecError.frameTooShort
+        }
+
+        let format = bytes[0]
+
+        // Физический и функциональный адресный формат.
+        let addressMode = format & 0xC0
+
+        guard addressMode == 0x80 || addressMode == 0xC0 else {
+            throw BMWKWPCodecError.invalidLength
+        }
+
+        let payloadLength = Int(format & 0x3F)
+
+        guard payloadLength > 0 else {
+            throw BMWKWPCodecError.invalidLength
+        }
+
+        let expectedLength = 3 + payloadLength + 1
+
+        guard bytes.count == expectedLength else {
+            throw BMWKWPCodecError.invalidLength
+        }
+
+        let receivedChecksum = bytes[bytes.count - 1]
+        let calculatedChecksum = calculateChecksum(
+            Array(bytes.dropLast())
+        )
+
+        guard receivedChecksum == calculatedChecksum else {
+            throw BMWKWPCodecError.invalidChecksum
+        }
+
+        let payload = Array(bytes[3..<(3 + payloadLength)])
+
+        return BMWKWPFrame(
+            format: format,
+            target: bytes[1],
+            source: bytes[2],
+            payload: payload,
+            raw: bytes
+        )
+    }
+
+    static func hex(_ bytes: [UInt8]) -> String {
+        bytes.map {
+            String(format: "%02X", $0)
+        }.joined(separator: " ")
+    }
+}
+
+// MARK: - BMW K-Line response
+
 enum BMWKLineResponseStatus {
     case success
     case noData
@@ -109,8 +244,9 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         obdLog.append("Выбран BMW-протокол: \(profile.rawValue)")
         obdLog.append("Описание: \(profile.description)")
-        obdLog.append("Профиль адаптера: \(profile.elmCommand)")
-        obdLog.append("Команда не отправлена")
+        obdLog.append("Профиль ELM: \(profile.elmCommand)")
+
+        runBMWKWPCodecSelfTest()
     }
 
     func resetBMWProtocol() {
@@ -121,6 +257,91 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         obdLog.append("BMW-протокол сброшен")
     }
+
+    // MARK: - Offline KWP2000 self-test
+
+    func runBMWKWPCodecSelfTest() {
+
+        obdLog.append("========== BMW KWP2000 TEST ==========")
+
+        do {
+            // Адрес 0x72 используется только как тестовый пример.
+            // Это не подтверждённый адрес FRM1 данного автомобиля.
+            let candidateAddress: UInt8 = 0x72
+
+            // Read ECU Identification, local identifier 0x80.
+            // Кадр только формируется, в автомобиль не отправляется.
+            let request = try BMWKWPCodec.makeRequest(
+                payload: [0x1A, 0x80],
+                target: candidateAddress
+            )
+
+            obdLog.append(
+                "TX FRAME SAMPLE: \(BMWKWPCodec.hex(request))"
+            )
+
+            let requestChecksum = request.last ?? 0
+
+            obdLog.append(
+                String(
+                    format: "TX CHECKSUM: %02X",
+                    requestChecksum
+                )
+            )
+
+            // Синтетический ответ для проверки парсера.
+            // Это тестовая фикстура, не ответ реального блока.
+            var response: [UInt8] = [
+                0x82,
+                BMWKWPCodec.testerAddress,
+                candidateAddress,
+                0x5A,
+                0x80
+            ]
+
+            response.append(
+                BMWKWPCodec.calculateChecksum(response)
+            )
+
+            let parsed = try BMWKWPCodec.parseFrame(response)
+
+            obdLog.append(
+                "RX FIXTURE: \(BMWKWPCodec.hex(parsed.raw))"
+            )
+
+            obdLog.append(
+                String(
+                    format: "TARGET: %02X SOURCE: %02X",
+                    parsed.target,
+                    parsed.source
+                )
+            )
+
+            obdLog.append(
+                "PAYLOAD: \(BMWKWPCodec.hex(parsed.payload))"
+            )
+
+            obdLog.append("CHECKSUM: OK")
+            obdLog.append("KWP2000 CODEC TEST: PASSED")
+
+        } catch let error as BMWKWPCodecError {
+            obdLog.append(
+                "KWP2000 CODEC ERROR: \(error.description)"
+            )
+        } catch {
+            obdLog.append(
+                "KWP2000 CODEC ERROR: \(error.localizedDescription)"
+            )
+        }
+
+        obdLog.append(
+            "Тест локальный. Передачи в автомобиль не было."
+        )
+
+        obdLog.append("======================================")
+    }
+
+    // MARK: - ELM response parser
 
     private func parseBMWResponse(_ raw: String) -> BMWKLineResponse {
         let normalized = raw
@@ -356,7 +577,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             self.testTask = nil
             self.obdLog.append("Проверка завершена")
             self.obdLog.append(
-                "Важно: результат 0100 проверяет стандартный OBD, не FRM"
+                "0100 проверяет стандартный OBD, не FRM"
             )
         }
     }
