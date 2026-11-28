@@ -393,7 +393,8 @@ extension BluetoothManager: CBCentralManagerDelegate {
         error: Error?
     ) {
         testTask?.cancel()
-        testTask = nilisConnected = false
+        testTask = nil
+        isConnected = false
         obdReady = false
         obdTestRunning = false
 
