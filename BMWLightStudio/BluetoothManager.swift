@@ -69,8 +69,6 @@ enum BMWKWPCodec {
 
     static let testerAddress: UInt8 = 0xF1
 
-    // Формирование физического KWP2000-запроса.
-    // Это только кодирование кадра, не физическая передача.
     static func makeRequest(
         payload: [UInt8],
         target: UInt8,
@@ -94,21 +92,17 @@ enum BMWKWPCodec {
         ]
 
         frame.append(contentsOf: payload)
-
-        let checksum = calculateChecksum(frame)
-        frame.append(checksum)
+        frame.append(calculateChecksum(frame))
 
         return frame
     }
 
-    // Контрольная сумма KWP2000.
     static func calculateChecksum(_ bytes: [UInt8]) -> UInt8 {
         UInt8(bytes.reduce(0) {
             ($0 + Int($1)) & 0xFF
         })
     }
 
-    // Проверка и разбор входящего кадра.
     static func parseFrame(
         _ bytes: [UInt8]
     ) throws -> BMWKWPFrame {
@@ -118,8 +112,6 @@ enum BMWKWPCodec {
         }
 
         let format = bytes[0]
-
-        // Физический и функциональный адресный формат.
         let addressMode = format & 0xC0
 
         guard addressMode == 0x80 || addressMode == 0xC0 else {
@@ -234,6 +226,50 @@ final class BluetoothManager: NSObject, ObservableObject {
         central = CBCentralManager(delegate: self, queue: .main)
     }
 
+    // MARK: - Diagnostic response analyzer
+
+    private func appendAnalyzedDiagnosticResponse(_ response: String) {
+        let analysis = BMWDiagnosticResponseAnalyzer.analyze(response)
+
+        let label: String
+
+        switch analysis.type {
+        case .empty:
+            label = "EMPTY"
+        case .adapterMessage:
+            label = "ADAPTER"
+        case .obdResponse:
+            label = "OBD"
+        case .possibleBMWFrame:
+            label = "POSSIBLE BMW FRAME"
+        case .unknown:
+            label = "UNKNOWN"
+        }
+
+        let value = analysis.normalizedResponse.isEmpty
+            ? response
+            : analysis.normalizedResponse
+
+        obdLog.append("[\(label)] \(value)")
+        obdLog.append(analysis.explanation)
+
+        if analysis.isConfirmedFRMResponse {
+            obdLog.append("FRM RESPONSE CONFIRMED")
+        } else if analysis.type == .possibleBMWFrame {
+            obdLog.append(
+                "Валидный формат кадра ещё не подтверждает связь с FRM1"
+            )
+        }
+
+        trimDiagnosticLog()
+    }
+
+    private func trimDiagnosticLog() {
+        if obdLog.count > 200 {
+            obdLog.removeFirst(obdLog.count - 200)
+        }
+    }
+
     // MARK: - BMW protocol selection
 
     func selectBMWProtocol(_ profile: BMWKLineProfile) {
@@ -269,8 +305,6 @@ final class BluetoothManager: NSObject, ObservableObject {
             // Это не подтверждённый адрес FRM1 данного автомобиля.
             let candidateAddress: UInt8 = 0x72
 
-            // Read ECU Identification, local identifier 0x80.
-            // Кадр только формируется, в автомобиль не отправляется.
             let request = try BMWKWPCodec.makeRequest(
                 payload: [0x1A, 0x80],
                 target: candidateAddress
@@ -290,7 +324,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             )
 
             // Синтетический ответ для проверки парсера.
-            // Это тестовая фикстура, не ответ реального блока.
+            // Это не ответ реального блока.
             var response: [UInt8] = [
                 0x82,
                 BMWKWPCodec.testerAddress,
@@ -558,10 +592,12 @@ final class BluetoothManager: NSObject, ObservableObject {
                     if !cleaned.isEmpty {
                         self.obdLog.append("RX: \(cleaned)")
 
+                        self.appendAnalyzedDiagnosticResponse(cleaned)
+
                         let parsed = self.parseBMWResponse(cleaned)
 
                         self.obdLog.append(
-                            "Анализ: \(self.responseStatusText(parsed.status))"
+                            "Анализ OBD: \(self.responseStatusText(parsed.status))"
                         )
                     }
 
@@ -606,6 +642,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
                 if !partial.isEmpty {
                     obdLog.append("Частичный ответ: \(partial)")
+                    appendAnalyzedDiagnosticResponse(partial)
                 }
 
                 return nil
@@ -684,6 +721,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             TEXT: \(utf8)
             """
         )
+
+        appendAnalyzedDiagnosticResponse(hex)
     }
 }
 
@@ -938,6 +977,7 @@ extension BluetoothManager: CBPeripheralDelegate {
                 }.joined(separator: " ")
 
                 obdLog.append("OBD RX HEX: \(hex)")
+                appendAnalyzedDiagnosticResponse(hex)
                 return
             }
 
