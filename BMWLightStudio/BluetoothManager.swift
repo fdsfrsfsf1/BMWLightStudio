@@ -391,55 +391,54 @@ extension BluetoothManager: CBPeripheralDelegate {
         }
     }
 
-    func peripheral(
-        _ peripheral: CBPeripheral,
-        didDiscoverCharacteristicsFor service: CBService,
-        error: Error?
-    ) {
-        if let error {
-            gattDetails.append(
-                "Ошибка характеристик: \(error.localizedDescription)"
-            )
-            return
-        }
-
-        guard let characteristics = service.characteristics else {
-            return
-        }
-
-        for characteristic in characteristics {
-            let properties = characteristic.properties
-
-            var flags: [String] = []
-
-            if properties.contains(.read) {
-                flags.append("read")
-            }
-            if properties.contains(.write) {
-                flags.append("write")
-            }
-            if properties.contains(.writeWithoutResponse) {
-                flags.append("writeWithoutResponse")
-            }
-            if properties.contains(.notify) {
-                flags.append("notify")
-            }
-            if properties.contains(.indicate) {
-                flags.append("indicate")
-            }
+   func peripheral(
+    _ peripheral: CBPeripheral,
+    didDiscoverCharacteristicsFor service: CBService,
+    error: Error?
+) {
+    if let error {
         gattDetails.append(
-    "• \(characteristic.uuid.uuidString) [\(flags.joined(separator: ", "))]"
-)
+            "Ошибка характеристик: \(error.localizedDescription)"
+        )
+        return
+    }
 
-if service.uuid == bmwNativeServiceUUID,
-   characteristic.uuid == bmwNativeCharacteristicUUID {
+    guard let characteristics = service.characteristics else {
+        return
+    }
 
-    bmwNativeCharacteristic = characteristic
-    gattDetails.append("BMW NATIVE CHANNEL FOUND")
-}
-            )
+    for characteristic in characteristics {
+        let properties = characteristic.properties
+        var flags: [String] = []
+
+        if properties.contains(.read) {
+            flags.append("read")
+        }
+        if properties.contains(.write) {
+            flags.append("write")
+        }
+        if properties.contains(.writeWithoutResponse) {
+            flags.append("writeWithoutResponse")
+        }
+        if properties.contains(.notify) {
+            flags.append("notify")
+        }
+        if properties.contains(.indicate) {
+            flags.append("indicate")
         }
 
+        gattDetails.append(
+            "• \(characteristic.uuid.uuidString) [\(flags.joined(separator: ", "))]"
+        )
+
+        if service.uuid == bmwNativeServiceUUID,
+           characteristic.uuid == bmwNativeCharacteristicUUID {
+            bmwNativeCharacteristic = characteristic
+            gattDetails.append("BMW NATIVE CHANNEL FOUND")
+        }
+    }
+}
+    
         guard service.uuid == obdServiceUUID else {
             return
         }
