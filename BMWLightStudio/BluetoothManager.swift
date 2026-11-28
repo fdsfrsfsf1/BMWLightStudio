@@ -229,39 +229,94 @@ final class BluetoothManager: NSObject, ObservableObject {
     // MARK: - Diagnostic response analyzer
 
     private func appendAnalyzedDiagnosticResponse(_ response: String) {
-        let analysis = BMWDiagnosticResponseAnalyzer.analyze(response)
+        let normalized = response
+            .uppercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let compact = normalized
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: ">", with: "")
 
         let label: String
+        let explanation: String
 
-        switch analysis.type {
-        case .empty:
+        if compact.isEmpty {
             label = "EMPTY"
-        case .adapterMessage:
+            explanation = "Пустой ответ"
+
+        } else if [
+            "ELM327",
+            "VLINKER",
+            "OK",
+            "SEARCHING...",
+            "NODATA",
+            "UNABLETOCONNECT",
+            "STOPPED",
+            "CANERROR",
+            "BUSERROR",
+            "BUFFERFULL"
+        ].contains(where: { compact.contains($0) }) || compact == "?" {
             label = "ADAPTER"
-        case .obdResponse:
+            explanation = "Сообщение или статус адаптера"
+
+        } else if compact.hasPrefix("41")
+            || compact.hasPrefix("7F") {
             label = "OBD"
-        case .possibleBMWFrame:
-            label = "POSSIBLE BMW FRAME"
-        case .unknown:
-            label = "UNKNOWN"
-        }
+            explanation = "Ответ стандартного OBD-протокола. Связь с FRM1 не подтверждена"
 
-        let value = analysis.normalizedResponse.isEmpty
-            ? response
-            : analysis.normalizedResponse
-
-        obdLog.append("[\(label)] \(value)")
-        obdLog.append(analysis.explanation)
-
-        if analysis.isConfirmedFRMResponse {
-            obdLog.append("FRM RESPONSE CONFIRMED")
-        } else if analysis.type == .possibleBMWFrame {
-            obdLog.append(
-                "Валидный формат кадра ещё не подтверждает связь с FRM1"
+        } else {
+            let hexString = compact.replacingOccurrences(
+                of: "0X",
+                with: ""
             )
+
+            let bytes = parseDiagnosticHex(hexString)
+
+            if bytes.count >= 5,
+               (try? BMWKWPCodec.parseFrame(bytes)) != nil {
+                label = "POSSIBLE BMW FRAME"
+                explanation = "Формат кадра прошёл проверку. FRM1 не подтверждён"
+            } else {
+                label = "UNKNOWN"
+                explanation = "Тип ответа не определён"
+            }
         }
+
+        obdLog.append("[\(label)] \(normalized)")
+        obdLog.append(explanation)
 
         trimDiagnosticLog()
+    }
+
+    private func parseDiagnosticHex(_ value: String) -> [UInt8] {
+        let cleaned = value.filter {
+            $0.isHexDigit
+        }
+
+        guard cleaned.count >= 2,
+              cleaned.count.isMultiple(of: 2) else {
+            return []
+        }
+
+        var bytes: [UInt8] = []
+        var index = cleaned.startIndex
+
+        while index < cleaned.endIndex {
+            let nextIndex = cleaned.index(index, offsetBy: 2)
+
+            let byteString = String(cleaned[index..<nextIndex])
+
+            guard let byte = UInt8(byteString, radix: 16) else {
+                return []
+            }
+
+            bytes.append(byte)
+            index = nextIndex
+        }
+
+        return bytes
     }
 
     private func trimDiagnosticLog() {
@@ -305,6 +360,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             // Это не подтверждённый адрес FRM1 данного автомобиля.
             let candidateAddress: UInt8 = 0x72
 
+            // Локальное формирование кадра без передачи в автомобиль.
             let request = try BMWKWPCodec.makeRequest(
                 payload: [0x1A, 0x80],
                 target: candidateAddress
@@ -399,14 +455,17 @@ final class BluetoothManager: NSObject, ObservableObject {
         if content.contains("UNABLE TO CONNECT")
             || content.contains("UNABLETOCONNECT") {
             status = .unableToConnect
+
         } else if content.contains("NO DATA")
             || content.contains("NODATA") {
             status = .noData
+
         } else if content.contains("BUS ERROR")
             || content.contains("CAN ERROR")
             || content.contains("BUFFER FULL")
             || content.contains("?") {
             status = .adapterError
+
         } else if lines.contains(where: {
             $0.range(
                 of: "^[0-9A-F]{2}([0-9A-F]{2})+$",
@@ -414,6 +473,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             ) != nil
         }) {
             status = .success
+
         } else {
             status = .unknown
         }
@@ -602,6 +662,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                     }
 
                     self.processOBDResponse(cleaned)
+
                 } else {
                     self.obdLog.append(
                         "TIMEOUT: \(command) — ответ не получен"
@@ -611,6 +672,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             self.obdTestRunning = false
             self.testTask = nil
+
             self.obdLog.append("Проверка завершена")
             self.obdLog.append(
                 "0100 проверяет стандартный OBD, не FRM"
@@ -630,6 +692,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             if let promptIndex = responseBuffer.firstIndex(of: ">") {
                 let endIndex = responseBuffer.index(after: promptIndex)
                 let response = String(responseBuffer[..<endIndex])
+
                 responseBuffer = String(responseBuffer[endIndex...])
                 return response
             }
@@ -667,10 +730,13 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         if normalized.contains("4100") {
             stateText = "Ответ автомобиля на OBD-запрос получен"
+
         } else if normalized.contains("NODATA") {
             stateText = "Адаптер отвечает, данных от ЭБУ нет"
+
         } else if normalized.contains("UNABLETOCONNECT") {
             stateText = "Не удалось подключиться к ЭБУ"
+
         } else if normalized.contains("CANERROR") {
             stateText = "Ошибка CAN-соединения"
         }
@@ -933,6 +999,7 @@ extension BluetoothManager: CBPeripheralDelegate {
             if characteristic.uuid == obdNotifyUUID {
                 obdReady = false
             }
+
             return
         }
 
