@@ -427,13 +427,14 @@ extension BluetoothManager: CBPeripheralDelegate {
             if properties.contains(.indicate) {
                 flags.append("indicate")
             }
-            gattDetails.append(
-                "• \(characteristic.uuid.uuidString) [\(flags.joined(separator: ", "))]"
-                if service.uuid == bmwNativeServiceUUID,
+        gattDetails.append(
+    "• \(characteristic.uuid.uuidString) [\(flags.joined(separator: ", "))]"
+)
+
+if service.uuid == bmwNativeServiceUUID,
    characteristic.uuid == bmwNativeCharacteristicUUID {
 
     bmwNativeCharacteristic = characteristic
-
     gattDetails.append("BMW NATIVE CHANNEL FOUND")
 }
             )
