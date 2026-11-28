@@ -1,5 +1,252 @@
 import SwiftUI
-.foregroundStyle(.white)
+
+struct HomeView: View {
+    @StateObject private var bluetooth = BluetoothManager()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    headerView
+                    ConnectionCard(bluetooth: bluetooth)
+                    menuView
+                    footerView
+                }
+                .padding(20)
+            }
+            .background(AppColors.background)
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .tint(.white)
+    }
+
+    private var headerView: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("BMW LIGHT")
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .tracking(3)
+                .foregroundStyle(.secondary)
+
+            Text("Light Studio")
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+
+            Text("E90 · 2006 · FRM")
+                .font(.system(size: 14, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var menuView: some View {
+        VStack(spacing: 12) {
+            NavigationLink {
+                LightListView(title: "Передняя оптика", items: LightCatalog.front)
+            } label: {
+                MenuTile(title: "Передняя оптика", detail: "14 функций", symbol: "light.beacon.max.fill")
+            }
+
+            NavigationLink {
+                LightListView(title: "Задняя оптика", items: LightCatalog.rear)
+            } label: {
+                MenuTile(title: "Задняя оптика", detail: "12 функций", symbol: "car.rear.waves.up")
+            }
+
+            NavigationLink {
+                PlaceholderView(title: "Live Control", subtitle: "Ручное управление светом в реальном времени")
+            } label: {
+                MenuTile(title: "Live Control", detail: "Ручное управление", symbol: "slider.horizontal.3")
+            }
+
+            NavigationLink {
+                PlaceholderView(title: "Световые шоу", subtitle: "Сценарии будут доступны после проверки команд FRM")
+            } label: {
+                MenuTile(title: "Световые шоу", detail: "Сценарии освещения", symbol: "sparkles")
+            }
+        }
+    }
+
+    private var footerView: some View {
+        Text("Пока доступен интерфейс и BLE-поиск. Команды управления FRM не отправляются.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.top, 4)
+    }
+}
+
+private enum AppColors {
+    static let background = Color(
+        red: 0.035,
+        green: 0.04,
+        blue: 0.05
+    )
+}
+
+struct ConnectionCard: View {
+    @ObservedObject var bluetooth: BluetoothManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ConnectionHeader(bluetooth: bluetooth)
+
+            Text(bluetooth.adapterName)
+                .font(.system(size: 17, weight: .semibold))
+
+            Text(bluetooth.stateText)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            ConnectionButtons(bluetooth: bluetooth)
+
+            if !bluetooth.discoveredNames.isEmpty {
+                DiscoveredDevicesView(names: bluetooth.discoveredNames)
+            }
+
+            if !bluetooth.gattDetails.isEmpty {
+                GATTDetailsView(lines: bluetooth.gattDetails)
+            }
+
+            if bluetooth.isConnected {
+                OBDPanel(bluetooth: bluetooth)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            Color.white.opacity(0.055),
+            in: RoundedRectangle(cornerRadius: 18)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(Color.white.opacity(0.08))
+        }
+    }
+}
+
+private struct ConnectionHeader: View {
+    @ObservedObject var bluetooth: BluetoothManager
+
+    var body: some View {
+        HStack {
+          Circle()
+                .fill(bluetooth.isConnected ? Color.green : Color.orange)
+                .frame(width: 8, height: 8)
+
+            Text(bluetooth.isConnected ? "АДАПТЕР ПОДКЛЮЧЁН" : "ПОДКЛЮЧЕНИЕ")
+                .font(.system(size: 11, weight: .bold))
+                .tracking(1.5)
+
+            Spacer()
+
+            Image(systemName: "wave.3.right")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct ConnectionButtons: View {
+    @ObservedObject var bluetooth: BluetoothManager
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button("Найти адаптер") {
+                bluetooth.scan()
+            }
+            .buttonStyle(.borderedProminent)
+
+            Button(bluetooth.isConnected ? "Отключить" : "Подключить vLinker") {
+                if bluetooth.isConnected {
+                    bluetooth.disconnect()
+                } else {
+                    bluetooth.connectFirstVLinker()
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(!bluetooth.isConnected && bluetooth.discoveredNames.isEmpty)
+        }
+    }
+}
+
+private struct DiscoveredDevicesView: View {
+    let names: [String]
+
+    var body: some View {
+        Text("Найдено: " + names.joined(separator: ", "))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+    }
+}
+
+private struct GATTDetailsView: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("BLE / GATT")
+                .font(.caption.weight(.bold))
+                .tracking(1)
+                .foregroundStyle(.secondary)
+
+            ForEach(Array(lines.enumerated()), id: \.offset) { entry in
+                Text(entry.element)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
+private struct OBDPanel: View {
+    @ObservedObject var bluetooth: BluetoothManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("OBD / ELM327")
+                .font(.caption.weight(.bold))
+                .tracking(1)
+                .foregroundStyle(.secondary)
+
+            Text(bluetooth.obdReady ? "Канал 18F0 готов" : "Ожидание OBD-канала…")
+                .font(.footnote)
+                .foregroundStyle(bluetooth.obdReady ? Color.green : Color.secondary)
+
+            Button("Проверить адаптер (ATI)") {
+                bluetooth.identifyOBDAdapter()
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!bluetooth.obdReady)
+
+            Text("Отправляется только команда идентификации адаптера. Команды управления блоками автомобиля не отправляются.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+
+            ForEach(Array(bluetooth.obdLog.enumerated()), id: \.offset) { entry in
+                Text(entry.element)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
+        .padding(.top, 8)
+    }
+}
+
+struct MenuTile: View {
+    let title: String
+    let detail: String
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .medium))
+                .frame(width: 42, height: 42)
+                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
 
                 Text(detail)
                     .font(.caption)
@@ -7,16 +254,12 @@ import SwiftUI
             }
 
             Spacer()
-
-            Image(systemName: "chevron.right")
+          Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
         .padding(14)
-        .background(
-            Color.white.opacity(0.045),
-            in: RoundedRectangle(cornerRadius: 16)
-        )
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -30,10 +273,7 @@ struct LightListView: View {
         List {
             Section {
                 ForEach(items) { item in
-                    LightFunctionRow(
-                        item: item,
-                        enabledIDs: $enabledIDs
-                    )
+                    LightFunctionRow(item: item, enabledIDs: $enabledIDs)
                 }
             } footer: {
                 Text("Демонстрационные переключатели. Они не отправляют команды в автомобиль.")
@@ -107,10 +347,7 @@ struct PlaceholderView: View {
                 .tracking(1.2)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(
-                    Color.white.opacity(0.08),
-                    in: Capsule()
-                )
+                .background(Color.white.opacity(0.08), in: Capsule())
         }
         .padding(30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
