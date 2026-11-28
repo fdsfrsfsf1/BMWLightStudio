@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import CoreBluetooth
+final class BluetoothManager
 
 final class BluetoothManager: NSObject, ObservableObject {
 
