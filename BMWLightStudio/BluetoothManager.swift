@@ -327,40 +327,28 @@ extension BluetoothManager: CBCentralManagerDelegate {
         peripheral.discoverServices(nil)
     }
 
-    func centralManager(
-        _ central: CBCentralManager,
-        didFailToConnect peripheral: CBPeripheral,
-        error: Error?
-    ) {
-        isConnected = false
-        connectedPeripheral = nil
-        obdReady = false
+func centralManager(
+    _ central: CBCentralManager,
+    didDisconnectPeripheral peripheral: CBPeripheral,
+    error: Error?
+) {
+    testTask?.cancel()
+    testTask = nil
 
-        stateText = "Ошибка подключения: \(error?.localizedDescription ?? "неизвестно")"
-    }
+    isConnected = false
+    obdReady = false
+    obdTestRunning = false
 
-    func centralManager(
-        _ central: CBCentralManager,
-        didDisconnectPeripheral peripheral: CBPeripheral,
-        error: Error?
-    ) {
-        testTask?.cancel()
-        testTask = nil
+    connectedPeripheral = nil
+    obdWriteCharacteristic = nil
+    obdNotifyCharacteristic = nil
+    bmwNativeCharacteristic = nil
 
-        isConnected = false
-        obdReady = false
-        obdTestRunning = false
+    responseBuffer = ""
+    gattDetails.removeAll()
 
-        connectedPeripheral = nil
-        obdWriteCharacteristic = nil
-        obdNotifyCharacteristic = nil
-
-        responseBuffer = ""
-
-        gattDetails.removeAll()
-
-        stateText = "Соединение разорвано"
-    }
+    stateText = "Соединение разорвано"
+}
 }
 
 // MARK: - CBPeripheralDelegate
