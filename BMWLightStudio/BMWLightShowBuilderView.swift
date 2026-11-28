@@ -4,6 +4,7 @@ import SwiftUI
 struct BMWLightShowBuilderView: View {
 
     @StateObject private var lightController = BMWVirtualLightController()
+    @StateObject private var library = BMWLightShowLibrary()
 
     @State private var steps: [BMWLightShowStep] = []
     @State private var selectedLights: Set<BMWLightElement> = []
@@ -12,22 +13,23 @@ struct BMWLightShowBuilderView: View {
 
     @State private var engine: BMWLightShowEngine?
 
+    @State private var showSaveAlert = false
+    @State private var scenarioName = ""
+    @State private var errorMessage: String?
+    @State private var showError = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
 
                 header
-
                 lightSelection
-
                 durationSection
-
                 addStepButton
-
                 stepsSection
-
+                saveSection
+                librarySection
                 playbackSection
-
                 logSection
             }
             .padding(20)
@@ -44,6 +46,24 @@ struct BMWLightShowBuilderView: View {
         }
         .onDisappear {
             engine?.stop()
+        }
+        .alert("Сохранить сценарий", isPresented: $showSaveAlert) {
+            TextField("Название шоу", text: $scenarioName)
+
+            Button("Отмена", role: .cancel) {
+                scenarioName = ""
+            }
+
+            Button("Сохранить") {
+                saveScenario()
+            }
+        } message: {
+            Text("Введи название своего светового шоу.")
+        }
+        .alert("Ошибка", isPresented: $showError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "Неизвестная ошибка")
         }
     }
 
@@ -200,9 +220,10 @@ struct BMWLightShowBuilderView: View {
                             .frame(width: 25)
 
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(step.enabledLights.isEmpty
-                                 ? "Все элементы выключены"
-                                 : step.enabledLights
+                            Text(
+                                step.enabledLights.isEmpty
+                                ? "Все элементы выключены"
+                                : step.enabledLights
                                     .map(\.title)
                                     .sorted()
                                     .joined(separator: ", ")
@@ -239,6 +260,120 @@ struct BMWLightShowBuilderView: View {
             .foregroundStyle(.red)
             .disabled(steps.isEmpty)
         }
+    }
+
+    // MARK: - Save
+
+    private var saveSection: some View {
+        Button {
+            guard !steps.isEmpty else {
+                errorMessage = "Сначала добавь хотя бы один шаг."
+                showError = true
+                return
+            }
+
+            scenarioName = ""
+            showSaveAlert = true
+        } label: {
+            HStack {
+                Image(systemName: "square.and.arrow.down")
+                Text("СОХРАНИТЬ ШОУ")
+            }
+            .font(.system(size: 12, weight: .bold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(Color.blue.opacity(0.12))
+            .foregroundStyle(.blue)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func saveScenario() {
+        do {
+            try library.save(
+                name: scenarioName,
+                steps: steps
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+            showError = true
+        }
+    }
+
+    // MARK: - Saved library
+
+    private var librarySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+
+            HStack {
+                sectionTitle("МОЯ БИБЛИОТЕКА")
+
+                Spacer()
+
+                Text("\(library.scenarios.count) шоу")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+
+            if library.scenarios.isEmpty {
+                Text("Сохранённых сценариев пока нет")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(20)
+                    .background(Color.secondary.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                ForEach(library.scenarios) { scenario in
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(scenario.name)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.primary)
+
+                            Text("\(scenario.steps.count) шагов")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            loadScenario(scenario.id)
+                        } label: {
+                            Image(systemName: "arrow.down.to.line")
+                                .foregroundStyle(.blue)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            library.delete(id: scenario.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(13)
+                    .background(Color.secondary.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+    }
+
+    private func loadScenario(_ id: UUID) {
+        guard let preset = library.loadScenario(id: id) else {
+            errorMessage = "Не удалось загрузить сценарий."
+            showError = true
+            return
+        }
+
+        engine?.stop()
+        steps = preset.steps
+        selectedLights = []
+        duration = 200
     }
 
     // MARK: - Playback
