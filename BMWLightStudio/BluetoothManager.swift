@@ -4,32 +4,37 @@ import CoreBluetooth
 
 final class BluetoothManager: NSObject, ObservableObject {
 
-    // MARK: - BMW K-Line / FRM1
+    // MARK: - BMW Diagnostic Protocol
 
-private let frm1DiagnosticAddress: UInt8 = 0x72
+private func makeDS2Frame(
+    address: UInt8,
+    payload: [UInt8]
+) -> [UInt8]? {
+    let totalLength = payload.count + 3
 
-private var frm1SessionActive = false
-
-private func makeBMWDiagnosticFrame(
-    target: UInt8,
-    source: UInt8 = 0xF1,
-    data: [UInt8]
-) -> [UInt8] {
-    let length = UInt8(data.count)
+    guard totalLength <= 255 else {
+        return nil
+    }
 
     var frame: [UInt8] = [
-        0x80 | target,
-        source,
-        length
+        address,
+        UInt8(totalLength)
     ]
 
-    frame.append(contentsOf: data)
+    frame.append(contentsOf: payload)
 
-    let checksum = frame.reduce(UInt8(0), &+)
+    let checksum = frame.reduce(UInt8(0), ^)
     frame.append(checksum)
 
     return frame
 }
+
+private func bytesToHex(_ bytes: [UInt8]) -> String {
+    bytes.map {
+        String(format: "%02X", $0)
+    }.joined(separator: " ")
+}
+    
     @Published private(set) var stateText = "Не подключено"
     @Published private(set) var adapterName = "Адаптер не выбран"
     @Published private(set) var isConnected = false
