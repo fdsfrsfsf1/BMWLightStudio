@@ -70,6 +70,20 @@ struct HomeView: View {
                 Text("Найдено: " + bluetooth.discoveredNames.joined(separator: ", "))
                     .font(.caption2).foregroundStyle(.secondary)
             }
+            if !bluetooth.gattDetails.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("BLE / GATT")
+                        .font(.caption.weight(.bold)).tracking(1)
+                        .foregroundStyle(.secondary)
+                    ForEach(Array(bluetooth.gattDetails.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(.top, 4)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
