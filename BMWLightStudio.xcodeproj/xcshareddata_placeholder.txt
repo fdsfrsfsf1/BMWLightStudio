@@ -1,0 +1,1 @@
+Shared scheme is included in xcshareddata/xcschemes.

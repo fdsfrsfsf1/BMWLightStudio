@@ -1,35 +1,11 @@
 # BMW Light Studio
 
-SwiftUI-проект для iPhone: BMW E90 2006, FRM, адаптер vLinker BM+.
+SwiftUI starter project for BMW E90 (2006) with a dark minimal interface and BLE discovery scaffold for vLinker BM+.
 
-## Состояние проекта
+## Important
+- The current app is a UI/BLE discovery prototype only.
+- It does not send FRM coding or lighting-control commands.
+- Do not use any control as a real vehicle function until FRM communication is implemented and tested safely.
 
-- Минималистичный тёмный интерфейс.
-- Главный экран.
-- Передняя оптика: 14 демонстрационных пунктов.
-- Задняя оптика: 12 демонстрационных пунктов.
-- Разделы Live Control и световых шоу пока демонстрационные.
-- Начальный BLE-слой: поиск устройств и попытка подключения к имени vLinker.
-
-**Важно:** текущая версия не отправляет команды в FRM и не управляет светом. Совместимость BLE/GATT с конкретным vLinker BM+ ещё нужно проверить. Никаких записей в блок FRM до определения протокола и безопасной проверки не выполняется.
-
-## Получение IPA через GitHub Actions
-
-В репозитории уже есть workflow `.github/workflows/build-ipa.yml`. Он собирает приложение на macOS runner и публикует **неподписанный IPA** как артефакт. Это не готовый к установке файл: его нужно подписать своим Apple ID через Sideloadly.
-
-1. Создайте аккаунт на https://github.com/ и войдите.
-2. Создайте новый пустой репозиторий с именем `BMWLightStudio`.
-3. Распакуйте этот архив на Windows.
-4. Загрузите содержимое папки проекта в репозиторий так, чтобы `.github/workflows/build-ipa.yml` находился именно по этому пути в корне репозитория.
-5. Откройте вкладку **Actions** репозитория и разрешите запуск workflows, если GitHub попросит.
-6. Запустите **Build unsigned iOS IPA** через **Run workflow** (или сделайте push в ветку `main`).
-7. После успешного запуска откройте завершённый workflow и скачайте артефакт `BMWLightStudio-unsigned-ipa`.
-8. Распакуйте скачанный ZIP: внутри будет `BMWLightStudio-unsigned.ipa`.
-9. Откройте Sideloadly на Windows, подключите iPhone кабелем, введите Apple ID в Sideloadly и перетащите IPA в окно программы. Пароль Apple ID мне не отправляйте.
-10. Нажмите Start и следуйте запросам Apple/Sideloadly. После установки на iPhone может потребоваться доверить профиль разработчика в настройках VPN и управления устройством.
-
-Бесплатная подпись обычно требует повторной установки/обновления приложения примерно каждые 7 дней. Условия Apple могут меняться.
-
-## Локальная сборка
-
-Откройте `BMWLightStudio.xcodeproj` в Xcode на Mac. Для установки на устройство нужна подпись.
+## GitHub Actions
+The workflow `.github/workflows/build-ipa.yml` builds an unsigned iOS app on a macOS GitHub Actions runner and packages it as an unsigned IPA artifact. Download the artifact from the completed workflow run, then sign it with Sideloadly using your own Apple ID.
