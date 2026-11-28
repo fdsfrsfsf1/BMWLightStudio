@@ -1,6 +1,57 @@
+
 import Foundation
 import Combine
 import CoreBluetooth
+
+// MARK: - BMW K-Line profiles
+
+enum BMWKLineProfile: String, CaseIterable, Identifiable {
+    case iso9141 = "ISO 9141-2"
+    case kwpSlow = "KWP2000 Slow Init"
+    case kwpFast = "KWP2000 Fast Init"
+
+    var id: String { rawValue }
+
+    var elmCommand: String {
+        switch self {
+        case .iso9141: return "ATSP3"
+        case .kwpSlow: return "ATSP4"
+        case .kwpFast: return "ATSP5"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .iso9141:
+            return "ISO 9141-2"
+        case .kwpSlow:
+            return "KWP2000 с медленной инициализацией"
+        case .kwpFast:
+            return "KWP2000 с быстрой инициализацией"
+        }
+    }
+}
+
+enum BMWKLineResponseStatus {
+    case success
+    case noData
+    case unableToConnect
+    case adapterError
+    case timeout
+    case unknown
+}
+
+struct BMWKLineResponse {
+    let raw: String
+    let lines: [String]
+    let status: BMWKLineResponseStatus
+
+    var isSuccessful: Bool {
+        status == .success
+    }
+}
+
+// MARK: - Bluetooth Manager
 
 final class BluetoothManager: NSObject, ObservableObject {
 
@@ -16,7 +67,9 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     @Published private(set) var selectedBMWProtocol = "Не выбран"
 
-    private let bmwTransport = BMWKLineTransport()
+    private var selectedProfile: BMWKLineProfile?
+    private var lastBMWResponse: BMWKLineResponse?
+    private var bmwProtocolInitialized = false
 
     private var central: CBCentralManager!
     private var peripherals: [UUID: CBPeripheral] = [:]
@@ -49,19 +102,94 @@ final class BluetoothManager: NSObject, ObservableObject {
     // MARK: - BMW protocol selection
 
     func selectBMWProtocol(_ profile: BMWKLineProfile) {
-        bmwTransport.selectProfile(profile)
+        selectedProfile = profile
         selectedBMWProtocol = profile.rawValue
+        bmwProtocolInitialized = false
+        lastBMWResponse = nil
 
         obdLog.append("Выбран BMW-протокол: \(profile.rawValue)")
-        obdLog.append("Профиль: \(profile.description)")
-        obdLog.append("Команда инициализации: \(profile.elmCommand)")
-        obdLog.append("Команда пока не отправлена в адаптер")
+        obdLog.append("Описание: \(profile.description)")
+        obdLog.append("Профиль адаптера: \(profile.elmCommand)")
+        obdLog.append("Команда не отправлена")
     }
 
     func resetBMWProtocol() {
-        bmwTransport.reset()
+        selectedProfile = nil
         selectedBMWProtocol = "Не выбран"
-        obdLog.append("Настройки BMW-протокола сброшены")
+        bmwProtocolInitialized = false
+        lastBMWResponse = nil
+
+        obdLog.append("BMW-протокол сброшен")
+    }
+
+    private func parseBMWResponse(_ raw: String) -> BMWKLineResponse {
+        let normalized = raw
+            .uppercased()
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: ">", with: "")
+
+        let lines = normalized
+            .components(separatedBy: .newlines)
+            .map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .filter {
+                !$0.isEmpty
+            }
+
+        let content = lines.joined(separator: " ")
+
+        let status: BMWKLineResponseStatus
+
+        if content.contains("UNABLE TO CONNECT")
+            || content.contains("UNABLETOCONNECT") {
+            status = .unableToConnect
+        } else if content.contains("NO DATA")
+            || content.contains("NODATA") {
+            status = .noData
+        } else if content.contains("BUS ERROR")
+            || content.contains("CAN ERROR")
+            || content.contains("BUFFER FULL")
+            || content.contains("?") {
+            status = .adapterError
+        } else if lines.contains(where: {
+            $0.range(
+                of: "^[0-9A-F]{2}([0-9A-F]{2})+$",
+                options: .regularExpression
+            ) != nil
+        }) {
+            status = .success
+        } else {
+            status = .unknown
+        }
+
+        let response = BMWKLineResponse(
+            raw: raw,
+            lines: lines,
+            status: status
+        )
+
+        lastBMWResponse = response
+        return response
+    }
+
+    private func responseStatusText(
+        _ status: BMWKLineResponseStatus
+    ) -> String {
+        switch status {
+        case .success:
+            return "Получен ответ"
+        case .noData:
+            return "Нет данных"
+        case .unableToConnect:
+            return "Не удалось подключиться"
+        case .adapterError:
+            return "Ошибка адаптера или протокола"
+        case .timeout:
+            return "Истекло время ожидания"
+        case .unknown:
+            return "Ответ не распознан"
+        }
     }
 
     // MARK: - Bluetooth
@@ -205,9 +333,10 @@ final class BluetoothManager: NSObject, ObservableObject {
                     if !cleaned.isEmpty {
                         self.obdLog.append("RX: \(cleaned)")
 
-                        let parsed = self.bmwTransport.parseResponse(cleaned)
+                        let parsed = self.parseBMWResponse(cleaned)
+
                         self.obdLog.append(
-                            "Анализ ответа: \(self.bmwTransport.statusDescription(for: parsed.status))"
+                            "Анализ: \(self.responseStatusText(parsed.status))"
                         )
                     }
 
@@ -256,6 +385,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
+
         responseBuffer = ""
         return nil
     }
@@ -388,6 +518,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         ]
 
         stateText = "BLE подключён. Изучаю сервисы…"
+
         peripheral.discoverServices(nil)
     }
 
@@ -526,7 +657,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         _ peripheral: CBPeripheral,
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
-        ) {
+    ) {
         if let error {
             let message = "Ошибка уведомлений \(characteristic.uuid): \(error.localizedDescription)"
             gattDetails.append(message)
