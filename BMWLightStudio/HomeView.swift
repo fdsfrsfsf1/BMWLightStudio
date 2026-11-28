@@ -585,6 +585,10 @@ struct LightShowEditorView: View {
                 Toggle("Повторять сценарий", isOn: $repeats)
                     .tint(.orange)
                     .disabled(isPlaying)
+                
+                Text(saveStatus)
+    .font(.caption2)
+    .foregroundStyle(.secondary)
 
                 Button {
                     if isPlaying {
