@@ -4,31 +4,6 @@ import CoreBluetooth
 
 final class BluetoothManager: NSObject, ObservableObject {
 
-    // MARK: - BMW Diagnostic Protocol
-
-private func makeDS2Frame(
-    address: UInt8,
-    payload: [UInt8]
-) -> [UInt8]? {
-    let totalLength = payload.count + 3
-
-    guard totalLength <= 255 else {
-        return nil
-    }
-
-    var frame: [UInt8] = [
-        address,
-        UInt8(totalLength)
-    ]
-
-    frame.append(contentsOf: payload)
-
-    let checksum = frame.reduce(UInt8(0), ^)
-    frame.append(checksum)
-
-    return frame
-}
-
 private func bytesToHex(_ bytes: [UInt8]) -> String {
     bytes.map {
         String(format: "%02X", $0)
@@ -51,6 +26,15 @@ private func bytesToHex(_ bytes: [UInt8]) -> String {
 
     private var obdWriteCharacteristic: CBCharacteristic?
     private var obdNotifyCharacteristic: CBCharacteristic?
+    private var bmwNativeCharacteristic: CBCharacteristic?
+
+private let bmwNativeServiceUUID = CBUUID(
+    string: "E7810A71-73AE-499D-8C15-FAA9AEF0C3F2"
+)
+
+private let bmwNativeCharacteristicUUID = CBUUID(
+    string: "BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F"
+)
 
     private let obdServiceUUID = CBUUID(string: "18F0")
     private let obdWriteUUID = CBUUID(string: "2AF1")
@@ -445,6 +429,13 @@ extension BluetoothManager: CBPeripheralDelegate {
             }
             gattDetails.append(
                 "• \(characteristic.uuid.uuidString) [\(flags.joined(separator: ", "))]"
+                if service.uuid == bmwNativeServiceUUID,
+   characteristic.uuid == bmwNativeCharacteristicUUID {
+
+    bmwNativeCharacteristic = characteristic
+
+    gattDetails.append("BMW NATIVE CHANNEL FOUND")
+}
             )
         }
 
