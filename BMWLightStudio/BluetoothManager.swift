@@ -27,6 +27,9 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private var testTask: Task<Void, Never>?
 
+    // Буфер для сбора фрагментов ответа ELM327
+    private var responseBuffer = ""
+
     override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
@@ -82,10 +85,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         central.cancelPeripheralConnection(peripheral)
     }
 
-    // MARK: - OBD
-
-    // Существующая кнопка идентификации теперь запускает
-    // настройку ELM327 и проверку связи с автомобилем.
+    // MARK: - OBD test
 
     func identifyOBDAdapter() {
         guard obdReady else {
@@ -98,49 +98,59 @@ final class BluetoothManager: NSObject, ObservableObject {
             return
         }
 
-        guard let peripheral = connectedPeripheral,
-              let characteristic = obdWriteCharacteristic else {
+        guard connectedPeripheral != nil,
+              obdWriteCharacteristic != nil else {
             obdLog.append("Ошибка: канал отправки не найден")
             return
         }
 
         obdTestRunning = true
-        obdLog.append("Начинаю проверку связи с автомобилем…")
+        obdLog.append("Начинаю проверку ELM327…")
 
-        let commands = [
-            ("ATZ", 2_000_000_000),
-            ("ATE0", 600_000_000),
-            ("ATL0", 600_000_000),
-            ("ATS0", 600_000_000),
-            ("ATH0", 600_000_000),
-            ("ATSP0", 800_000_000),
-            ("ATDP", 800_000_000),
-            ("ATDPN", 800_000_000),
-            ("0100", 3_000_000_000)
+        let commands: [(String, UInt64)] = [
+            ("ATZ", 5_000_000_000),
+            ("ATE0", 3_000_000_000),
+            ("ATL0", 3_000_000_000),
+            ("ATS0", 3_000_000_000),
+            ("ATH0", 3_000_000_000),
+            ("ATSP0", 5_000_000_000),
+            ("ATDP", 3_000_000_000),
+            ("ATDPN", 3_000_000_000),
+            ("0100", 8_000_000_000)
         ]
 
         testTask = Task { @MainActor [weak self] in
             guard let self else { return }
 
-            for (command, delay) in commands {
+            for (command, timeout) in commands {
                 if Task.isCancelled {
                     break
                 }
 
-                guard peripheral.state == .connected else {
+                guard self.isConnected,
+                      let peripheral = self.connectedPeripheral,
+                      let characteristic = self.obdWriteCharacteristic,
+                      peripheral.state == .connected else {
                     self.obdLog.append("Ошибка: соединение потеряно")
-                    break
+                          break
                 }
+
+                self.responseBuffer = ""
+                self.obdLog.append("TX: \(command)")
 
                 let data = Data((command + "\r").utf8)
 
-                self.obdLog.append("TX: \(command)")
+                let properties = characteristic.properties
 
                 let writeType: CBCharacteristicWriteType
-                if characteristic.properties.contains(.write) {
+
+                if properties.contains(.write) {
                     writeType = .withResponse
-                } else {
+                } else if properties.contains(.writeWithoutResponse) {
                     writeType = .withoutResponse
+                } else {
+                    self.obdLog.append("Ошибка: характеристика не поддерживает запись")
+                    break
                 }
 
                 peripheral.writeValue(
@@ -149,38 +159,86 @@ final class BluetoothManager: NSObject, ObservableObject {
                     type: writeType
                 )
 
-                try? await Task.sleep(
-                    nanoseconds: UInt64(delay)
+                let response = await self.waitForPrompt(
+                    timeoutNanoseconds: timeout
                 )
+
+                if Task.isCancelled {
+                    break
+                }
+
+                if let response {
+                    let cleaned = response.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    )
+
+                    if !cleaned.isEmpty {
+                        self.obdLog.append("RX: \(cleaned)")
+                    }
+
+                    self.processOBDResponse(cleaned)
+                } else {
+                    self.obdLog.append(
+                        "TIMEOUT: \(command) — не получен символ >"
+                    )
+                }
             }
 
             self.obdTestRunning = false
             self.testTask = nil
-            self.obdLog.append("Последовательность завершена")
+            self.obdLog.append("Проверка завершена")
         }
+    }
+
+    // MARK: - Wait for ELM327 prompt
+
+    private func waitForPrompt(
+        timeoutNanoseconds: UInt64
+    ) async -> String? {
+
+        let start = DispatchTime.now().uptimeNanoseconds
+
+        while !Task.isCancelled {
+            if responseBuffer.contains(">") {
+                let response = responseBuffer
+                responseBuffer = ""
+                return response
+            }
+
+            let elapsed = DispatchTime.now().uptimeNanoseconds - start
+
+            if elapsed >= timeoutNanoseconds {
+                let partial = responseBuffer
+                responseBuffer = ""
+
+                if !partial.isEmpty {
+                    obdLog.append("Частичный ответ: \(partial)")
+                }
+
+                return nil
+            }
+
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+
+        responseBuffer = ""
+        return nil
     }
 
     // MARK: - OBD response
 
     private func processOBDResponse(_ text: String) {
-        let response = text
-            .replacingOccurrences(of: "\r", with: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !response.isEmpty else {
-            return
-        }
-
-        obdLog.append("RX: \(response)")
-
-        let normalized = response
+        let normalized = text
             .uppercased()
             .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: ">", with: "")
 
         if normalized.contains("4100") {
-            stateText = "Связь с ЭБУ автомобиля подтверждена"
+            stateText = "Ответ автомобиля на OBD-запрос получен"
         } else if normalized.contains("NODATA") {
-            stateText = "Адаптер отвечает, ЭБУ не ответил"
+            stateText = "Адаптер отвечает, данных от ЭБУ нет"
         } else if normalized.contains("UNABLETOCONNECT") {
             stateText = "Не удалось подключиться к ЭБУ"
         } else if normalized.contains("CANERROR") {
@@ -205,7 +263,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
             stateText = "Bluetooth недоступен"
         case .resetting:
             stateText = "Перезапуск Bluetooth…"
-        case .unknown:
+            case .unknown:
             stateText = "Состояние неизвестно"
         @unknown default:
             stateText = "Неизвестное состояние"
@@ -259,6 +317,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
     ) {
         isConnected = false
         connectedPeripheral = nil
+        obdReady = false
 
         stateText = "Ошибка подключения: \(error?.localizedDescription ?? "неизвестно")"
     }
@@ -278,6 +337,8 @@ extension BluetoothManager: CBCentralManagerDelegate {
         connectedPeripheral = nil
         obdWriteCharacteristic = nil
         obdNotifyCharacteristic = nil
+
+        responseBuffer = ""
 
         gattDetails.removeAll()
 
@@ -349,7 +410,6 @@ extension BluetoothManager: CBPeripheralDelegate {
             if properties.contains(.indicate) {
                 flags.append("indicate")
             }
-
             gattDetails.append(
                 "• \(characteristic.uuid.uuidString) [\(flags.joined(separator: ", "))]"
             )
@@ -414,8 +474,8 @@ extension BluetoothManager: CBPeripheralDelegate {
             return
         }
 
-        processOBDResponse(text)
-        }
+        responseBuffer += text
+    }
 
     func peripheral(
         _ peripheral: CBPeripheral,
