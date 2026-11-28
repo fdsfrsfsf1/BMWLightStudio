@@ -28,7 +28,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     private var testTask: Task<Void, Never>?
 
     // Буфер для сбора фрагментов ответа ELM327
-    private let elm = ELM327Manager()
+    private var responseBuffer = ""
 
     override init() {
         super.init()
@@ -135,7 +135,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                           break
                 }
 
-                self.elm.reset()
+                self.responseBuffer = ""
                 self.obdLog.append("TX: \(command)")
 
                 let data = Data((command + "\r").utf8)
@@ -193,34 +193,38 @@ final class BluetoothManager: NSObject, ObservableObject {
     // MARK: - Wait for ELM327 prompt
 
     private func waitForPrompt(
-        timeoutNanoseconds: UInt64
-    ) async -> String? {
+    timeoutNanoseconds: UInt64
+) async -> String? {
 
-        let start = DispatchTime.now().uptimeNanoseconds
+    let start = DispatchTime.now().uptimeNanoseconds
 
-        while !Task.isCancelled {
+    while !Task.isCancelled {
 
-            if let response = elm.takeCompletedResponse() {
-                return response
-            }
-
-            let elapsed = DispatchTime.now().uptimeNanoseconds - start
-
-            if elapsed >= timeoutNanoseconds {
-                let partial = elm.takePartialResponse()
-
-                if !partial.isEmpty {
-                    obdLog.append("Частичный ответ: \(partial)")
-                }
-
-                return nil
-            }
-
-            try? await Task.sleep(nanoseconds: 20_000_000)
+        if let promptIndex = responseBuffer.firstIndex(of: ">") {
+            let endIndex = responseBuffer.index(after: promptIndex)
+            let response = String(responseBuffer[..<endIndex])
+            responseBuffer = String(responseBuffer[endIndex...])
+            return response
         }
 
-        elm.reset()
-        return nil
+        let elapsed = DispatchTime.now().uptimeNanoseconds - start
+
+        if elapsed >= timeoutNanoseconds {
+            let partial = responseBuffer
+            responseBuffer = ""
+
+            if !partial.isEmpty {
+                obdLog.append("Частичный ответ: \(partial)")
+            }
+
+            return nil
+        }
+
+        try? await Task.sleep(nanoseconds: 20_000_000)
+    }
+
+    responseBuffer = ""
+    return nil
     }
     
     // MARK: - OBD response
@@ -472,7 +476,7 @@ extension BluetoothManager: CBPeripheralDelegate {
             return
         }
 
-        elm.receive(text)
+        responseBuffer += text
     }
 
     func peripheral(
