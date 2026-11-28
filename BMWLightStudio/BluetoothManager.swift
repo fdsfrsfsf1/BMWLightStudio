@@ -226,20 +226,19 @@ final class BluetoothManager: NSObject, ObservableObject {
             let elapsed = DispatchTime.now().uptimeNanoseconds - start
 
             if elapsed >= timeoutNanoseconds {
-                let partial = responseBuffer
-                responseBuffer = ""
+    let partial = elm.takePartialResponse()
 
-                if !partial.isEmpty {
-                    obdLog.append("Частичный ответ: \(partial)")
-                }
+    if !partial.isEmpty {
+        obdLog.append("Частичный ответ: \(partial)")
+    }
 
-                return nil
+    return nil
             }
 
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
 
-        responseBuffer = ""
+        elm.reset()
         return nil
     }
 
