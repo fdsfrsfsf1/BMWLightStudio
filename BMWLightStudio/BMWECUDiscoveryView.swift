@@ -1,159 +1,139 @@
-
 import SwiftUI
 
 struct BMWECUDiscoveryView: View {
-    @StateObject private var discovery = BMWECUDiscovery()
+    @ObservedObject var manager: BluetoothManager
+
+    private let otherModules: [(String, String)] = [
+        ("JBE", "Junction Box Electronics"),
+        ("CAS", "Car Access System"),
+        ("DME", "Блок управления двигателем"),
+        ("EGS", "Блок управления коробкой передач"),
+        ("DSC", "Система стабилизации"),
+        ("KOMBI", "Комбинация приборов")
+    ]
+
+    private var frmStatus: String {
+        if manager.frmIdentityConfirmed {
+            return "Идентификатор FRM подтверждён"
+        }
+        if manager.frmAddressResponded {
+            return "Адрес 0x72 ответил, тип ECU не подтверждён"
+        }
+        if manager.bmwGT1ProfileReady {
+            return "KWP Fast Init настроен, адрес ещё не проверен"
+        }
+        if manager.isConnected {
+            return "Адаптер подключён, диагностика не запускалась"
+        }
+        return "Нет активного соединения с адаптером"
+    }
+
+    private var frmStatusColor: Color {
+        if manager.frmIdentityConfirmed { return .green }
+        if manager.frmAddressResponded { return .orange }
+        return .secondary
+    }
 
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Обнаружение блоков")
-                            .font(.headline)
-
-                        Spacer()
-
-                        Text(discovery.isSearching ? "Поиск" : "Ожидание")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(discovery.isSearching ? .orange : .secondary)
-                    }
-
-                    HStack(spacing: 24) {
-                        statistic("Найдено", discovery.detectedCount)
-                        statistic("Опознано", discovery.identifiedCount)
-                    }
-
-                    Text("BMW E90 · 2006 · FRM1")
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("BMW E90 · 2006")
+                        .font(.headline)
+                    Text("Проверка FRM-кандидата по KWP2000")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    Label(frmStatus, systemImage: manager.frmIdentityConfirmed ? "checkmark.seal.fill" : "info.circle")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(frmStatusColor)
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 5)
             }
 
-            Section("Электронные блоки") {
-                ForEach(discovery.controlUnits) { ecu in
-                    VStack(alignment: .leading, spacing: 7) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(ecu.name)
-                                    .font(.headline)
+            Section("Проверка FRM-кандидата · адрес 0x72") {
+                Text(manager.frmProbeStatus)
+                    .font(.subheadline)
+                    .textSelection(.enabled)
 
-                                Text(ecu.description)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Spacer()
-
-                            statusBadge(ecu.status)
-                        }
-
-                        if let address = ecu.diagnosticAddress {
-                            detail("Адрес", address)
-                        }
-
-                        if let identification = ecu.identification {
-                            detail("Идентификация", identification)
-                        }
-
-                        if let response = ecu.lastResponse {
-                            detail("Ответ", response)
-                        }
-                    }
-                    .padding(.vertical, 5)
+                if !manager.frmResponseHex.isEmpty {
+                    detail("KWP RX", manager.frmResponseHex)
                 }
+
+                if manager.frmChecksumValidated {
+                    Label("Контрольная сумма KWP проверена", systemImage: "checkmark.seal.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+
+                if !manager.frmIdentificationDataHex.isEmpty {
+                    detail("Данные 1A 80 · HEX", manager.frmIdentificationDataHex)
+                    detail("Данные 1A 80 · ASCII", manager.frmIdentificationASCII)
+                    detail("Размер", "\(manager.frmIdentificationByteCount) байт")
+                }
+
+                ForEach(manager.frmIdentificationRecords.filter { $0.option != 0x80 }) { record in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("1A \(record.id) · \(record.title)")
+                            .font(.caption.weight(.semibold))
+                        Text(record.hex.isEmpty ? "Пустые данные" : record.hex)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
+                        Text("ASCII: \(record.printableASCII)")
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    .padding(.vertical, 3)
+                }
+
+                Button {
+                    manager.identifyOBDAdapter()
+                } label: {
+                    HStack {
+                        if manager.obdTestRunning {
+                            ProgressView()
+                        }
+                        Text(manager.obdTestRunning ? "Проверка выполняется…" : "Запустить проверку FRM")
+                    }
+                }
+                .disabled(!manager.obdReady || manager.obdTestRunning)
             }
 
-            Section("Журнал") {
-                if discovery.events.isEmpty {
-                    Text("Событий пока нет")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(discovery.events) { event in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(event.message)
-                                .font(.subheadline)
-
-                            Text(event.date.formatted(date: .omitted, time: .standard))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+            Section("Остальные электронные блоки") {
+                ForEach(otherModules, id: \.0) { module in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(module.0)
+                            .font(.headline)
+                        Text(module.1)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("Не проверялся")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(.vertical, 3)
                 }
             }
 
             Section {
-                Text("Обнаружение ECU пока не подключено к реальному диагностическому протоколу. Ответ OBD PID 00 не подтверждает обнаружение FRM.")
+                Text("Автоматический опрос остальных ECU пока не реализован. Ответ адреса 0x72 сам по себе не доказывает, что это FRM. Управляющие команды, кодирование и запись в блок не выполняются.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Блоки автомобиля")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Сбросить") {
-                    discovery.resetDiscovery()
-                }
-            }
-        }
-    }
-
-    private func statistic(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("\(value)")
-                .font(.title2.weight(.semibold))
-                .monospacedDigit()
-
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func statusBadge(_ status: BMWECUDiscoveryStatus) -> some View {
-        Text(statusTitle(status))
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(statusColor(status).opacity(0.12))
-            .foregroundStyle(statusColor(status))
-            .clipShape(Capsule())
-    }
-
-    private func statusTitle(_ status: BMWECUDiscoveryStatus) -> String {
-        switch status {
-        case .notChecked: return "Не проверен"
-        case .searching: return "Поиск"
-        case .detected: return "Обнаружен"
-        case .identified: return "Опознан"
-        case .unavailable: return "Недоступен"
-        case .error: return "Ошибка"
-        }
-    }
-
-    private func statusColor(_ status: BMWECUDiscoveryStatus) -> Color {
-        switch status {
-        case .notChecked: return .secondary
-        case .searching: return .orange
-        case .detected: return .blue
-        case .identified: return .green
-        case .unavailable: return .secondary
-        case .error: return .red
-        }
     }
 
     private func detail(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
+                .font(.caption2)
                 .foregroundStyle(.secondary)
-
-            Spacer()
-
             Text(value)
-                .multilineTextAlignment(.trailing)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
         }
-        .font(.caption)
+        .padding(.vertical, 3)
     }
 }
