@@ -1,3 +1,4 @@
+
 import SwiftUI
 
 struct HomeView: View {
@@ -8,15 +9,28 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     headerView
+
                     ConnectionCard(bluetooth: bluetooth)
 
-NavigationLink("ПЕРЕДНИЕ СТРОБОСКОПЫ") {
-    StrobeView()
-}
-NavigationLink("РЕДАКТОР СЦЕНАРИЕВ") {
-    LightShowEditorView()
-}
-menuView
+                    NavigationLink {
+                        BMWProtocolAssessmentView(manager: bluetooth)
+                    } label: {
+                        MenuTile(
+                            title: "Диагностика подключения",
+                            detail: "Bluetooth · OBD · FRM1",
+                            symbol: "waveform.path.ecg"
+                        )
+                    }
+
+                    NavigationLink("ПЕРЕДНИЕ СТРОБОСКОПЫ") {
+                        StrobeView()
+                    }
+
+                    NavigationLink("РЕДАКТОР СЦЕНАРИЕВ") {
+                        LightShowEditorView()
+                    }
+
+                    menuView
                     footerView
                 }
                 .padding(20)
@@ -48,25 +62,47 @@ menuView
             NavigationLink {
                 LightListView(title: "Передняя оптика", items: LightCatalog.front)
             } label: {
-                MenuTile(title: "Передняя оптика", detail: "14 функций", symbol: "light.beacon.max.fill")
+                MenuTile(
+                    title: "Передняя оптика",
+                    detail: "14 функций",
+                    symbol: "light.beacon.max.fill"
+                )
             }
 
             NavigationLink {
                 LightListView(title: "Задняя оптика", items: LightCatalog.rear)
             } label: {
-                MenuTile(title: "Задняя оптика", detail: "12 функций", symbol: "car.rear.waves.up")
+                MenuTile(
+                    title: "Задняя оптика",
+                    detail: "12 функций",
+                    symbol: "car.rear.waves.up"
+                )
             }
 
             NavigationLink {
-                PlaceholderView(title: "Live Control", subtitle: "Ручное управление светом в реальном времени")
+                PlaceholderView(
+                    title: "Live Control",
+                    subtitle: "Ручное управление светом в реальном времени"
+                )
             } label: {
-                MenuTile(title: "Live Control", detail: "Ручное управление", symbol: "slider.horizontal.3")
+                MenuTile(
+                    title: "Live Control",
+                    detail: "Ручное управление",
+                    symbol: "slider.horizontal.3"
+                )
             }
 
             NavigationLink {
-                PlaceholderView(title: "Световые шоу", subtitle: "Сценарии будут доступны после проверки команд FRM")
+                PlaceholderView(
+                    title: "Световые шоу",
+                    subtitle: "Сценарии будут доступны после проверки команд FRM"
+                )
             } label: {
-                MenuTile(title: "Световые шоу", detail: "Сценарии освещения", symbol: "sparkles")
+                MenuTile(
+                    title: "Световые шоу",
+                    detail: "Сценарии освещения",
+                    symbol: "sparkles"
+                )
             }
         }
     }
@@ -133,7 +169,7 @@ private struct ConnectionHeader: View {
 
     var body: some View {
         HStack {
-          Circle()
+            Circle()
                 .fill(bluetooth.isConnected ? Color.green : Color.orange)
                 .frame(width: 8, height: 8)
 
@@ -248,7 +284,10 @@ struct MenuTile: View {
             Image(systemName: symbol)
                 .font(.system(size: 19, weight: .medium))
                 .frame(width: 42, height: 42)
-                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                .background(
+                    Color.white.opacity(0.07),
+                    in: RoundedRectangle(cornerRadius: 12)
+                )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
@@ -261,12 +300,16 @@ struct MenuTile: View {
             }
 
             Spacer()
-          Image(systemName: "chevron.right")
+
+            Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
         .padding(14)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+        .background(
+            Color.white.opacity(0.045),
+            in: RoundedRectangle(cornerRadius: 16)
+        )
     }
 }
 
@@ -363,6 +406,7 @@ struct PlaceholderView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
 struct StrobeView: View {
     @State private var isHolding = false
 
@@ -412,320 +456,4 @@ struct StrobeView: View {
         .preferredColorScheme(.dark)
         .navigationBarTitleDisplayMode(.inline)
     }
-}
-import SwiftUI
-
-enum LightElement: String, CaseIterable, Identifiable, Codable {
-    case leftAngel = "Левое ангельское кольцо"
-    case rightAngel = "Правое ангельское кольцо"
-    case leftFog = "Левая туманка"
-    case rightFog = "Правая туманка"
-    case leftTurn = "Левый поворотник"
-    case rightTurn = "Правый поворотник"
-    case lowBeam = "Ближний свет"
-    case highBeam = "Дальний свет"
-
-    var id: String { rawValue }
-
-    var symbol: String {
-        switch self {
-        case .leftAngel, .rightAngel: return "circle.circle"
-        case .leftFog, .rightFog: return "light.fog"
-        case .leftTurn, .rightTurn: return "arrow.left.arrow.right"
-        case .lowBeam: return "light.lowbeam"
-        case .highBeam: return "light.highbeam"
-        }
-    }
-}
-
-enum LightShowSpeed: String, CaseIterable, Identifiable, Codable {
-    case slow = "Медленная"
-    case medium = "Средняя"
-    case fast = "Быстрая"
-
-    var id: String { rawValue }
-
-    var duration: UInt64 {
-        switch self {
-        case .slow: return 1_000_000_000
-        case .medium: return 500_000_000
-        case .fast: return 200_000_000
-        }
-    }
-}
-
-struct LightShowStep: Identifiable, Codable, Equatable {
-    var id = UUID()
-    var element: LightElement
-}
-
-struct SavedLightShow: Codable {
-    var steps: [LightShowStep]
-    var speed: LightShowSpeed
-    var repeats: Bool
-}
-
-struct LightShowEditorView: View {
-    @State private var steps: [LightShowStep] = [
-        LightShowStep(element: .leftAngel),
-        LightShowStep(element: .rightAngel),
-        LightShowStep(element: .leftFog),
-        LightShowStep(element: .rightFog),
-        LightShowStep(element: .leftTurn),
-        LightShowStep(element: .rightTurn)
-    ]
-    
-    @State private var saveStatus = "Сценарий загружен"
-    private let saveKey = "BMWLightStudio.SavedLightShow"
-    @State private var speed: LightShowSpeed = .medium
-    @State private var repeats = true
-    @State private var isPlaying = false
-    @State private var activeStepID: UUID?
-    @State private var playbackTask: Task<Void, Never>?
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text("РЕДАКТОР СЦЕНАРИЕВ")
-                    .font(.title.bold())
-
-                Text("BMW E90 · FRM1")
-                    .foregroundStyle(.secondary)
-
-                VStack(spacing: 12) {
-                    Image(systemName: "light.beacon.max.fill")
-                        .font(.system(size: 45))
-                        .foregroundStyle(.orange)
-
-                    Text(activeElement?.rawValue ?? "Сценарий готов")
-                        .font(.headline)
-
-                    Text(isPlaying ? "ВОСПРОИЗВЕДЕНИЕ" : "ОЖИДАНИЕ")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(22)
-                .background(Color.white.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-
-                Text("ПОСЛЕДОВАТЕЛЬНОСТЬ")
-                    .font(.caption.bold())
-                    .tracking(1.5)
-
-                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                    HStack(spacing: 10) {
-                        Text(String(format: "%02d", index + 1))
-                            .foregroundStyle(.secondary)
-
-                        Image(systemName: step.element.symbol)
-                            .foregroundStyle(activeStepID == step.id ? .orange : .white)
-
-                        Text(step.element.rawValue)
-                            .font(.subheadline)
-
-                        Spacer()
-
-                        Button {
-                            moveStep(step, offset: -1)
-                        } label: {
-                            Image(systemName: "chevron.up")
-                        }
-                        .disabled(index == 0 || isPlaying)
-
-                        Button {
-                            moveStep(step, offset: 1)
-                        } label: {
-                            Image(systemName: "chevron.down")
-                        }
-                        .disabled(index == steps.count - 1 || isPlaying)
-                        Button {
-                            steps.removeAll { $0.id == step.id }
-                        } label: {
-                            Image(systemName: "trash")
-                                .foregroundStyle(.red)
-                        }
-                        .disabled(isPlaying)
-                    }
-                    .padding(13)
-                    .background(Color.white.opacity(0.07))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-
-                Menu {
-                    ForEach(LightElement.allCases) { element in
-                        Button(element.rawValue, systemImage: element.symbol) {
-                            if steps.count < 20 {
-                                steps.append(LightShowStep(element: element))
-                            }
-                        }
-                    }
-                } label: {
-                    Label("Добавить шаг", systemImage: "plus")
-                        .frame(maxWidth: .infinity)
-                        .padding(14)
-                        .background(Color.white.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                .disabled(isPlaying || steps.count >= 20)
-
-                Divider()
-
-                Text("СКОРОСТЬ")
-                    .font(.caption.bold())
-
-                Picker("Скорость", selection: $speed) {
-                    ForEach(LightShowSpeed.allCases) { option in
-                        Text(option.rawValue).tag(option)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .disabled(isPlaying)
-
-                Toggle("Повторять сценарий", isOn: $repeats)
-                    .tint(.orange)
-                    .disabled(isPlaying)
-                
-                Text(saveStatus)
-    .font(.caption2)
-    .foregroundStyle(.secondary)
-
-                Button {
-                    if isPlaying {
-                        stopPlayback()
-                    } else {
-                        startPlayback()
-                    }
-                } label: {
-                    Label(
-                        isPlaying ? "ОСТАНОВИТЬ" : "ЗАПУСТИТЬ СЦЕНАРИЙ",
-                        systemImage: isPlaying ? "stop.fill" : "play.fill"
-                    )
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 58)
-                    .foregroundStyle(isPlaying ? .white : .black)
-                    .background(isPlaying ? Color.red : Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 15))
-                }
-                .disabled(steps.isEmpty)
-                
-                Text("Пока работает только экранный предпросмотр. Управление FRM1 ещё не подключено.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(20)
-        }
-        .background(Color.black)
-        .foregroundStyle(.white)
-        .preferredColorScheme(.dark)
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-    loadScenario()
-}
-.onChange(of: steps) { _ in
-    saveScenario()
-}
-.onChange(of: speed) { _ in
-    saveScenario()
-}
-.onChange(of: repeats) { _ in
-    saveScenario()
-}
-.onDisappear {
-    stopPlayback()
-    saveScenario()
-}
-    }
-
-    private var activeElement: LightElement? {
-        steps.first { $0.id == activeStepID }?.element
-    }
-
-    private func moveStep(_ step: LightShowStep, offset: Int) {
-        guard let index = steps.firstIndex(where: { $0.id == step.id }) else {
-            return
-        }
-
-        let newIndex = index + offset
-
-        guard steps.indices.contains(newIndex) else { return }
-        steps.swapAt(index, newIndex)
-    }
-
-    private func startPlayback() {
-        guard !steps.isEmpty, !isPlaying else { return }
-
-        isPlaying = true
-        let sequence = steps
-        let delay = speed.duration
-        let shouldRepeat = repeats
-
-        playbackTask = Task {
-            repeat {
-                for step in sequence {
-                    if Task.isCancelled { return }
-
-                    await MainActor.run {
-                        activeStepID = step.id
-                    }
-
-                    try? await Task.sleep(nanoseconds: delay)
-
-                    if Task.isCancelled { return }
-                }
-            } while shouldRepeat && !Task.isCancelled
-
-            await MainActor.run {
-                isPlaying = false
-                activeStepID = nil
-                playbackTask = nil
-            }
-        }
-    }
-
-    private func stopPlayback() {
-        playbackTask?.cancel()
-        playbackTask = nil
-        isPlaying = false
-        activeStepID = nil
-    }
-    // MARK: - Сохранение сценария
-
-private func saveScenario() {
-    let scenario = SavedLightShow(
-        steps: steps,
-        speed: speed,
-        repeats: repeats
-    )
-
-    guard let data = try? JSONEncoder().encode(scenario) else {
-        saveStatus = "Ошибка сохранения"
-        return
-    }
-
-    UserDefaults.standard.set(data, forKey: saveKey)
-    saveStatus = "Сценарий сохранён"
-}
-
-private func loadScenario() {
-    guard let data = UserDefaults.standard.data(forKey: saveKey) else {
-        saveScenario()
-        return
-    }
-
-    guard let scenario = try? JSONDecoder().decode(
-        SavedLightShow.self,
-        from: data
-    ) else {
-        saveStatus = "Ошибка загрузки"
-        return
-    }
-
-    steps = scenario.steps
-    speed = scenario.speed
-    repeats = scenario.repeats
-    saveStatus = "Сценарий загружен"
-}
 }
