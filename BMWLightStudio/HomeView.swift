@@ -47,7 +47,7 @@ struct HomeView: View {
                     .buttonStyle(.plain)
 
                     NavigationLink {
-                        BMWDiagnosticAnalyzerView()
+                        BMWDiagnosticAnalyzerView(manager: bluetooth)
                     } label: {
                         MenuTile(
                             title: "Анализатор диагностики",
