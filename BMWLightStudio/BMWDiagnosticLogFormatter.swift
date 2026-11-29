@@ -151,6 +151,25 @@ enum BMWDiagnosticResponseAnalyzer {
 
         let payloadHex = payload.map { hex($0) }.joined(separator: " ")
 
+        // A KWP negative response is wrapped in a valid transport frame.
+        // Inspect the payload, not only the first byte of the complete frame.
+        if payload.count >= 3, payload[0] == 0x7F {
+            let service = hex(payload[1])
+            let nrc = hex(payload[2])
+            return result(
+                .negative,
+                compact,
+                """
+                \(headerDescription)
+                \(checksumDescription)
+                Отрицательный ответ ECU по KWP.
+                Отклонённый сервис: \(service).
+                Код причины (NRC): \(nrc).
+                Адрес источника ответил, но запрошенная операция не подтверждена.
+                """
+            )
+        }
+
         if payload.count >= 2,
            payload[0] == 0x5A,
            let identification = BMWECUIdentificationRecord.parse(
