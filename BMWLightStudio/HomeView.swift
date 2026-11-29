@@ -22,9 +22,9 @@ struct HomeView: View {
                             symbol: "waveform.path.ecg"
                         )
                     }
+                    .buttonStyle(.plain)
 
                     menuView
-
                     footerView
                 }
                 .padding(20)
@@ -32,7 +32,8 @@ struct HomeView: View {
             .background(AppColors.background)
             .toolbar(.hidden, for: .navigationBar)
         }
-        .tint(.white)
+        .preferredColorScheme(.dark)
+        .tint(AppColors.accent)
     }
 
     private var headerView: some View {
@@ -62,12 +63,10 @@ struct HomeView: View {
                     symbol: "car.side"
                 )
             }
+            .buttonStyle(.plain)
 
             NavigationLink {
-                LightListView(
-                    title: "Передняя оптика",
-                    items: LightCatalog.front
-                )
+                LightListView(title: "Передняя оптика", items: LightCatalog.front)
             } label: {
                 MenuTile(
                     title: "Передняя оптика",
@@ -75,12 +74,10 @@ struct HomeView: View {
                     symbol: "light.beacon.max.fill"
                 )
             }
+            .buttonStyle(.plain)
 
             NavigationLink {
-                LightListView(
-                    title: "Задняя оптика",
-                    items: LightCatalog.rear
-                )
+                LightListView(title: "Задняя оптика", items: LightCatalog.rear)
             } label: {
                 MenuTile(
                     title: "Задняя оптика",
@@ -88,6 +85,7 @@ struct HomeView: View {
                     symbol: "car.rear.waves.up"
                 )
             }
+            .buttonStyle(.plain)
 
             NavigationLink {
                 StrobeView()
@@ -98,6 +96,7 @@ struct HomeView: View {
                     symbol: "light.beacon.max"
                 )
             }
+            .buttonStyle(.plain)
 
             NavigationLink {
                 LightShowEditorView()
@@ -108,6 +107,7 @@ struct HomeView: View {
                     symbol: "slider.horizontal.3"
                 )
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -134,6 +134,62 @@ private enum AppColors {
         green: 0.04,
         blue: 0.05
     )
+
+    static let card = Color(
+        red: 0.085,
+        green: 0.095,
+        blue: 0.115
+    )
+
+    static let accent = Color(
+        red: 0.12,
+        green: 0.42,
+        blue: 0.95
+    )
+
+    static let secondaryButton = Color(
+        red: 0.16,
+        green: 0.18,
+        blue: 0.22
+    )
+}
+
+// MARK: - Custom Button Styles
+
+struct StudioPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                AppColors.accent.opacity(configuration.isPressed ? 0.65 : 1),
+                in: RoundedRectangle(cornerRadius: 12)
+            )
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+struct StudioSecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                AppColors.secondaryButton.opacity(configuration.isPressed ? 0.6 : 1),
+                in: RoundedRectangle(cornerRadius: 12)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            }
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
 }
 
 // MARK: - Connection Card
@@ -169,7 +225,7 @@ struct ConnectionCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            Color.white.opacity(0.055),
+            AppColors.card,
             in: RoundedRectangle(cornerRadius: 18)
         )
         .overlay {
@@ -205,20 +261,25 @@ private struct ConnectionButtons: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button("Найти адаптер") {
+            Button {
                 bluetooth.scan()
+            } label: {
+                Label("Найти адаптер", systemImage: "magnifyingglass")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(StudioPrimaryButtonStyle())
 
-            Button(bluetooth.isConnected ? "Отключить" : "Подключить vLinker") {
+            Button {
                 if bluetooth.isConnected {
                     bluetooth.disconnect()
                 } else {
                     bluetooth.connectFirstVLinker()
                 }
+            } label: {
+                Text(bluetooth.isConnected ? "Отключить" : "Подключить vLinker")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(StudioSecondaryButtonStyle())
             .disabled(!bluetooth.isConnected && bluetooth.discoveredNames.isEmpty)
+            .opacity(!bluetooth.isConnected && bluetooth.discoveredNames.isEmpty ? 0.45 : 1)
         }
     }
 }
@@ -268,11 +329,14 @@ private struct OBDPanel: View {
                 .font(.footnote)
                 .foregroundStyle(bluetooth.obdReady ? Color.green : Color.secondary)
 
-            Button("Проверить адаптер") {
+            Button {
                 bluetooth.identifyOBDAdapter()
+            } label: {
+                Label("Проверить адаптер", systemImage: "waveform.path.ecg")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(StudioPrimaryButtonStyle())
             .disabled(!bluetooth.obdReady)
+            .opacity(bluetooth.obdReady ? 1 : 0.45)
 
             Text("Проверяется ответ адаптера. Команды управления блоками автомобиля не отправляются.")
                 .font(.caption2)
@@ -300,6 +364,7 @@ struct MenuTile: View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(.white)
                 .frame(width: 42, height: 42)
                 .background(
                     Color.white.opacity(0.07),
@@ -323,10 +388,12 @@ struct MenuTile: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             Color.white.opacity(0.045),
             in: RoundedRectangle(cornerRadius: 16)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -355,6 +422,7 @@ struct LightListView: View {
         .background(AppColors.background)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -505,7 +573,8 @@ struct BMWProtocolAssessmentView: View {
                         )
                         .font(.system(size: 12, weight: .semibold))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(StudioSecondaryButtonStyle())
+                    .fixedSize(horizontal: true, vertical: false)
                 }
 
                 if manager.obdLog.isEmpty {
@@ -529,6 +598,7 @@ struct BMWProtocolAssessmentView: View {
         .foregroundStyle(.white)
         .navigationTitle("Диагностика")
         .navigationBarTitleDisplayMode(.inline)
+        .preferredColorScheme(.dark)
     }
 
     private func statusRow(
@@ -608,7 +678,6 @@ enum BMWEvidenceLevel: Equatable {
 }
 
 struct BMWProtocolAssessment {
-
     let bluetooth: BMWEvidenceLevel
     let adapter: BMWEvidenceLevel
     let obd: BMWEvidenceLevel
@@ -643,7 +712,6 @@ struct BMWProtocolAssessment {
         isBluetoothConnected: Bool,
         isAdapterReady: Bool
     ) -> BMWProtocolAssessment {
-
         let text = log.joined(separator: "\n").uppercased()
 
         let bluetoothLevel: BMWEvidenceLevel =
@@ -726,6 +794,7 @@ struct BMWLightStudioHubView: View {
                             "lightbulb"
                         )
                     }
+                    .buttonStyle(.plain)
 
                     NavigationLink {
                         BMWLightShowBuilderView()
@@ -736,6 +805,7 @@ struct BMWLightStudioHubView: View {
                             "slider.horizontal.3"
                         )
                     }
+                    .buttonStyle(.plain)
 
                     NavigationLink {
                         BMWLightShowLibraryView()
@@ -746,6 +816,7 @@ struct BMWLightStudioHubView: View {
                             "square.stack"
                         )
                     }
+                    .buttonStyle(.plain)
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text("СОСТОЯНИЕ ПРОЕКТА")
@@ -803,8 +874,10 @@ struct BMWLightStudioHubView: View {
                 .foregroundStyle(.gray)
         }
         .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(white: 0.12))
         .clipShape(RoundedRectangle(cornerRadius: 16))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
     }
 
     private func status(
@@ -815,7 +888,9 @@ struct BMWLightStudioHubView: View {
         HStack {
             Text(title)
                 .foregroundStyle(.white)
+
             Spacer()
+
             Text(value)
                 .foregroundStyle(color)
         }
