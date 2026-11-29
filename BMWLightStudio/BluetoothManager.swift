@@ -270,6 +270,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     @Published private(set) var frmAddressResponded = false
     @Published private(set) var frmIdentityConfirmed = false
     @Published private(set) var frmResponseHex = ""
+    @Published private(set) var frmResponseFrames: [String] = []
     @Published private(set) var frmIdentificationDataHex = ""
     @Published private(set) var frmIdentificationASCII = ""
     @Published private(set) var frmIdentificationByteCount = 0
@@ -849,6 +850,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         frmAddressResponded = false
         frmIdentityConfirmed = false
         frmResponseHex = ""
+        frmResponseFrames.removeAll()
         frmIdentificationDataHex = ""
         frmIdentificationASCII = ""
         frmIdentificationByteCount = 0
@@ -954,6 +956,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 let frame = try BMWKWPCodec.parseFrame(responseBytes)
                 self.frmAddressResponded = true
                 self.frmResponseHex = BMWKWPCodec.hex(frame.raw)
+                self.frmResponseFrames = [self.frmResponseHex]
                 self.frmChecksumValidated = true
 
                 self.log("FRM RX FRAME: \(self.frmResponseHex)")
@@ -1033,6 +1036,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 )
 
                 let frame = try BMWKWPCodec.parseFrame(response)
+                let frameHex = BMWKWPCodec.hex(frame.raw)
+                if !frmResponseFrames.contains(frameHex) {
+                    frmResponseFrames.append(frameHex)
+                }
 
                 if let record = BMWECUIdentificationRecord.parse(
                     payload: frame.payload,
