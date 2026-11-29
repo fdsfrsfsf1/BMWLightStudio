@@ -1,4 +1,3 @@
-
 import Foundation
 
 enum BMWEvidenceLevel: Equatable {
@@ -20,7 +19,7 @@ struct BMWProtocolAssessment {
 
     var summary: String {
         if frm == .confirmed {
-            return "Связь с блоком FRM1 подтверждена."
+            return "Идентификатор FRM подтверждён."
         }
 
         if frm == .detected {
@@ -28,7 +27,7 @@ struct BMWProtocolAssessment {
         }
 
         if obd == .confirmed {
-            return "OBD-обмен обнаружен. Связь с FRM1 пока не подтверждена."
+            return "OBD-обмен обнаружен. Связь с FRM пока не подтверждена."
         }
 
         if adapter == .confirmed {
@@ -45,7 +44,9 @@ struct BMWProtocolAssessment {
     static func evaluate(
         log: [String],
         isBluetoothConnected: Bool,
-        isAdapterReady: Bool
+        isAdapterReady: Bool,
+        frmAddressResponded: Bool = false,
+        frmIdentityConfirmed: Bool = false
     ) -> BMWProtocolAssessment {
 
         let text = log.joined(separator: "\n").uppercased()
@@ -59,7 +60,6 @@ struct BMWProtocolAssessment {
             text.contains("[ADAPTER]")
 
         let adapterLevel: BMWEvidenceLevel
-
         if isAdapterReady && adapterResponded {
             adapterLevel = .confirmed
         } else if isAdapterReady || adapterResponded {
@@ -69,37 +69,45 @@ struct BMWProtocolAssessment {
         }
 
         let obdResponded =
-            text.contains("[DIAGNOSTIC]") && text.contains("41") ||
+            (text.contains("[DIAGNOSTIC]") && text.contains("41")) ||
             text.contains("OBD RESPONSE")
 
         let obdLevel: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
 
-        // Реальный ответ FRM1 пока не идентифицирован.
-        // Поэтому подтверждать связь с блоком нельзя.
-        let frmLevel: BMWEvidenceLevel = .unavailable
+        let frmLevel: BMWEvidenceLevel
+        if frmIdentityConfirmed {
+            frmLevel = .confirmed
+        } else if frmAddressResponded {
+            frmLevel = .detected
+        } else {
+            frmLevel = .unavailable
+        }
 
         let adapterDetails: String
-
         if adapterLevel == .confirmed {
-            adapterDetails = "Получен ответ на команду адаптера."
+            adapterDetails = "Адаптер принял AT-команды и вернул ответы."
         } else if adapterLevel == .detected {
-            adapterDetails = "BLE-канал адаптера готов или есть признаки ответа; ELM-ответ не подтверждён."
+            adapterDetails = "BLE-канал готов, но ответ адаптера ещё не подтверждён полностью."
         } else {
             adapterDetails = "Ответ адаптера пока не обнаружен."
         }
 
         let obdDetails: String
-
         if obdLevel == .confirmed {
-            obdDetails = "Получен ответ на стандартный OBD-запрос."
+            obdDetails = "Обнаружен ответ стандартного OBD-II."
         } else {
-            obdDetails = "Ответ на стандартный OBD-запрос не подтверждён."
+            obdDetails = "Стандартный OBD-II запрос в этой проверке не выполнялся или не подтверждён."
         }
 
-        let frmDetails =
-            "Ответ от BMW FRM1 не идентифицирован. " +
-            "Стандартный OBD-ответ не доказывает связь с блоком света."
+        let frmDetails: String
+        if frmIdentityConfirmed {
+            frmDetails = "В ответе найден явный маркер FRM. Команды управления всё ещё требуют отдельной проверки."
+        } else if frmAddressResponded {
+            frmDetails = "Адрес 0x72 вернул положительный KWP-ответ 5A 80 с проверенной контрольной суммой. Тип ECU по данным идентификации пока не установлен."
+        } else {
+            frmDetails = "Ответ от адреса FRM-кандидата не получен."
+        }
 
         return BMWProtocolAssessment(
             bluetooth: bluetoothLevel,
