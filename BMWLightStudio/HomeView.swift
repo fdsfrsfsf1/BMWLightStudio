@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @StateObject private var bluetooth = BluetoothManager()
@@ -101,6 +102,27 @@ struct HomeView: View {
                          ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM_87 ещё не проверена."
                          : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды управления светом пока не отправляются.")
                         .font(.caption2).foregroundStyle(bluetooth.bmwGT1ProfileReady ? .green : .secondary)
+                    HStack(spacing: 10) {
+                        Button {
+                            UIPasteboard.general.string = bluetooth.obdLog.joined(separator: "\n")
+                        } label: {
+                            Label("Скопировать журнал", systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
+                        .disabled(bluetooth.obdLog.isEmpty)
+
+                        Button {
+                            UIPasteboard.general.string = bluetooth.gattDetails.joined(separator: "\n")
+                        } label: {
+                            Label("Скопировать ID", systemImage: "number")
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
+                        .disabled(bluetooth.gattDetails.isEmpty)
+                    }
+                    .font(.caption)
+
                     ForEach(Array(bluetooth.obdLog.enumerated()), id: \.offset) { _, line in
                         Text(line)
                             .font(.system(size: 11, design: .monospaced))
