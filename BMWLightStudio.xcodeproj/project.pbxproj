@@ -1,5 +1,5 @@
 
-// !$*UTF8*$!
+ // !$*UTF8*$!
 {
   archiveVersion = 1;
   classes = {};
@@ -24,6 +24,8 @@
     A1000000000000000000000F /* BMWECUDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F; };
     A10000000000000000000010 /* BMWECUDiscoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010; };
     A10000000000000000000011 /* BMWDiagnosticTransportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012; };
+    A10000000000000000000012 /* BMWDiagnosticAnalyzerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013; };
+    A10000000000000000000013 /* BMWDiagnosticLogFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +47,8 @@
     A20000000000000000000010 /* BMWECUDiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWECUDiscoveryView.swift; sourceTree = "<group>"; };
     A20000000000000000000011 /* BMWLightStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BMWLightStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
     A20000000000000000000012 /* BMWDiagnosticTransportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWDiagnosticTransportView.swift; sourceTree = "<group>"; };
+    A20000000000000000000013 /* BMWDiagnosticAnalyzerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWDiagnosticAnalyzerView.swift; sourceTree = "<group>"; };
+    A20000000000000000000014 /* BMWDiagnosticLogFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWDiagnosticLogFormatter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -71,6 +75,8 @@
       A2000000000000000000000F,
       A20000000000000000000010,
       A20000000000000000000012,
+      A20000000000000000000013,
+      A20000000000000000000014,
       ); path = BMWLightStudio; sourceTree = "<group>"; };
     B40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000011,); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
@@ -106,6 +112,8 @@
       A1000000000000000000000F,
       A10000000000000000000010,
       A10000000000000000000011,
+      A10000000000000000000012,
+      A10000000000000000000013,
       ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
