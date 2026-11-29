@@ -171,6 +171,16 @@ struct HomeView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            BMWProtocolAssessmentView(manager: bluetooth)
+
+            Button {
+                UIPasteboard.general.string = bluetooth.fullDiagnosticReport
+            } label: {
+                Label("Скопировать полный отчёт", systemImage: "doc.text")
+            }
+            .buttonStyle(.bordered)
+            .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
+
             // MARK: Bluetooth Buttons
 
             HStack(spacing: 10) {
