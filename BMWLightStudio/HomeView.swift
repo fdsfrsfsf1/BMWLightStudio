@@ -1081,3 +1081,113 @@ struct BMWProtocolAssessment {
         )
     }
 }
+
+struct BMWLightStudioHubView: View {
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    NavigationLink {
+                        BMWLightPanelView()
+                    } label: {
+                        hubCard(
+                            "Управление светом",
+                            "Отдельные световые элементы",
+                            "lightbulb"
+                        )
+                    }
+
+                    NavigationLink {
+                        BMWLightShowBuilderView()
+                    } label: {
+                        hubCard(
+                            "Конструктор сценариев",
+                            "Создание световых эффектов",
+                            "slider.horizontal.3"
+                        )
+                    }
+
+                    NavigationLink {
+                        BMWLightShowLibraryView()
+                    } label: {
+                        hubCard(
+                            "Мои сценарии",
+                            "Сохранённые последовательности",
+                            "square.stack"
+                        )
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("СОСТОЯНИЕ ПРОЕКТА")
+                            .font(.caption.bold())
+                            .foregroundStyle(.gray)
+
+                        status("Интерфейс", "Готов", .green)
+                        status("Сценарии", "Эмуляция", .orange)
+                        status("BMW FRM1", "Не подключён", .red)
+
+                        Text("Переключатели пока работают в режиме симуляции. Реальное управление FRM1 ещё не реализовано.")
+                            .font(.caption)
+                            .foregroundStyle(.gray)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(white: 0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+                .padding()
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("BMW Light Studio")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func hubCard(
+        _ title: String,
+        _ subtitle: String,
+        _ symbol: String
+    ) -> some View {
+        HStack(spacing: 15) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(.orange)
+                .frame(width: 45, height: 45)
+                .background(Color.orange.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.gray)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .foregroundStyle(.gray)
+        }
+        .padding()
+        .background(Color(white: 0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func status(
+        _ title: String,
+        _ value: String,
+        _ color: Color
+    ) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.white)
+            Spacer()
+            Text(value)
+                .foregroundStyle(color)
+        }
+    }
+}
