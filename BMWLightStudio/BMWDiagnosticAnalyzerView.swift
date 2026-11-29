@@ -121,7 +121,12 @@ struct BMWDiagnosticAnalyzerView: View {
             (
                 "Отклонение чужого адреса ECU",
                 !BMWFRM1Diagnostic.isPositiveIdentificationResponse(wrongAddressFrame),
-                "Кадр от source 73 не должен считаться ответом FRM-кандидата"
+                "Кадр от source 73 не должен считаться ответом ECU-кандидата"
+            ),
+            (
+                "Отклонение неподдерживаемого формата адресации",
+                (try? BMWKWPCodec.parseFrame([0xC2, 0xF1, 0x72, 0x5A, 0x80, 0x00])) == nil,
+                "Формат 0xC0 не должен разбираться как стандартный трёхбайтовый заголовок"
             ),
             (
                 "Отрицательный ответ внутри KWP",
