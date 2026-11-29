@@ -890,48 +890,34 @@ final class BluetoothManager: NSObject, ObservableObject {
                 return
             }
 
-            // Этап 5. Анализ ответа.
+            // Этап 5. Проверка полного KWP-кадра и чтение идентификаторов.
+            // Все запросы ниже являются сервисами чтения (1A xx).
 
             self.log("FRM RAW RESPONSE: \(response)")
 
             let parsedResponse = self.parseBMWResponse(response)
-
             self.log(
                 "RESPONSE STATUS: \(self.responseStatusText(parsedResponse.status))"
             )
-
             self.appendAnalyzedDiagnosticResponse(response)
 
             let compact = response
                 .uppercased()
-                .filter {
-                    !$0.isWhitespace && $0 != ">"
-                }
-
+                .filter { !$0.isWhitespace && $0 != ">" }
             let bytes = self.parseDiagnosticHex(compact)
 
             guard let frame = try? BMWKWPCodec.parseFrame(bytes) else {
-
-                if compact.contains("NODATA")
-                    || compact.contains("UNABLETOCONNECT") {
-
+                if compact.contains("NODATA") || compact.contains("UNABLETOCONNECT") {
                     self.stateText = "FRM не ответил на запрос"
-
                 } else {
-
-                    self.stateText =
-                        "Получен ответ, но KWP-кадр не распознан"
+                    self.stateText = "Ответ получен, но KWP-кадр не распознан"
                 }
-
                 self.log("Корректный полный KWP-кадр не обнаружен.")
                 self.log("Сохрани весь журнал для анализа.")
                 return
             }
 
-            self.log(
-                "KWP RX FRAME: \(BMWKWPCodec.hex(frame.raw))"
-            )
-
+            self.log("KWP RX FRAME: \(BMWKWPCodec.hex(frame.raw))")
             self.log(
                 String(
                     format: "RESPONSE TARGET: %02X SOURCE: %02X",
@@ -939,46 +925,90 @@ final class BluetoothManager: NSObject, ObservableObject {
                     frame.source
                 )
             )
-
-            self.log(
-                "RESPONSE PAYLOAD: \(BMWKWPCodec.hex(frame.payload))"
-            )
+            self.log("RESPONSE PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
+            self.log("KWP CHECKSUM: OK")
 
             guard frame.target == BMWFRMProbe.testerAddress,
                   frame.source == BMWFRMProbe.targetAddress else {
-
                 self.stateText = "Ответ получен от другого адреса"
-
                 self.log("Адрес ответа не совпал с ожидаемым.")
                 self.log("Ожидался источник 0x72 и получатель 0xF1.")
-
                 return
             }
 
-            if frame.payload.starts(with: [0x5A, 0x80]) {
-
-                self.stateText =
-                    "Получен положительный ответ адреса FRM 0x72"
-
-                self.log("POSITIVE IDENTIFICATION RESPONSE")
-                self.log("Ответ соответствует запросу 1A 80.")
-
-            } else if frame.payload.starts(with: [0x7F, 0x1A]) {
-
-                self.stateText =
-                    "Блок 0x72 ответил отрицательно"
-
-                self.log("NEGATIVE RESPONSE: 7F 1A")
-                self.log("Блок ответил, но отклонил запрос.")
-
-            } else {
-
-                self.stateText =
-                    "Блок 0x72 ответил. Payload требует анализа"
-
-                self.log("Получен ответ от ожидаемого адреса.")
+            guard frame.payload.starts(with: [0x5A, 0x80]) else {
+                self.stateText = "ECU 0x72 ответил, но 1A 80 не подтверждён"
+                self.log("Ожидался положительный ответ 5A 80.")
+                if frame.payload.starts(with: [0x7F, 0x1A]) {
+                    self.log("NEGATIVE RESPONSE: 7F 1A")
+                }
+                return
             }
 
+            self.log("POSITIVE IDENTIFICATION RESPONSE")
+            self.log("Ответ соответствует запросу 1A 80.")
+            self.stateText = "ECU 0x72 ответил. Чтение идентификаторов..."
+
+            // Дополнительные идентификаторы ECU.
+            // Не меняем заголовок и не выполняем никаких записывающих сервисов.
+            let identificationProbes: [(command: String, expected: UInt8)] = [
+                ("1A87", 0x87),
+                ("1A89", 0x89),
+                ("1A91", 0x91)
+            ]
+
+            for probe in identificationProbes {
+                if Task.isCancelled { return }
+
+                self.log("IDENT TX: \(probe.command)")
+
+                guard let raw = await self.sendELMCommand(
+                    probe.command,
+                    timeoutNanoseconds: 5_000_000_000
+                ) else {
+                    self.log("IDENT \(probe.expected, radix: 16) TIMEOUT")
+                    continue
+                }
+
+                let normalized = raw
+                    .uppercased()
+                    .filter { !$0.isWhitespace && $0 != ">" }
+                let probeBytes = self.parseDiagnosticHex(normalized)
+
+                guard let probeFrame = try? BMWKWPCodec.parseFrame(probeBytes) else {
+                    self.log("IDENT \(String(format: "%02X", probe.expected)): KWP FRAME INVALID")
+                    self.log("IDENT RAW \(probe.command): \(raw)")
+                    continue
+                }
+
+                guard probeFrame.target == BMWFRMProbe.testerAddress,
+                      probeFrame.source == BMWFRMProbe.targetAddress else {
+                    self.log("IDENT \(String(format: "%02X", probe.expected)): ADDRESS MISMATCH")
+                    self.log("IDENT FRAME: \(BMWKWPCodec.hex(probeFrame.raw))")
+                    continue
+                }
+
+                guard probeFrame.payload.starts(with: [0x5A, probe.expected]) else {
+                    self.log("IDENT \(String(format: "%02X", probe.expected)): NO POSITIVE RESPONSE")
+                    self.log("IDENT PAYLOAD: \(BMWKWPCodec.hex(probeFrame.payload))")
+                    continue
+                }
+
+                let identifier = Array(probeFrame.payload.dropFirst(2))
+                let hex = BMWKWPCodec.hex(identifier)
+                let ascii = String(
+                    identifier.map { byte in
+                        (32...126).contains(byte) ? Character(UnicodeScalar(byte)) : "."
+                    }
+                )
+
+                self.log("KWP RX FRAME: \(BMWKWPCodec.hex(probeFrame.raw))")
+                self.log("KWP CHECKSUM: OK")
+                self.log("IDENT \(String(format: "%02X", probe.expected)): \(hex)")
+                self.log("IDENT ASCII \(String(format: "%02X", probe.expected)): \(ascii)")
+            }
+
+            self.stateText = "Идентификация ECU 0x72 завершена"
             self.log("========== TEST FINISHED ==========")
         }
     }
