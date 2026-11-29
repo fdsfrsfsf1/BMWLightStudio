@@ -272,12 +272,10 @@ final class BluetoothManager: NSObject, ObservableObject {
         return formatter.string(from: Date())
     }
 
+    // Журнал больше не обрезается до 300 строк.
+
     private func log(_ message: String) {
         obdLog.append("[\(timestamp())] \(message)")
-
-        if obdLog.count > 300 {
-            obdLog.removeFirst(obdLog.count - 300)
-        }
     }
 
     private func hexString(_ data: Data) -> String {
@@ -381,6 +379,82 @@ final class BluetoothManager: NSObject, ObservableObject {
         gattDetails.append(line)
 
         log("DEVICE INFO: \(line)")
+    }
+
+    // MARK: Full Diagnostic Report
+
+    var fullDiagnosticReport: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ru_RU")
+        formatter.dateFormat = "dd.MM.yyyy HH:mm:ss"
+
+        let adapterInfo = adapterInformation.isEmpty
+            ? "Информация не получена"
+            : adapterInformation.joined(separator: "\n")
+
+        let devices = discoveredNames.isEmpty
+            ? "Нет данных"
+            : discoveredNames.joined(separator: "\n")
+
+        let gattInfo = gattDetails.isEmpty
+            ? "Нет данных"
+            : gattDetails.joined(separator: "\n")
+
+        let exchangeLog = obdLog.isEmpty
+            ? "Журнал пуст"
+            : obdLog.joined(separator: "\n")
+
+        return """
+        ==================================================
+        BMW LIGHT STUDIO
+        ПОЛНЫЙ ДИАГНОСТИЧЕСКИЙ ОТЧЁТ
+        ==================================================
+
+        Дата формирования: \(formatter.string(from: Date()))
+
+        ================= СОЕДИНЕНИЕ =================
+
+        Адаптер: \(adapterName)
+        Состояние: \(stateText)
+        BLE подключён: \(isConnected ? "ДА" : "НЕТ")
+        OBD-канал готов: \(obdReady ? "ДА" : "НЕТ")
+        Диагностика выполняется: \(obdTestRunning ? "ДА" : "НЕТ")
+
+        ================= ПРОТОКОЛ =================
+
+        Выбранный профиль: \(selectedBMWProtocol)
+
+        ================= ДОПОЛНИТЕЛЬНЫЙ КАНАЛ =================
+
+        \(additionalChannelStatus)
+
+        ================= ИНФОРМАЦИЯ АДАПТЕРА =================
+
+        \(adapterInfo)
+
+        ================= НАЙДЕННЫЕ УСТРОЙСТВА =================
+
+        \(devices)
+
+        ================= GATT / BLE =================
+
+        \(gattInfo)
+
+        ================= ПОЛНЫЙ ЖУРНАЛ ОБМЕНА =================
+
+        \(exchangeLog)
+
+        ================= ИТОГОВЫЙ СТАТУС =================
+
+        BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
+        Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
+        FRM1: НЕ ПРОВЕРЯЛСЯ
+        Управление светом: НЕ РЕАЛИЗОВАНО
+
+        ==================================================
+        КОНЕЦ ОТЧЁТА
+        ==================================================
+        """
     }
 
     // MARK: GATT transport selection
