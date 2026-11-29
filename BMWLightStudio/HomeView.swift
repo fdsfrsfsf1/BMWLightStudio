@@ -424,8 +424,6 @@ struct HomeView: View {
                     }
                     .font(.caption)
 
-                    .font(.caption)
-
                     // MARK: Diagnostic Log
 
                     ForEach(
