@@ -24,8 +24,7 @@ struct BMWDiagnosticAnalyzerView: View {
     // Извлекаем только данные из диагностических RX-блоков.
     // Служебные BLE RX и TX-команды сюда не попадают.
     private var liveResponses: [String] {
-        guard !manager.frmResponseHex.isEmpty else { return [] }
-        return [manager.frmResponseHex]
+        manager.frmResponseFrames
     }
 
     private var liveAnalyses: [BMWDiagnosticAnalysis] {
