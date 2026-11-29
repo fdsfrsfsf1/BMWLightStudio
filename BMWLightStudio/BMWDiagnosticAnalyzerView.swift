@@ -65,12 +65,22 @@ struct BMWDiagnosticAnalyzerView: View {
         )
 
         let validOBDEvidence = BMWProtocolAssessment.evaluate(
-            log: ["[DIAGNOSTIC] 41 00"],
+            log: ["[DIAGNOSTIC] 41 00 18 00 00 00"],
             isBluetoothConnected: false,
             isAdapterReady: false
         )
         let invalidOBDEvidence = BMWProtocolAssessment.evaluate(
             log: ["[DIAGNOSTIC] 41 CAFE"],
+            isBluetoothConnected: false,
+            isAdapterReady: false
+        )
+        let incompleteOBDEvidence = BMWProtocolAssessment.evaluate(
+            log: ["[DIAGNOSTIC] 41 00"],
+            isBluetoothConnected: false,
+            isAdapterReady: false
+        )
+        let falseLabelOBDEvidence = BMWProtocolAssessment.evaluate(
+            log: ["OBD RESPONSE: no data received"],
             isBluetoothConnected: false,
             isAdapterReady: false
         )
@@ -221,6 +231,16 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Отклонение случайного текста с числом 41",
                 invalidOBDEvidence.obd == .unavailable,
                 "Слово из HEX-символов не должно приниматься за байты ответа"
+            ),
+            (
+                "Отклонение неполного OBD PID 00",
+                incompleteOBDEvidence.obd == .unavailable,
+                "PID 00 требует четырёх байтов маски поддерживаемых PID"
+            ),
+            (
+                "Отклонение ложной подписи OBD RESPONSE",
+                falseLabelOBDEvidence.obd == .unavailable,
+                "Одна текстовая подпись без валидного HEX-ответа ничего не подтверждает"
             ),
             (
                 "Адресной ответ не выдаётся за положительную идентификацию",
