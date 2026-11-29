@@ -118,8 +118,8 @@ struct HomeView: View {
                     // MARK: Footer
 
                     Text(
-                        "BMWLightStudio · FRM1. " +
-                        "Диагностика и управление находятся в разработке."
+                        "BMWLightStudio · FRM-кандидат. " +
+                        "Идентификация блока продолжается; управление светом заблокировано."
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
