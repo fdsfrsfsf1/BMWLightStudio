@@ -17,13 +17,13 @@ struct BMWProtocolAssessment {
 
     var summary: String {
         if frm == .confirmed {
-            return "Получен и проверен KWP-ответ от ECU 0x72. Идентичность FRM1 требует сверки аппаратного номера."
+            return "Получен и проверен KWP-ответ от ECU 0x72. Тип блока и номер детали требуют сверки."
         }
         if frm == .detected {
-            return "KWP-ответ обнаружен, но подтверждение FRM не завершено."
+            return "KWP-ответ обнаружен, но тип блока ещё не установлен."
         }
         if obd == .confirmed {
-            return "OBD-обмен обнаружен. Ответ FRM пока не подтверждён."
+            return "OBD-обмен обнаружен. Ответ ECU 0x72 пока не подтверждён."
         }
         if adapter == .confirmed {
             return "Адаптер отвечает. Проверка автомобильных блоков продолжается."
@@ -100,14 +100,14 @@ struct BMWProtocolAssessment {
 
         let frmDetails: String
         if confirmed {
-            frmDetails = "ECU по адресу 0x72 ответил на 1A 80 положительным 5A 80. Адреса 72/F1 совпали, KWP-контрольная сумма прошла проверку.\n" +
+            frmDetails = "ECU по адресу 0x72 ответил на 1A 80 положительным 5A 80. Адреса 72/F1 совпали, KWP-контрольная сумма прошла проверку. Это подтверждает ответ блока, но не определяет его модель.\n" +
                 (identifiers.isEmpty
                     ? "Дополнительные идентификаторы см. в журнале."
                     : identifiers.joined(separator: "\n"))
         } else if framePresent {
             frmDetails = "KWP-кадр обнаружен, но не выполнены все условия подтверждения FRM. Проверь адреса, положительный ответ и checksum."
         } else {
-            frmDetails = "Проверенный ответ FRM пока не найден в журнале."
+            frmDetails = "Проверенный ответ ECU 0x72 пока не найден в журнале."
         }
 
         return BMWProtocolAssessment(
