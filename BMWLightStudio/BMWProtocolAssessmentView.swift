@@ -56,6 +56,14 @@ struct BMWProtocolAssessmentView: View {
             )
 
             statusRow(
+                title: "Контрольная сумма KWP",
+                level: manager.frmChecksumValidated ? .confirmed : .unavailable,
+                details: manager.frmChecksumValidated
+                    ? "Контрольная сумма полученного KWP-кадра проверена."
+                    : "Проверенная контрольная сумма пока отсутствует."
+            )
+
+            statusRow(
                 title: "ECU-кандидат (адрес 0x72)",
                 level: assessment.frm,
                 details: assessment.frmDetails
