@@ -1432,8 +1432,10 @@ extension BluetoothManager: CBPeripheralDelegate {
         pendingWriteContinuation = nil
 
         if let error {
+            log("BLE WRITE ERROR \(characteristic.uuid): \(error.localizedDescription)")
             continuation?.resume(throwing: error)
         } else {
+            log("BLE WRITE CONFIRMED: \(characteristic.uuid.uuidString)")
             continuation?.resume()
         }
     }
@@ -1489,24 +1491,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         }
     }
 
-    func peripheral(
-        _ peripheral: CBPeripheral,
-        didWriteValueFor characteristic: CBCharacteristic,
-        error: Error?
-    ) {
-        if let error {
 
-            log(
-                "BLE WRITE ERROR \(characteristic.uuid): \(error.localizedDescription)"
-            )
-
-        } else {
-
-            log(
-                "BLE WRITE CONFIRMED: \(characteristic.uuid.uuidString)"
-            )
-        }
-    }
 
     func peripheral(
         _ peripheral: CBPeripheral,
