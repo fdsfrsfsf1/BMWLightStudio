@@ -22,15 +22,8 @@ struct HomeView: View {
                         )
                     }
 
-                    NavigationLink("ПЕРЕДНИЕ СТРОБОСКОПЫ") {
-                        StrobeView()
-                    }
-
-                    NavigationLink("РЕДАКТОР СЦЕНАРИЕВ") {
-                        LightShowEditorView()
-                    }
-
                     menuView
+
                     footerView
                 }
                 .padding(20)
@@ -51,7 +44,7 @@ struct HomeView: View {
             Text("Light Studio")
                 .font(.system(size: 34, weight: .bold, design: .rounded))
 
-            Text("E90 · 2006 · FRM")
+            Text("E90 · 2006 · FRM1")
                 .font(.system(size: 14, weight: .medium, design: .monospaced))
                 .foregroundStyle(.secondary)
         }
@@ -60,58 +53,75 @@ struct HomeView: View {
     private var menuView: some View {
         VStack(spacing: 12) {
             NavigationLink {
-                LightListView(title: "Передняя оптика", items: LightCatalog.front)
+                BMWLightStudioHubView()
+            } label: {
+                MenuTile(
+                    title: "BMW Light Studio",
+                    detail: "Управление · Сценарии · Мои шоу",
+                    symbol: "car.side"
+                )
+            }
+
+            NavigationLink {
+                LightListView(
+                    title: "Передняя оптика",
+                    items: LightCatalog.front
+                )
             } label: {
                 MenuTile(
                     title: "Передняя оптика",
-                    detail: "14 функций",
+                    detail: "Световые функции передней части",
                     symbol: "light.beacon.max.fill"
                 )
             }
 
             NavigationLink {
-                LightListView(title: "Задняя оптика", items: LightCatalog.rear)
+                LightListView(
+                    title: "Задняя оптика",
+                    items: LightCatalog.rear
+                )
             } label: {
                 MenuTile(
                     title: "Задняя оптика",
-                    detail: "12 функций",
+                    detail: "Световые функции задней части",
                     symbol: "car.rear.waves.up"
                 )
             }
 
             NavigationLink {
-                PlaceholderView(
-                    title: "Live Control",
-                    subtitle: "Ручное управление светом в реальном времени"
-                )
+                StrobeView()
             } label: {
                 MenuTile(
-                    title: "Live Control",
-                    detail: "Ручное управление",
-                    symbol: "slider.horizontal.3"
+                    title: "Strobe",
+                    detail: "Режим световых вспышек",
+                    symbol: "light.beacon.max"
                 )
             }
 
             NavigationLink {
-                PlaceholderView(
-                    title: "Световые шоу",
-                    subtitle: "Сценарии будут доступны после проверки команд FRM"
-                )
+                LightShowEditorView()
             } label: {
                 MenuTile(
-                    title: "Световые шоу",
-                    detail: "Сценарии освещения",
-                    symbol: "sparkles"
+                    title: "Редактор сценариев",
+                    detail: "Создание последовательностей",
+                    symbol: "slider.horizontal.3"
                 )
             }
         }
     }
 
     private var footerView: some View {
-        Text("Пока доступен интерфейс и BLE-поиск. Команды управления FRM не отправляются.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(.top, 4)
+        VStack(spacing: 6) {
+            Text("BMW LIGHT STUDIO")
+                .font(.caption.weight(.bold))
+                .tracking(1.5)
+
+            Text("Реальное управление FRM1 пока не подключено")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
     }
 }
 
@@ -257,13 +267,13 @@ private struct OBDPanel: View {
                 .font(.footnote)
                 .foregroundStyle(bluetooth.obdReady ? Color.green : Color.secondary)
 
-            Button("Проверить адаптер (ATI)") {
+            Button("Проверить адаптер") {
                 bluetooth.identifyOBDAdapter()
             }
             .buttonStyle(.borderedProminent)
             .disabled(!bluetooth.obdReady)
 
-            Text("Отправляется только команда идентификации адаптера. Команды управления блоками автомобиля не отправляются.")
+            Text("Проверяется ответ адаптера. Команды управления блоками автомобиля не отправляются.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
@@ -331,7 +341,10 @@ struct LightListView: View {
         List {
             Section {
                 ForEach(items) { item in
-                    LightFunctionRow(item: item, enabledIDs: $enabledIDs)
+                    LightFunctionRow(
+                        item: item,
+                        enabledIDs: $enabledIDs
+                    )
                 }
             } footer: {
                 Text("Демонстрационные переключатели. Они не отправляют команды в автомобиль.")
@@ -1033,7 +1046,6 @@ struct BMWProtocolAssessment {
         let obdLevel: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
 
-        // FRM1 пока не подтверждён реальным диагностическим ответом.
         let frmLevel: BMWEvidenceLevel = .unavailable
 
         let adapterDetails: String
