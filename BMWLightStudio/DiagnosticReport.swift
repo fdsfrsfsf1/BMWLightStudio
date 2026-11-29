@@ -90,7 +90,7 @@ extension BluetoothManager {
 
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
         Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
-        FRM1: \(frmStatus)\n        Результат: \(assessment.summary)\n        \(assessment.frmDetails)
+        ECU 0x72 (предполагаемый FRM1): \(frmStatus)\n        Результат: \(assessment.summary)\n        \(assessment.frmDetails)
         Управление светом: НЕ РЕАЛИЗОВАНО
 
         ==================================================
