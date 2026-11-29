@@ -9,140 +9,165 @@ struct BMWLightStudioHubView: View {
 
                 header
 
-                navigationSection
+                VStack(spacing: 12) {
+                    NavigationLink {
+                        BMWLightPanelView()
+                    } label: {
+                        hubTile(
+                            title: "Управление светом",
+                            subtitle: "Переключение световых элементов",
+                            symbol: "light.beacon.max.fill"
+                        )
+                    }
 
-                statusSection
+                    NavigationLink {
+                        BMWLightShowBuilderView()
+                    } label: {
+                        hubTile(
+                            title: "Создать сценарий",
+                            subtitle: "Настройка последовательности света",
+                            symbol: "slider.horizontal.3"
+                        )
+                    }
+
+                    NavigationLink {
+                        BMWLightShowLibraryView()
+                    } label: {
+                        hubTile(
+                            title: "Мои сценарии",
+                            subtitle: "Сохранённые световые шоу",
+                            symbol: "square.stack.3d.up.fill"
+                        )
+                    }
+                }
+
+                statusCard
             }
             .padding(20)
         }
-        .background(Color(uiColor: .systemBackground))
-        .navigationTitle("BMW Light Studio")
+        .background(Color.black)
+        .foregroundStyle(.white)
+        .navigationTitle("Light Studio")
         .navigationBarTitleDisplayMode(.inline)
+        .preferredColorScheme(.dark)
     }
-
-    // MARK: - Header
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("BMW E90 · FRM1")
-                .font(.system(size: 10, weight: .bold))
-                .tracking(2)
-                .foregroundStyle(.secondary)
+            Text("BMW LIGHT")
+                .font(.system(size: 12, weight: .bold))
+                .tracking(3)
+                .foregroundStyle(.orange)
 
-            Text("Light Studio")
-                .font(.system(size: 30, weight: .bold))
+            Text("Studio")
+                .font(.system(size: 36, weight: .bold))
 
-            Text("Управление светом и создание световых сценариев.")
-                .font(.system(size: 13))
+            Text("Световые функции и сценарии BMW E90")
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
     }
 
-    // MARK: - Navigation
-
-    private var navigationSection: some View {
-        VStack(spacing: 10) {
-
-            NavigationLink {
-                BMWLightPanelView()
-            } label: {
-                menuItem(
-                    title: "Управление светом",
-                    subtitle: "Отдельные световые элементы",
-                    icon: "lightbulb"
-                )
-            }
-
-            NavigationLink {
-                BMWLightShowBuilderView()
-            } label: {
-                menuItem(
-                    title: "Редактор шоу",
-                    subtitle: "Создание собственных последовательностей",
-                    icon: "slider.horizontal.3"
-                )
-            }
-
-            NavigationLink {
-                BMWLightShowLibraryView()
-            } label: {
-                menuItem(
-                    title: "Мои сценарии",
-                    subtitle: "Сохранённые световые шоу",
-                    icon: "square.stack"
-                )
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func menuItem(
+    private func hubTile(
         title: String,
         subtitle: String,
-        icon: String
+        symbol: String
     ) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.primary)
-                .frame(width: 42, height: 42)
-                .background(Color.secondary.opacity(0.09))
-                .clipShape(RoundedRectangle(cornerRadius: 11))
+        HStack(spacing: 15) {
+            Image(systemName: symbol)
+                .font(.system(size: 22))
+                .foregroundStyle(.orange)
+                .frame(width: 48, height: 48)
+                .background(
+                    Color.orange.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 14)
+                )
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
 
                 Text(subtitle)
-                    .font(.system(size: 11))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.tertiary)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.gray)
         }
-        .padding(14)
-        .background(Color.secondary.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 13))
-        .contentShape(Rectangle())
+        .padding(16)
+        .background(
+            Color.white.opacity(0.06),
+            in: RoundedRectangle(cornerRadius: 18)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(Color.white.opacity(0.07), lineWidth: 1)
+        }
     }
 
-    // MARK: - Status
-
-    private var statusSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("СИСТЕМА")
-                .font(.system(size: 10, weight: .bold))
-                .tracking(1.4)
+    private var statusCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("СОСТОЯНИЕ ПРОЕКТА")
+                .font(.caption.bold())
+                .tracking(1.5)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(.orange)
-                    .frame(width: 7, height: 7)
+            statusRow(
+                title: "Интерфейс",
+                value: "Готов",
+                color: .green
+            )
 
-                Text("Световые сценарии: эмуляция")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
+            statusRow(
+                title: "Сценарии",
+                value: "Эмуляция",
+                color: .orange
+            )
 
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(.gray)
-                    .frame(width: 7, height: 7)
+            statusRow(
+                title: "BMW FRM1",
+                value: "Не подключён",
+                color: .red
+            )
 
-                Text("Реальное управление FRM1: не подключено")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
+            Divider()
+                .overlay(Color.white.opacity(0.1))
+
+            Text("Реальное управление светом будет активировано после подтверждения протокола связи с FRM1.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 8)
+        .padding(16)
+        .background(
+            Color.white.opacity(0.045),
+            in: RoundedRectangle(cornerRadius: 18)
+        )
+    }
+
+    private func statusRow(
+        title: String,
+        value: String,
+        color: Color
+    ) -> some View {
+        HStack {
+            Text(title)
+                .font(.subheadline)
+
+            Spacer()
+
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+
+            Text(value)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(color)
+        }
     }
 }
