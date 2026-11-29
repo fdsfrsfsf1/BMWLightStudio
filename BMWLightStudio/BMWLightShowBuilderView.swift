@@ -313,4 +313,3 @@ import SwiftUI
             .tracking(1.3)
             .foregroundStyle(.secondary)
     }
-}
