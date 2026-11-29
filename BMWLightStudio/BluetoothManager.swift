@@ -1580,22 +1580,41 @@ extension BluetoothManager: CBPeripheralDelegate {
         for characteristic in characteristics {
 
             if characteristic.uuid == obdWriteUUID {
-                obdWriteCharacteristic = characteristic
+                let supportsWrite =
+                    characteristic.properties.contains(.write) ||
+                    characteristic.properties.contains(.writeWithoutResponse)
 
-                gattDetails.append("Канал отправки 2AF1 найден")
-                log("OBD TX CHARACTERISTIC НАЙДЕНА: 2AF1")
+                if supportsWrite {
+                    obdWriteCharacteristic = characteristic
+                    gattDetails.append("Канал отправки 2AF1 найден и поддерживает запись")
+                    log("OBD TX CHARACTERISTIC НАЙДЕНА: 2AF1")
+                } else {
+                    obdWriteCharacteristic = nil
+                    gattDetails.append("2AF1 найдена, но запись не поддерживается")
+                    log("OBD TX CHARACTERISTIC 2AF1: НЕТ WRITE PROPERTY")
+                }
             }
 
             if characteristic.uuid == obdNotifyUUID {
-                obdNotifyCharacteristic = characteristic
+                let supportsNotifications =
+                    characteristic.properties.contains(.notify) ||
+                    characteristic.properties.contains(.indicate)
 
-                gattDetails.append("Включаю уведомления 2AF0")
-                log("OBD RX CHARACTERISTIC НАЙДЕНА: 2AF0")
+                if supportsNotifications {
+                    obdNotifyCharacteristic = characteristic
+                    gattDetails.append("Включаю уведомления 2AF0")
+                    log("OBD RX CHARACTERISTIC НАЙДЕНА: 2AF0")
 
-                peripheral.setNotifyValue(
-                    true,
-                    for: characteristic
-                )
+                    peripheral.setNotifyValue(
+                        true,
+                        for: characteristic
+                    )
+                } else {
+                    obdNotifyCharacteristic = nil
+                    obdReady = false
+                    gattDetails.append("2AF0 найдена, но NOTIFY/INDICATE не поддерживается")
+                    log("OBD RX CHARACTERISTIC 2AF0: НЕТ NOTIFY/INDICATE PROPERTY")
+                }
             }
         }
     }
@@ -1631,13 +1650,19 @@ extension BluetoothManager: CBPeripheralDelegate {
         if characteristic.uuid == obdNotifyUUID {
 
             if characteristic.isNotifying,
-               obdWriteCharacteristic != nil {
+               obdWriteCharacteristic != nil,
+               obdNotifyCharacteristic != nil {
 
                 obdReady = true
                 stateText = "BLE подключён. OBD-канал готов"
 
-                gattDetails.append("Уведомления 2AF0 включены")
+                gattDetails.append("Уведомления 2AF0 включены; канал записи 2AF1 доступен")
                 log("OBD-КАНАЛ ГОТОВ")
+            } else {
+                obdReady = false
+                if !characteristic.isNotifying {
+                    log("OBD RX NOTIFY НЕ АКТИВИРОВАН: канал 18F0 не готов")
+                }
             }
         }
 
