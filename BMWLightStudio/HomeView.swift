@@ -134,6 +134,20 @@ struct HomeView: View {
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
             diagnostic.updateAdapterProfile(isReady: ready)
         }
+        .onChange(of: bluetooth.frmAddressResponded) { responded in
+            diagnostic.updateFRMIdentification(
+                addressResponded: responded,
+                identityConfirmed: bluetooth.frmIdentityConfirmed
+            )
+            lightCommands.updateFRMVerification(bluetooth.frmIdentityConfirmed)
+        }
+        .onChange(of: bluetooth.frmIdentityConfirmed) { confirmed in
+            diagnostic.updateFRMIdentification(
+                addressResponded: bluetooth.frmAddressResponded,
+                identityConfirmed: confirmed
+            )
+            lightCommands.updateFRMVerification(confirmed)
+        }
     }
 
     // MARK: - Connection Card
@@ -170,6 +184,18 @@ struct HomeView: View {
             Text(diagnostic.statusText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            Text(bluetooth.frmProbeStatus)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+
+            if !bluetooth.frmResponseHex.isEmpty {
+                Text("KWP RX: \(bluetooth.frmResponseHex)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
 
             // MARK: Bluetooth Buttons
 

@@ -153,32 +153,62 @@ enum BMWKWPCodec {
             String(format: "%02X", $0)
         }.joined(separator: " ")
     }
-}
 
-// MARK: - FRM diagnostic parameters
+    /// Извлекает полные KWP-кадры из строк ELM327.
+    static func extractFrames(from response: String) -> [BMWKWPFrame] {
+        var result: [BMWKWPFrame] = []
 
-private enum BMWFRMProbe {
+        for line in response.uppercased().components(separatedBy: .newlines) {
+            let compact = String(line.filter { $0.isHexDigit })
+            guard compact.count >= 10,
+                  compact.count.isMultiple(of: 2),
+                  compact.allSatisfy({ $0.isHexDigit }) else {
+                continue
+            }
 
-    static let targetAddress: UInt8 = 0x72
-    static let testerAddress: UInt8 = 0xF1
+            var bytes: [UInt8] = []
+            var index = compact.startIndex
+            while index < compact.endIndex {
+                let next = compact.index(index, offsetBy: 2)
+                guard let byte = UInt8(compact[index..<next], radix: 16) else {
+                    bytes.removeAll()
+                    break
+                }
+                bytes.append(byte)
+                index = next
+            }
 
-    static let headerCommand = "ATSH8272F1"
-    static let identificationCommand = "1A80"
+            var offset = 0
+            while offset + 4 < bytes.count {
+                let format = bytes[offset]
+                let mode = format & 0xC0
+                guard mode == 0x80 || mode == 0xC0 else {
+                    offset += 1
+                    continue
+                }
 
-    static func makeSampleRequest() -> [UInt8] {
-        var frame: [UInt8] = [
-            0x82,
-            targetAddress,
-            testerAddress,
-            0x1A,
-            0x80
-        ]
+                let payloadLength = Int(format & 0x3F)
+                guard payloadLength > 0 else {
+                    offset += 1
+                    continue
+                }
 
-        frame.append(
-            BMWKWPCodec.calculateChecksum(frame)
-        )
+                let frameLength = payloadLength + 4
+                guard offset + frameLength <= bytes.count else {
+                    break
+                }
 
-        return frame
+                let candidate = Array(bytes[offset..<(offset + frameLength)])
+                if let frame = try? parseFrame(candidate) {
+                    result.append(frame)
+                    offset += frameLength
+                } else {
+                    offset += 1
+                }
+            }
+        }
+
+        return result
     }
 }
 
@@ -205,7 +235,7 @@ struct BMWKLineResponse {
 
 // MARK: - Bluetooth Manager
 
-final class BluetoothManager: NSObject, ObservableObject {
+final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
     @Published private(set) var stateText = "Не подключено"
     @Published private(set) var adapterName = "Адаптер не выбран"
@@ -221,6 +251,10 @@ final class BluetoothManager: NSObject, ObservableObject {
         "BMW GT1 / KWP Fast Init"
 
     @Published private(set) var bmwGT1ProfileReady = false
+    @Published private(set) var frmProbeStatus = "FRM ещё не проверен"
+    @Published private(set) var frmAddressResponded = false
+    @Published private(set) var frmIdentityConfirmed = false
+    @Published private(set) var frmResponseHex = ""
 
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
@@ -248,7 +282,8 @@ final class BluetoothManager: NSObject, ObservableObject {
     )
 
     private var testTask: Task<Void, Never>?
-    private var responseBuffer = ""
+    private let elmManager = ELM327Manager()
+    private var pendingWriteContinuation: CheckedContinuation<Void, Error>?
 
     override init() {
         super.init()
@@ -476,15 +511,15 @@ final class BluetoothManager: NSObject, ObservableObject {
             // ИСПРАВЛЕНО: добавлен try.
             let request = try BMWKWPCodec.makeRequest(
                 payload: [0x1A, 0x80],
-                target: BMWFRMProbe.targetAddress
+                target: BMWFRM1Diagnostic.targetAddress
             )
 
             log("TX SAMPLE: \(BMWKWPCodec.hex(request))")
 
             var response: [UInt8] = [
                 0x82,
-                BMWFRMProbe.testerAddress,
-                BMWFRMProbe.targetAddress,
+                BMWFRM1Diagnostic.testerAddress,
+                BMWFRM1Diagnostic.targetAddress,
                 0x5A,
                 0x80
             ]
@@ -657,13 +692,11 @@ final class BluetoothManager: NSObject, ObservableObject {
         guard let peripheral = connectedPeripheral,
               let characteristic = obdWriteCharacteristic,
               peripheral.state == .connected else {
-
             log("TX ERROR: BLE-канал недоступен")
             return nil
         }
 
         let properties = characteristic.properties
-
         let writeType: CBCharacteristicWriteType
 
         if properties.contains(.write) {
@@ -675,25 +708,83 @@ final class BluetoothManager: NSObject, ObservableObject {
             return nil
         }
 
-        responseBuffer = ""
+        elmManager.reset()
 
         let data = Data((command + "\r").utf8)
-
         log("ELM TX: \(command)")
         logBLE("TX", characteristic: characteristic, data: data)
 
-        peripheral.writeValue(
-            data,
-            for: characteristic,
-            type: writeType
-        )
+        if writeType == .withResponse {
+            do {
+                try await withCheckedThrowingContinuation {
+                    (continuation: CheckedContinuation<Void, Error>) in
+                    pendingWriteContinuation = continuation
+                    peripheral.writeValue(data, for: characteristic, type: writeType)
+                }
+            } catch {
+                pendingWriteContinuation = nil
+                log("BLE WRITE ERROR: \(error.localizedDescription)")
+                return nil
+            }
+        } else {
+            peripheral.writeValue(data, for: characteristic, type: writeType)
+        }
 
-        return await waitForPrompt(
-            timeoutNanoseconds: timeoutNanoseconds
-        )
+        return await waitForPrompt(timeoutNanoseconds: timeoutNanoseconds)
     }
 
-    // MARK: - One-click adapter setup + FRM1 probe
+    // MARK: - BMW K-Line transport over ELM327
+
+    func exchange(
+        frame: [UInt8],
+        timeoutNanoseconds: UInt64
+    ) async throws -> [UInt8] {
+
+        guard obdReady,
+              connectedPeripheral?.state == .connected,
+              bmwProtocolInitialized else {
+            throw BMWKLineTransportError.realTransportNotConfigured
+        }
+
+        let request = try BMWKWPCodec.parseFrame(frame)
+        let header = "ATSH" + frame.prefix(3).map {
+            String(format: "%02X", $0)
+        }.joined()
+
+        guard let headerReply = await sendELMCommand(
+            header,
+            timeoutNanoseconds: 3_000_000_000
+        ) else {
+            throw BMWKLineTransportError.timeout
+        }
+
+        guard headerReply.uppercased().contains("OK") else {
+            throw BMWKLineTransportError.adapterRejectedHeader
+        }
+
+        let payloadCommand = request.payload.map {
+            String(format: "%02X", $0)
+        }.joined()
+
+        guard let rawResponse = await sendELMCommand(
+            payloadCommand,
+            timeoutNanoseconds: timeoutNanoseconds
+        ) else {
+            throw BMWKLineTransportError.timeout
+        }
+
+        let frames = BMWKWPCodec.extractFrames(from: rawResponse)
+        guard let response = frames.first(where: {
+            $0.target == request.source && $0.source == request.target
+        }) else {
+            log("KWP: в ответе нет кадра с ожидаемыми адресами")
+            throw BMWKLineTransportError.noResponse
+        }
+
+        return response.raw
+    }
+
+    // MARK: - Adapter setup + read-only FRM probe
 
     func identifyOBDAdapter() {
 
@@ -707,10 +798,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             return
         }
 
-        guard let peripheral = connectedPeripheral,
-              obdWriteCharacteristic != nil,
-              peripheral.state == .connected else {
-
+        guard connectedPeripheral?.state == .connected,
+              obdWriteCharacteristic != nil else {
             log("Ошибка: канал отправки не найден или BLE отключён")
             return
         }
@@ -721,29 +810,27 @@ final class BluetoothManager: NSObject, ObservableObject {
         bmwGT1ProfileReady = false
         bmwProtocolInitialized = false
         lastBMWResponse = nil
+        frmAddressResponded = false
+        frmIdentityConfirmed = false
+        frmResponseHex = ""
+        frmProbeStatus = "Настройка адаптера…"
 
         obdTestRunning = true
-        stateText = "Настройка адаптера и проверка FRM..."
+        stateText = "Настройка адаптера и проверка FRM…"
 
-        log("========== BMW FULL DIAGNOSTIC TEST ==========")
-        log("Адаптер: vLinker BM+")
+        log("========== BMW DIAGNOSTIC TEST ==========")
+        log("Адаптер: \(adapterName)")
         log("Транспорт: BLE / ELM327")
-        log("Профиль: KWP Fast Init")
-        log("После настройки будет выполнен один запрос FRM.")
-        log("Режим запроса: только чтение.")
+        log("Профиль: KWP Fast Init (ATSP5)")
+        log("Следующий запрос к ECU будет только на чтение.")
 
         testTask = Task { @MainActor [weak self] in
-
-            guard let self else {
-                return
-            }
+            guard let self else { return }
 
             defer {
                 self.obdTestRunning = false
                 self.testTask = nil
             }
-
-            // Этап 1. Настройка ELM327.
 
             let setupCommands: [(String, UInt64)] = [
                 ("ATE0", 3_000_000_000),
@@ -751,7 +838,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 ("ATS0", 3_000_000_000),
                 ("ATH1", 3_000_000_000),
                 ("ATSP5", 5_000_000_000),
-                ("ATST40", 3_000_000_000),
+                ("ATSTFF", 3_000_000_000),
                 ("ATDP", 3_000_000_000),
                 ("ATDPN", 3_000_000_000)
             ]
@@ -759,8 +846,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             var replies: [String: String] = [:]
 
             for (command, timeout) in setupCommands {
-
-                if Task.isCancelled {
+                guard !Task.isCancelled else {
                     self.log("Проверка отменена")
                     return
                 }
@@ -769,217 +855,106 @@ final class BluetoothManager: NSObject, ObservableObject {
                     command,
                     timeoutNanoseconds: timeout
                 ) else {
-
-                    self.log("GT1 TIMEOUT: \(command)")
+                    self.log("ELM TIMEOUT: \(command)")
                     self.stateText = "Тайм-аут настройки адаптера"
+                    self.frmProbeStatus = "Настройка адаптера не завершена"
                     return
                 }
 
                 replies[command] = response
-
-                self.log("GT1 RX \(command): \(response)")
+                self.log("ELM RX \(command): \(response)")
             }
 
-            // Этап 2. Проверка настройки протокола.
-
             let protocolSet = (replies["ATSP5"] ?? "")
-                .uppercased()
-                .contains("OK")
-
-            let timeoutSet = (replies["ATST40"] ?? "")
-                .uppercased()
-                .contains("OK")
+                .uppercased().contains("OK")
+            let timeoutSet = (replies["ATSTFF"] ?? "")
+                .uppercased().contains("OK")
 
             let protocolNumber = (replies["ATDPN"] ?? "")
                 .uppercased()
-                .replacingOccurrences(of: "\r", with: "")
-                .replacingOccurrences(of: "\n", with: "")
-                .replacingOccurrences(of: ">", with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .filter { !$0.isWhitespace && $0 != ">" }
 
-            let protocolDescription = (replies["ATDP"] ?? "")
-                .uppercased()
-
+            let protocolDescription = (replies["ATDP"] ?? "").uppercased()
             let reportsKWPFast =
-                protocolNumber == "5"
-                || protocolNumber == "A5"
-                || protocolDescription.contains("KWP FAST")
+                protocolNumber == "5" ||
+                protocolNumber == "A5" ||
+                protocolDescription.contains("KWP FAST")
 
-            self.bmwGT1ProfileReady =
-                protocolSet && timeoutSet && reportsKWPFast
-
-            self.bmwProtocolInitialized =
-                self.bmwGT1ProfileReady
+            self.bmwGT1ProfileReady = protocolSet && timeoutSet && reportsKWPFast
+            self.bmwProtocolInitialized = self.bmwGT1ProfileReady
 
             guard self.bmwGT1ProfileReady else {
-
-                self.stateText =
-                    "KWP Fast Init не подтверждён"
-
-                self.log("GT1 PROFILE: NOT CONFIRMED")
-                self.log("FRM-запрос не отправлен.")
-                self.log("Проверь ответы ATSP5, ATST40, ATDP, ATDPN.")
-
+                self.stateText = "Профиль KWP Fast Init не подтверждён"
+                self.frmProbeStatus = "FRM не проверялся: профиль адаптера не подтверждён"
+                self.log("Профиль адаптера не подтверждён. Запрос к FRM не отправлен.")
+                self.log("Проверь ответы ATSP5, ATSTFF, ATDP и ATDPN.")
                 return
             }
 
-            self.log("GT1 PROFILE: OK")
-            self.log("KWP Fast Init подтверждён настройками ELM.")
-            self.stateText = "Настройка завершена. Подготовка запроса FRM..."
+            self.log("Профиль ELM настроен. Это ещё не подтверждает связь с ECU.")
+            self.stateText = "Адаптер настроен. Проверка адреса FRM…"
+            self.frmProbeStatus = "Адаптер настроен; ожидается ответ адреса 0x72"
 
-            if Task.isCancelled {
-                return
-            }
+            guard !Task.isCancelled else { return }
 
-            // Этап 3. Установка диагностического заголовка.
+            do {
+                let request = try BMWFRM1Diagnostic.makeIdentificationFrame()
+                self.log("FRM TX FRAME: \(BMWKWPCodec.hex(request))")
+                self.log("Проверяемый адрес ECU: 0x72 (адрес профиля, требует подтверждения)")
+                self.log("Адрес тестера: 0xF1")
+                self.log("Сервис чтения: 1A 80")
 
-            self.log("========== FRM1 IDENTIFICATION ==========")
-            self.log("Предполагаемый адрес FRM: 0x72")
-            self.log("Адрес тестера: 0xF1")
-            self.log("Команда чтения: 1A 80")
-
-            let sampleFrame = BMWFRMProbe.makeSampleRequest()
-
-            self.log(
-                "Расчётный KWP-кадр: \(BMWKWPCodec.hex(sampleFrame))"
-            )
-
-            guard let headerResponse = await self.sendELMCommand(
-                BMWFRMProbe.headerCommand,
-                timeoutNanoseconds: 3_000_000_000
-            ) else {
-
-                self.log("FRM HEADER: TIMEOUT")
-                self.stateText = "Тайм-аут установки заголовка FRM"
-                return
-            }
-
-            self.log("FRM HEADER RX: \(headerResponse)")
-
-            let headerNormalized = headerResponse
-                .uppercased()
-                .replacingOccurrences(of: " ", with: "")
-                .replacingOccurrences(of: "\r", with: "")
-                .replacingOccurrences(of: "\n", with: "")
-                .replacingOccurrences(of: ">", with: "")
-
-            guard headerNormalized.contains("OK") else {
-
-                self.log("Адаптер не подтвердил заголовок FRM.")
-                self.stateText = "Заголовок FRM не принят адаптером"
-                return
-            }
-
-            if Task.isCancelled {
-                return
-            }
-
-            // Этап 4. Отправка запроса идентификации.
-
-            self.stateText = "Ожидание ответа диагностического блока..."
-
-            self.log("FRM TX: \(BMWFRMProbe.identificationCommand)")
-
-            guard let response = await self.sendELMCommand(
-                BMWFRMProbe.identificationCommand,
-                timeoutNanoseconds: 5_000_000_000
-            ) else {
-
-                self.log("FRM RX: тайм-аут")
-                self.stateText = "Ответ от FRM не получен"
-                return
-            }
-
-            // Этап 5. Анализ ответа.
-
-            self.log("FRM RAW RESPONSE: \(response)")
-
-            let parsedResponse = self.parseBMWResponse(response)
-
-            self.log(
-                "RESPONSE STATUS: \(self.responseStatusText(parsedResponse.status))"
-            )
-
-            self.appendAnalyzedDiagnosticResponse(response)
-
-            let compact = response
-                .uppercased()
-                .filter {
-                    !$0.isWhitespace && $0 != ">"
-                }
-
-            let bytes = self.parseDiagnosticHex(compact)
-
-            guard let frame = try? BMWKWPCodec.parseFrame(bytes) else {
-
-                if compact.contains("NODATA")
-                    || compact.contains("UNABLETOCONNECT") {
-
-                    self.stateText = "FRM не ответил на запрос"
-
-                } else {
-
-                    self.stateText =
-                        "Получен ответ, но KWP-кадр не распознан"
-                }
-
-                self.log("Корректный полный KWP-кадр не обнаружен.")
-                self.log("Сохрани весь журнал для анализа.")
-                return
-            }
-
-            self.log(
-                "KWP RX FRAME: \(BMWKWPCodec.hex(frame.raw))"
-            )
-
-            self.log(
-                String(
-                    format: "RESPONSE TARGET: %02X SOURCE: %02X",
-                    frame.target,
-                    frame.source
+                let responseBytes = try await self.exchange(
+                    frame: request,
+                    timeoutNanoseconds: 5_000_000_000
                 )
-            )
 
-            self.log(
-                "RESPONSE PAYLOAD: \(BMWKWPCodec.hex(frame.payload))"
-            )
+                let frame = try BMWKWPCodec.parseFrame(responseBytes)
+                self.frmAddressResponded = true
+                self.frmResponseHex = BMWKWPCodec.hex(frame.raw)
 
-            guard frame.target == BMWFRMProbe.testerAddress,
-                  frame.source == BMWFRMProbe.targetAddress else {
+                self.log("FRM RX FRAME: \(self.frmResponseHex)")
+                self.log("KWP PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
 
-                self.stateText = "Ответ получен от другого адреса"
+                if BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw) {
+                    let identificationBytes = Array(frame.payload.dropFirst(2))
+                    let identificationText = String(
+                        bytes: identificationBytes,
+                        encoding: .ascii
+                    )?.trimmingCharacters(in: .controlCharacters) ?? ""
 
-                self.log("Адрес ответа не совпал с ожидаемым.")
-                self.log("Ожидался источник 0x72 и получатель 0xF1.")
+                    if identificationText.localizedCaseInsensitiveContains("FRM") {
+                        self.frmIdentityConfirmed = true
+                        self.frmProbeStatus = "В ответе найден идентификатор FRM: \(identificationText)"
+                        self.stateText = "Идентификатор FRM получен"
+                        self.log("FRM IDENTITY: \(identificationText)")
+                    } else {
+                        self.frmProbeStatus = "Адрес 0x72 ответил положительно; тип ECU ещё не подтверждён"
+                        self.stateText = "Получен положительный ответ KWP от адреса 0x72"
+                        self.log("Положительный ответ 5A 80 получен, но название ECU не подтверждено.")
+                        if !identificationText.isEmpty {
+                            self.log("Данные идентификации: \(identificationText)")
+                        }
+                    }
+                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
+                    self.frmProbeStatus = "Адрес 0x72 ответил отрицательно на сервис 1A 80"
+                    self.stateText = "Ответ ECU получен, запрос отклонён"
+                    self.log("Отрицательный ответ 7F 1A: адрес отвечает, идентификация не выполнена.")
+                } else {
+                    self.frmProbeStatus = "Адрес 0x72 ответил; payload требует проверки"
+                    self.stateText = "Получен KWP-ответ от адреса 0x72"
+                    self.log("Получен корректный кадр от ожидаемого адреса, но сервисный ответ не подтверждён.")
+                }
 
-                return
+            } catch {
+                self.frmAddressResponded = false
+                self.frmIdentityConfirmed = false
+                self.frmProbeStatus = "Нет подтверждённого ответа FRM: \(error.localizedDescription)"
+                self.stateText = "FRM не подтверждён"
+                self.log("FRM PROBE ERROR: \(error.localizedDescription)")
             }
 
-            if frame.payload.starts(with: [0x5A, 0x80]) {
-
-                self.stateText =
-                    "Получен положительный ответ адреса FRM 0x72"
-
-                self.log("POSITIVE IDENTIFICATION RESPONSE")
-                self.log("Ответ соответствует запросу 1A 80.")
-
-            } else if frame.payload.starts(with: [0x7F, 0x1A]) {
-
-                self.stateText =
-                    "Блок 0x72 ответил отрицательно"
-
-                self.log("NEGATIVE RESPONSE: 7F 1A")
-                self.log("Блок ответил, но отклонил запрос.")
-
-            } else {
-
-                self.stateText =
-                    "Блок 0x72 ответил. Payload требует анализа"
-
-                self.log("Получен ответ от ожидаемого адреса.")
-            }
-
-            self.log("========== TEST FINISHED ==========")
+            self.log("========== DIAGNOSTIC TEST FINISHED ==========")
         }
     }
 
@@ -992,21 +967,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         let start = DispatchTime.now().uptimeNanoseconds
 
         while !Task.isCancelled {
-
-            if let promptIndex = responseBuffer.firstIndex(of: ">") {
-
-                let endIndex = responseBuffer.index(
-                    after: promptIndex
-                )
-
-                let response = String(
-                    responseBuffer[..<endIndex]
-                )
-
-                responseBuffer = String(
-                    responseBuffer[endIndex...]
-                )
-
+            if let response = elmManager.takeCompletedResponse() {
                 return response
             }
 
@@ -1014,24 +975,18 @@ final class BluetoothManager: NSObject, ObservableObject {
                 DispatchTime.now().uptimeNanoseconds - start
 
             if elapsed >= timeoutNanoseconds {
-
-                let partial = responseBuffer
-                responseBuffer = ""
-
+                let partial = elmManager.takePartialResponse()
                 if !partial.isEmpty {
-                    log("Частичный ответ: \(partial)")
+                    log("ELM RESPONSE TIMEOUT. Partial: \(partial)")
                     appendAnalyzedDiagnosticResponse(partial)
                 }
-
                 return nil
             }
 
-            try? await Task.sleep(
-                nanoseconds: 20_000_000
-            )
+            try? await Task.sleep(nanoseconds: 20_000_000)
         }
 
-        responseBuffer = ""
+        _ = elmManager.takePartialResponse()
         return nil
     }
 
@@ -1266,7 +1221,13 @@ extension BluetoothManager: CBCentralManagerDelegate {
         obdNotifyCharacteristic = nil
         bmwNativeCharacteristic = nil
 
-        responseBuffer = ""
+        elmManager.reset()
+        pendingWriteContinuation?.resume(throwing: BMWKLineTransportError.cancelled)
+        pendingWriteContinuation = nil
+        frmAddressResponded = false
+        frmIdentityConfirmed = false
+        frmResponseHex = ""
+        frmProbeStatus = "FRM ещё не проверен"
         gattDetails.removeAll()
 
         stateText = "Соединение разорвано"
@@ -1450,6 +1411,23 @@ extension BluetoothManager: CBPeripheralDelegate {
 
     func peripheral(
         _ peripheral: CBPeripheral,
+        didWriteValueFor characteristic: CBCharacteristic,
+        error: Error?
+    ) {
+        guard characteristic.uuid == obdWriteUUID else { return }
+
+        let continuation = pendingWriteContinuation
+        pendingWriteContinuation = nil
+
+        if let error {
+            continuation?.resume(throwing: error)
+        } else {
+            continuation?.resume()
+        }
+    }
+
+    func peripheral(
+        _ peripheral: CBPeripheral,
         didUpdateValueFor characteristic: CBCharacteristic,
         error: Error?
     ) {
@@ -1490,7 +1468,7 @@ extension BluetoothManager: CBPeripheralDelegate {
                 return
             }
 
-            responseBuffer += text
+            elmManager.receive(text)
             return
         }
 
