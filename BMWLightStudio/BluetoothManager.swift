@@ -936,6 +936,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                     command,
                     timeoutNanoseconds: timeout
                 ) else {
+                    if Task.isCancelled { return }
                     self.log("ELM TIMEOUT: \(command)")
                     self.stateText = "Тайм-аут настройки адаптера"
                     self.frmProbeStatus = "Настройка адаптера не завершена"
@@ -1033,6 +1034,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 }
 
             } catch {
+                // A disconnect cancels the probe and is handled by the BLE delegate.
+                // Do not overwrite its disconnected state with a late timeout/error.
+                if Task.isCancelled { return }
                 self.frmAddressResponded = false
                 self.frmIdentityConfirmed = false
                 self.frmProbeStatus = "Нет подтверждённого ответа FRM: \(error.localizedDescription)"
@@ -1097,6 +1101,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 log("IDENT 1A \(String(format: "%02X", option)) failed: \(error.localizedDescription)")
             }
         }
+
+        guard !Task.isCancelled else { return }
 
         if frmIdentificationRecords.count > 1 {
             frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные данные идентификации. Тип ECU требует сопоставления."
