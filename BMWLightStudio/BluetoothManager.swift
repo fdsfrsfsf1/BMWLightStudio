@@ -22,9 +22,12 @@ enum BMWKLineProfile: String, CaseIterable, Identifiable {
 
     var description: String {
         switch self {
-        case .iso9141: return "ISO 9141-2"
-        case .kwpSlow: return "KWP2000 с медленной инициализацией"
-        case .kwpFast: return "KWP2000 с быстрой инициализацией"
+        case .iso9141:
+            return "ISO 9141-2"
+        case .kwpSlow:
+            return "KWP2000 с медленной инициализацией"
+        case .kwpFast:
+            return "KWP2000 с быстрой инициализацией"
         }
     }
 }
@@ -401,6 +404,22 @@ final class BluetoothManager: NSObject, ObservableObject {
             ? "Журнал пуст"
             : obdLog.joined(separator: "\n")
 
+        let initialProtocol = adapterInformation.first {
+            $0.hasPrefix("ATDP начальный:")
+        } ?? "Не получен"
+
+        let initialProtocolNumber = adapterInformation.first {
+            $0.hasPrefix("ATDPN начальный:")
+        } ?? "Не получен"
+
+        let postOBDProtocol = adapterInformation.first {
+            $0.hasPrefix("ATDP после OBD:")
+        } ?? "Не получен"
+
+        let postOBDProtocolNumber = adapterInformation.first {
+            $0.hasPrefix("ATDPN после OBD:")
+        } ?? "Не получен"
+
         return """
         ==================================================
         BMW LIGHT STUDIO
@@ -420,6 +439,23 @@ final class BluetoothManager: NSObject, ObservableObject {
         ================= ПРОТОКОЛ =================
 
         Выбранный профиль: \(selectedBMWProtocol)
+
+        ================= ПРОВЕРКА BMW D-BUS =================
+
+        Начальный протокол:
+        \(initialProtocol)
+
+        Начальный номер протокола:
+        \(initialProtocolNumber)
+
+        Протокол после OBD-запроса:
+        \(postOBDProtocol)
+
+        Номер протокола после OBD-запроса:
+        \(postOBDProtocolNumber)
+
+        BMW D-Bus: НЕ ПОДТВЕРЖДЁН
+        FRM1: НЕ ИДЕНТИФИЦИРОВАН
 
         ================= ДОПОЛНИТЕЛЬНЫЙ КАНАЛ =================
 
@@ -445,6 +481,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
         Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
+        BMW D-Bus: НЕ ПОДТВЕРЖДЁН
         FRM1: НЕ ПРОВЕРЯЛСЯ
         Управление светом: НЕ РЕАЛИЗОВАНО
 
@@ -585,6 +622,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         log("Выбран профиль: \(profile.rawValue)")
         log("Профиль сохранён. Команда автомобилю не отправлялась.")
+        log("Фактическое переключение протокола не выполнялось.")
     }
 
     func resetBMWProtocol() {
@@ -662,6 +700,16 @@ final class BluetoothManager: NSObject, ObservableObject {
         obdTestRunning = true
         adapterIdentificationCompleted = false
 
+        // Удаляем предыдущие результаты проверки протокола,
+        // чтобы не перепутать старые и новые измерения.
+
+        adapterInformation.removeAll {
+            $0.hasPrefix("ATDP начальный:")
+            || $0.hasPrefix("ATDPN начальный:")
+            || $0.hasPrefix("ATDP после OBD:")
+            || $0.hasPrefix("ATDPN после OBD:")
+        }
+
         commandQueue = [
             BMWDiagnosticCommand(
                 title: "Сброс адаптера",
@@ -692,16 +740,24 @@ final class BluetoothManager: NSObject, ObservableObject {
                 command: "ATI"
             ),
             BMWDiagnosticCommand(
-                title: "Текущий протокол",
+                title: "Начальный протокол",
                 command: "ATDP"
             ),
             BMWDiagnosticCommand(
-                title: "Номер протокола",
+                title: "Начальный номер протокола",
                 command: "ATDPN"
             ),
             BMWDiagnosticCommand(
                 title: "Стандартный OBD-запрос",
                 command: "0100"
+            ),
+            BMWDiagnosticCommand(
+                title: "Протокол после OBD",
+                command: "ATDP"
+            ),
+            BMWDiagnosticCommand(
+                title: "Номер протокола после OBD",
+                command: "ATDPN"
             )
         ]
 
@@ -711,6 +767,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("Канал: 18F0")
         log("Нативный E781: не используется")
         log("FRM1: команды не отправляются")
+        log("После OBD-запроса будет повторно проверен протокол")
 
         sendNextCommand()
     }
@@ -854,9 +911,6 @@ final class BluetoothManager: NSObject, ObservableObject {
     }
 
     // Разбирает HEX-байты как с пробелами, так и без них.
-    // Например:
-    // 86F1 18 41 00 80 18 00 11 79
-    // превращается в последовательность отдельных байтов.
 
     private func extractHexBytes(from raw: String) -> [UInt8] {
         let tokens = raw.uppercased()
@@ -941,16 +995,10 @@ final class BluetoothManager: NSObject, ObservableObject {
                 : .unknown
 
         } else if upperCommand.hasPrefix("AT") {
-            // AT-команды обычно отвечают OK.
-            // Некоторые команды возвращают текстовые значения:
-            // ATI -> ELM327 v2.2
-            // ATDP -> AUTO
-            // ATDPN -> A0
-
             if upperContent.contains("OK")
                 || upperContent.contains("ELM")
-                || upperCommand == "ATDP" && !upperContent.isEmpty
-                || upperCommand == "ATDPN" && !upperContent.isEmpty {
+                || (upperCommand == "ATDP" && !upperContent.isEmpty)
+                || (upperCommand == "ATDPN" && !upperContent.isEmpty) {
                 status = .success
             } else {
                 status = .unknown
@@ -1004,19 +1052,34 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
         }
 
+        // Первоначальные и повторные значения ATDP / ATDPN
+        // хранятся отдельно.
+
         if command.command == "ATDP" || command.command == "ATDPN" {
             let value = raw.trimmingCharacters(
                 in: .whitespacesAndNewlines
             )
 
             if !value.isEmpty {
+                let isPostOBD = command.title.contains("после OBD")
+
+                let informationName: String
+
+                if isPostOBD {
+                    informationName = "\(command.command) после OBD"
+                } else {
+                    informationName = "\(command.command) начальный"
+                }
+
                 adapterInformation.removeAll {
-                    $0.hasPrefix(command.command + ":")
+                    $0.hasPrefix(informationName + ":")
                 }
 
                 adapterInformation.append(
-                    "\(command.command): \(value)"
+                    "\(informationName): \(value)"
                 )
+
+                log("СОХРАНЕНО: \(informationName) = \(value)")
             }
         }
 
@@ -1055,7 +1118,9 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("")
         log("========== ДИАГНОСТИКА ЗАВЕРШЕНА ==========")
         log("BLE-транспорт 18F0: \(transportNotifyReady ? "ГОТОВ" : "НЕТ")")
-        log("Ответ FRM1: НЕ ПРОВЕРЯЛСЯ")
+        log("Проверка протокола после OBD: завершена")
+        log("BMW D-Bus: пока не подтверждён")
+        log("FRM1: не идентифицирован")
         log("===========================================")
     }
 
