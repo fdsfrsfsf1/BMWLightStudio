@@ -115,24 +115,24 @@ struct BMWDiagnosticAnalyzerView: View {
                 "86F1124100BF9FA89161"
             ),
             (
-                "Реальный ответ KWP 1A 80",
+                "Тестовый кадр KWP 1A 80",
                 frmFixture.type == .kwpFrame,
                 "9F F1 72 ... D6"
             ),
             (
-                "Идентификатор оборудования 1A 87",
+                "Ответ на опцию 1A 87",
                 hardwareNumber87.type == .kwpFrame &&
                     hardwareNumber87.explanation.contains("1A 87"),
                 "94 F1 72 ... 65"
             ),
             (
-                "Серийный номер ECU 1A 89",
+                "Ответ на опцию 1A 89",
                 supplierSerial89.type == .kwpFrame &&
                     supplierSerial89.explanation.contains("1A 89"),
                 "8B F1 72 ... 97"
             ),
             (
-                "Номер производителя 1A 91",
+                "Ответ на опцию 1A 91",
                 manufacturerNumber91.type == .kwpFrame &&
                     manufacturerNumber91.explanation.contains("1A 91"),
                 "94 F1 72 ... 42"
