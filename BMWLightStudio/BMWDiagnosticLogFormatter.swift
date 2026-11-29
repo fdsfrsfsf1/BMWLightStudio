@@ -2,98 +2,248 @@
 import Foundation
 
 enum BMWDiagnosticResponseType: String {
-    case empty = "ПУСТОЙ ОТВЕТ"
-    case adapter = "ОТВЕТ АДАПТЕРА"
-    case obd = "СТАНДАРТНЫЙ OBD-ОТВЕТ"
-    case negative = "ОТКАЗ ДИАГНОСТИКИ"
-    case possibleFrame = "ВОЗМОЖНЫЙ ДИАГНОСТИЧЕСКИЙ КАДР"
-    case unknown = "НЕРАСПОЗНАННЫЕ ДАННЫЕ"
+    case empty = "Пустой ответ"
+    case adapter = "Ответ адаптера"
+    case obd = "Ответ OBD-II"
+    case kwpFrame = "Кадр KWP"
+    case checksumError = "Ошибка контрольной суммы"
+    case negative = "Отрицательный диагностический ответ"
+    case possibleFrame = "Возможный диагностический кадр"
+    case unknown = "Неизвестный формат"
 }
 
 struct BMWDiagnosticAnalysis {
     let type: BMWDiagnosticResponseType
     let normalizedValue: String
     let explanation: String
-
-    var formattedText: String {
-        """
-        \(type.rawValue)
-        Данные: \(normalizedValue.isEmpty ? "нет" : normalizedValue)
-        \(explanation)
-        """
-    }
+    let formattedText: String
 }
 
 enum BMWDiagnosticResponseAnalyzer {
 
-    static func analyze(_ response: String) -> BMWDiagnosticAnalysis {
-        let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
+    static func analyze(_ raw: String) -> BMWDiagnosticAnalysis {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let upper = trimmed.uppercased()
 
         guard !trimmed.isEmpty else {
-            return BMWDiagnosticAnalysis(
-                type: .empty,
-                normalizedValue: "",
-                explanation: "Адаптер не передал содержимого ответа."
+            return result(
+                .empty,
+                "",
+                "Строка не содержит данных."
             )
         }
 
-        let upper = trimmed.uppercased()
-        let compact = upper.filter { !$0.isWhitespace }
-
-        if compact == "OK" ||
-            compact.contains("ELM327") ||
-            compact.contains("SEARCHING...") ||
-            compact.contains("BUS INIT") ||
-            compact.contains("STOPPED") ||
-            compact.contains("UNABLETOCONNECT") {
-
-            return BMWDiagnosticAnalysis(
-                type: .adapter,
-                normalizedValue: upper,
-                explanation: "Служебный ответ ELM327 или сообщение адаптера. Сам по себе не подтверждает связь с конкретным блоком автомобиля."
+        if upper.contains("ELM327") {
+            return result(
+                .adapter,
+                trimmed,
+                "Адаптер вернул информацию о своей версии. Это не ответ блока автомобиля."
             )
         }
 
-        if compact.contains("7F"), compact.count >= 6 {
-            return BMWDiagnosticAnalysis(
-                type: .negative,
-                normalizedValue: compact,
-                explanation: "Обнаружен шаблон отрицательного диагностического ответа. Для определения причины нужны адреса, контекст запроса и полный кадр."
+        if upper == "OK" {
+            return result(
+                .adapter,
+                "OK",
+                "Адаптер подтвердил выполнение AT-команды."
             )
         }
 
-        if compact.contains("4100") {
-            return BMWDiagnosticAnalysis(
-                type: .obd,
-                normalizedValue: compact,
-                explanation: "Обнаружен положительный ответ на стандартный OBD-запрос Mode 01 PID 00. Это подтверждает OBD-ответ, но не идентифицирует FRM1."
+        let compact = upper
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "\t", with: "")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: ">", with: "")
+
+        guard compact.count % 2 == 0,
+              !compact.isEmpty,
+              compact.allSatisfy({ $0.isHexDigit }),
+              let bytes = makeBytes(compact) else {
+            return result(
+                .unknown,
+                trimmed,
+                "Не удалось распознать строку как HEX-ответ."
             )
         }
 
-        if compact.contains("41"), compact.count >= 6 {
-            return BMWDiagnosticAnalysis(
-                type: .obd,
-                normalizedValue: compact,
-                explanation: "Похоже на положительный ответ стандартного OBD Mode 01. Конкретный блок BMW по этому признаку не установлен."
+        if bytes.count >= 3,
+           bytes[0] == 0x7F {
+            let service = hex(bytes[1])
+            let error = hex(bytes[2])
+
+            return result(
+                .negative,
+                compact,
+                "Отрицательный диагностический ответ. Сервис: \(service), код ответа: \(error). Это ещё не идентификация блока."
             )
         }
 
-        let hexOnly = compact.allSatisfy {
-            $0.isHexDigit
-        }
-
-        if hexOnly && compact.count >= 6 {
-            return BMWDiagnosticAnalysis(
-                type: .possibleFrame,
-                normalizedValue: compact,
-                explanation: "Получена последовательность шестнадцатеричных данных. Она может быть диагностическим кадром, но без подтверждённого протокола и структуры нельзя определить отправителя или назначение."
+        guard bytes.count >= 5 else {
+            return result(
+                .unknown,
+                compact,
+                "Недостаточно байтов для анализа диагностического кадра."
             )
         }
 
-        return BMWDiagnosticAnalysis(
-            type: .unknown,
-            normalizedValue: upper,
-            explanation: "Формат ответа пока не распознан. Сохраняем исходные данные без предположений об их значении."
+        let formatByte = bytes[0]
+
+        guard formatByte & 0x80 != 0 else {
+            if bytes.count >= 2,
+               bytes[0] == 0x41 {
+                return result(
+                    .obd,
+                    compact,
+                    "Обнаружен ответ стандартного OBD-II. Для полного декодирования нужен заголовок и остальные байты ответа."
+                )
+            }
+
+            return result(
+                .possibleFrame,
+                compact,
+                "Получена HEX-последовательность. Формат KWP с указанной структурой не подтверждён."
+            )
+        }
+
+        let declaredLength = Int(formatByte & 0x3F)
+        let expectedLength = declaredLength + 4
+
+        guard bytes.count == expectedLength else {
+            return result(
+                .possibleFrame,
+                compact,
+                "Похоже на кадр KWP с заголовком, но фактическая длина \(bytes.count) байт не совпадает с ожидаемой \(expectedLength) байт."
+            )
+        }
+
+        let targetAddress = bytes[1]
+        let sourceAddress = bytes[2]
+
+        let payloadStart = 3
+        let payloadEnd = payloadStart + declaredLength
+
+        let payload = Array(bytes[payloadStart..<payloadEnd])
+        let receivedChecksum = bytes.last ?? 0
+
+        let calculatedChecksum = bytes.dropLast().reduce(0) {
+            ($0 + Int($1)) & 0xFF
+        }
+
+        let checksumValid = calculatedChecksum == Int(receivedChecksum)
+
+        let headerDescription =
+            "Адрес назначения: \(hex(targetAddress)); " +
+            "адрес источника: \(hex(sourceAddress)); " +
+            "длина данных: \(declaredLength) байт."
+
+        let checksumDescription =
+            "Контрольная сумма: получена \(hex(receivedChecksum)), " +
+            "рассчитана \(hex(calculatedChecksum))."
+
+        guard checksumValid else {
+            return result(
+                .checksumError,
+                compact,
+                "Структура похожа на KWP, но контрольная сумма не совпадает. \(headerDescription) \(checksumDescription)"
+            )
+        }
+
+        let payloadHex = payload.map { hex($0) }.joined(separator: " ")
+
+        if payload.count >= 6,
+           payload[0] == 0x41,
+           payload[1] == 0x00 {
+
+            let bitmap = Array(payload[2..<6])
+            let supportedPIDs = decodeSupportedPIDs(bitmap)
+
+            let pidDescription: String
+
+            if supportedPIDs.isEmpty {
+                pidDescription = "В маске не указаны поддерживаемые PID."
+            } else {
+                pidDescription = "Поддерживаемые PID: " +
+                    supportedPIDs.joined(separator: ", ")
+            }
+
+            return result(
+                .obd,
+                compact,
+                """
+                \(headerDescription)
+                \(checksumDescription)
+                Тип ответа: OBD-II Mode 01, PID 00.
+                Данные: \(payloadHex).
+                \(pidDescription)
+                Важно: адрес источника не позволяет определить название ECU без дополнительной проверки.
+                """
+            )
+        }
+
+        return result(
+            .kwpFrame,
+            compact,
+            """
+            \(headerDescription)
+            \(checksumDescription)
+            Данные кадра: \(payloadHex).
+            Контрольная сумма проверена успешно. Идентификация конкретного блока не выполнена.
+            """
+        )
+    }
+
+    private static func makeBytes(_ hexString: String) -> [UInt8]? {
+        var bytes: [UInt8] = []
+        var index = hexString.startIndex
+
+        while index < hexString.endIndex {
+            let nextIndex = hexString.index(index, offsetBy: 2)
+
+            let pair = String(hexString[index..<nextIndex])
+
+            guard let byte = UInt8(pair, radix: 16) else {
+                return nil
+            }
+
+            bytes.append(byte)
+            index = nextIndex
+        }
+
+        return bytes
+    }
+
+    private static func decodeSupportedPIDs(_ bitmap: [UInt8]) -> [String] {
+        var result: [String] = []
+
+        for (byteIndex, byte) in bitmap.enumerated() {
+            for bitIndex in 0..<8 {
+                let mask = UInt8(1 << (7 - bitIndex))
+
+                if byte & mask != 0 {
+                    let pid = byteIndex * 8 + bitIndex + 1
+                    result.append(String(format: "%02X", pid))
+                }
+            }
+        }
+
+        return result
+    }
+
+    private static func hex(_ value: UInt8) -> String {
+        String(format: "%02X", value)
+    }
+
+    private static func result(
+        _ type: BMWDiagnosticResponseType,
+        _ value: String,
+        _ explanation: String
+    ) -> BMWDiagnosticAnalysis {
+        BMWDiagnosticAnalysis(
+            type: type,
+            normalizedValue: value,
+            explanation: explanation,
+            formattedText: "\(type.rawValue)\n\(explanation)"
         )
     }
 }
