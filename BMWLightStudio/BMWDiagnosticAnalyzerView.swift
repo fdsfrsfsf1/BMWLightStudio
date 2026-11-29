@@ -225,7 +225,7 @@ struct BMWDiagnosticAnalyzerView: View {
             (
                 "Подтверждение корректного OBD Mode 01",
                 validOBDEvidence.obd == .confirmed,
-                "Полный HEX-ответ 41 00 распознаётся как OBD-II"
+                "PID 00 содержит четыре байта маски поддерживаемых PID после заголовка 41 00"
             ),
             (
                 "Отклонение случайного текста с числом 41",
