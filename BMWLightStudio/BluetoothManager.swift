@@ -481,7 +481,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             explanation = "Тип ответа не определён"
         }
 
-        log("[\\(label)] \\(normalized)")
+        log("[\(label)] \(normalized)")
         log(explanation)
     }
 
