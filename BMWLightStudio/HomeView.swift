@@ -43,7 +43,7 @@ struct HomeView: View {
             .background(Color(red: 0.035, green: 0.04, blue: 0.05))
             .toolbar(.hidden, for: .navigationBar)
         }
-        .tint(.white)
+        .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
     }
 
     private var connectionCard: some View {
