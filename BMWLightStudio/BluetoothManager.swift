@@ -114,7 +114,10 @@ enum BMWKWPCodec {
         let format = bytes[0]
         let addressMode = format & 0xC0
 
-        guard addressMode == 0x80 || addressMode == 0xC0 else {
+        // This transport currently implements only the standard 3-byte KWP
+        // header used by the captured vLinker session. Do not misparse
+        // extended/functional addressing as the same frame layout.
+        guard addressMode == 0x80 else {
             throw BMWKWPCodecError.invalidLength
         }
 
@@ -194,7 +197,7 @@ enum BMWKWPCodec {
             while offset + 4 < bytes.count {
                 let format = bytes[offset]
                 let mode = format & 0xC0
-                guard mode == 0x80 || mode == 0xC0 else {
+                guard mode == 0x80 else {
                     offset += 1
                     continue
                 }
