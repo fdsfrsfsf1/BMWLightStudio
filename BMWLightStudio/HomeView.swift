@@ -89,6 +89,16 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
+                            BMWECUDiscoveryView(manager: bluetooth)
+                        } label: {
+                            MenuTile(
+                                title: "Блоки автомобиля",
+                                detail: "Статус FRM и остальных ECU",
+                                symbol: "cpu"
+                            )
+                        }
+
+                        NavigationLink {
                             PlaceholderView(
                                 title: "Live Control",
                                 subtitle: "Ручное управление светом в реальном времени"
