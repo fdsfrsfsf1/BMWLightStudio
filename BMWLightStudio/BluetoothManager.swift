@@ -307,6 +307,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     private let elmManager = ELM327Manager()
     private var pendingWriteContinuation: CheckedContinuation<Void, Error>?
     private var pendingWriteID: UUID?
+    private var writeChannelNeedsReconnect = false
     private var pendingWriteTimeout: DispatchWorkItem?
 
     override init() {
@@ -760,6 +761,11 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         timeoutNanoseconds: UInt64
     ) async -> String? {
 
+        guard !writeChannelNeedsReconnect else {
+            log("TX BLOCKED: предыдущая BLE-запись не получила подтверждение; переподключи адаптер")
+            return nil
+        }
+
         guard let peripheral = connectedPeripheral,
               let characteristic = obdWriteCharacteristic,
               peripheral.state == .connected else {
@@ -807,7 +813,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                         self.pendingWriteContinuation = nil
                         self.pendingWriteID = nil
                         self.pendingWriteTimeout = nil
+                        self.writeChannelNeedsReconnect = true
                         self.log("BLE WRITE TIMEOUT: \(command)")
+                        self.log("BLE WRITE CHANNEL: повторные команды заблокированы до переподключения")
                         pending?.resume(
                             throwing: BMWKLineTransportError.timeout
                         )
@@ -1369,6 +1377,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
     ) {
         isConnected = true
         connectedPeripheral = peripheral
+        writeChannelNeedsReconnect = false
 
         adapterName = peripheral.name ?? "vLinker"
         peripheral.delegate = self
@@ -1443,6 +1452,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         bmwProtocolInitialized = false
 
         connectedPeripheral = nil
+        writeChannelNeedsReconnect = false
 
         obdWriteCharacteristic = nil
         obdNotifyCharacteristic = nil
