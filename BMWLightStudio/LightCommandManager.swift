@@ -6,11 +6,10 @@ import Combine
 final class LightCommandManager: ObservableObject {
 
     @Published private(set) var enabledIDs: Set<String> = []
+
     @Published private(set) var lastMessage =
         "Ожидается подтверждение связи с FRM1"
 
-    // Пока не подтверждены протокол и команды FRM1.
-    // Не включать вручную без реализации безопасного обмена.
     private(set) var frmVerified = false
 
     func isEnabled(_ id: String) -> Bool {
@@ -27,8 +26,6 @@ final class LightCommandManager: ObservableObject {
             return
         }
 
-        // Здесь позднее будет вызов проверенной команды FRM.
-        // Пока не отправляем неподтверждённые данные в автомобиль.
         lastMessage = "Команда для \(function.title) ещё не реализована"
     }
 
