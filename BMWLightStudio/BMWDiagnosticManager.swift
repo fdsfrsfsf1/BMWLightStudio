@@ -13,8 +13,7 @@ final class BMWDiagnosticManager: ObservableObject {
     }
 
     @Published private(set) var state: State = .disconnected
-    @Published private(set) var statusText =
-        "FRM1 ещё не идентифицирован"
+    @Published private(set) var statusText = "FRM1 ещё не идентифицирован"
 
     var isFRMIdentified: Bool {
         if case .frmIdentified = state {
@@ -25,8 +24,7 @@ final class BMWDiagnosticManager: ObservableObject {
 
     func updateConnection(isConnected: Bool) {
         guard isConnected else {
-            state = .disconnected
-            statusText = "Адаптер не подключён"
+            reset()
             return
         }
 
@@ -37,10 +35,15 @@ final class BMWDiagnosticManager: ObservableObject {
     }
 
     func updateAdapterProfile(isReady: Bool) {
-        guard isReady else {
+        if !isReady {
             if case .adapterConfigured = state {
                 state = .adapterConnected
-                statusText = "Адаптер подключён. Профиль не подтверждён"
+            }
+
+            if case .disconnected = state {
+                statusText = "Адаптер не подключён"
+            } else {
+                statusText = "Адаптер подключён. FRM1 не проверен"
             }
             return
         }
