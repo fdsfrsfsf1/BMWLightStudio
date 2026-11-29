@@ -28,8 +28,13 @@ struct StrobeView: View {
             Image(systemName: "light.beacon.max.fill")
                 .font(.system(size: 76))
                 .foregroundStyle(isHolding ? .orange : .secondary)
-                .symbolEffect(.pulse, isActive: isHolding)
-
+                .scaleEffect(isHolding ? 1.08 : 1.0)
+.animation(
+    isHolding
+        ? .easeInOut(duration: 0.3).repeatForever(autoreverses: true)
+        : .default,
+    value: isHolding
+)
             VStack(spacing: 8) {
                 Text(isHolding ? "АКТИВНО" : "ГОТОВО К ЗАПУСКУ")
                     .font(.headline)
