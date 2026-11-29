@@ -363,18 +363,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("Выбран BMW-протокол: \(profile.rawValue)")
         log("Описание: \(profile.description)")
         log("Профиль ELM: \(profile.elmCommand)")
-
-        
-func runBMWKWPCodecSelfTest() {
-    log("========== BMW KWP CODEC TEST ==========")
-
-    let result = BMWKLineOfflineTest.run()
-
-    log(result)
-    log("Это локальная проверка формата, не обмен с автомобилем.")
-    log("Адрес FRM1 и физическая K-Line инициализация не подтверждены.")
-    log("========================================")
-}
+    }
 
     func resetBMWProtocol() {
         selectedProfile = nil
