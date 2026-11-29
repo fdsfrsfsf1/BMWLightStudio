@@ -128,6 +128,13 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Формат 0xC0 не должен разбираться как стандартный трёхбайтовый заголовок"
             ),
             (
+                "Отклонение неподдерживаемой адресации в анализаторе",
+                BMWDiagnosticResponseAnalyzer.analyze(
+                    "C2 F1 72 5A 80 00"
+                ).type != .kwpFrame,
+                "Формат 0xC0 не должен классифицироваться как стандартный KWP-кадр"
+            ),
+            (
                 "Отрицательный ответ внутри KWP",
                 negativeKWP.type == .negative &&
                     negativeKWP.explanation.contains("31"),
