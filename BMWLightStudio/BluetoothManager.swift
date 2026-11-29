@@ -1340,6 +1340,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         frmAddressResponded = false
         frmIdentityConfirmed = false
         frmResponseHex = ""
+        frmResponseFrames.removeAll()
         frmIdentificationDataHex = ""
         frmIdentificationASCII = ""
         frmIdentificationByteCount = 0
