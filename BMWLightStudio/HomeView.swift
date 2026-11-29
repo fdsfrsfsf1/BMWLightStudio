@@ -102,15 +102,22 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
-                            PlaceholderView(
-                                title: "Световые шоу",
-                                subtitle: "Сценарии будут доступны после проверки команд FRM"
-                            )
+                            LightShowEditorView()
                         } label: {
                             MenuTile(
-                                title: "Световые шоу",
-                                detail: "Сценарии освещения",
+                                title: "Конструктор световых шоу",
+                                detail: "Создание сценариев · OFFLINE",
                                 symbol: "sparkles"
+                            )
+                        }
+
+                        NavigationLink {
+                            BMWLightShowBuilderView()
+                        } label: {
+                            MenuTile(
+                                title: "Мои световые шоу",
+                                detail: "Сохранённые сценарии · OFFLINE",
+                                symbol: "rectangle.stack"
                             )
                         }
                     }
