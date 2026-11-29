@@ -272,6 +272,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     @Published private(set) var frmIdentificationByteCount = 0
     @Published private(set) var frmChecksumValidated = false
     @Published private(set) var frmIdentificationRecords: [BMWECUIdentificationRecord] = []
+    @Published private(set) var savedDiagnosticReport: String? = UserDefaults.standard.string(forKey: "BMWLightStudio.lastDiagnosticReport")
 
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
@@ -319,6 +320,21 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     private func log(_ message: String) {
         obdLog.append("[\(timestamp())] \(message)")
         trimDiagnosticLog()
+    }
+
+    private func persistDiagnosticReportIfAvailable() {
+        guard !obdLog.isEmpty ||
+              frmAddressResponded ||
+              !frmIdentificationRecords.isEmpty else {
+            return
+        }
+
+        let report = fullDiagnosticReport
+        savedDiagnosticReport = report
+        UserDefaults.standard.set(
+            report,
+            forKey: "BMWLightStudio.lastDiagnosticReport"
+        )
     }
 
     private func logBLE(
@@ -981,6 +997,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             }
 
             self.log("========== DIAGNOSTIC TEST FINISHED ==========")
+            self.persistDiagnosticReportIfAvailable()
         }
     }
 
@@ -1289,6 +1306,8 @@ extension BluetoothManager: CBCentralManagerDelegate {
         didDisconnectPeripheral peripheral: CBPeripheral,
         error: Error?
     ) {
+        persistDiagnosticReportIfAvailable()
+
         testTask?.cancel()
         testTask = nil
 
