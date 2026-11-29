@@ -31,7 +31,7 @@ struct HomeView: View {
                                 design: .rounded
                             ))
 
-                        Text("E90 · 2006 · FRM1")
+                        Text("E90 · 2006 · BMW KWP")
                             .font(.system(
                                 size: 14,
                                 weight: .medium,
@@ -106,7 +106,7 @@ struct HomeView: View {
                     // MARK: Footer
 
                     Text(
-                        "BMWLightStudio · FRM1. " +
+                        "BMWLightStudio · ECU 0x72. " +
                         "Диагностика и управление находятся в разработке."
                     )
                     .font(.footnote)
@@ -461,7 +461,7 @@ struct LightListView: View {
                         .foregroundStyle(.secondary)
 
                     Text(
-                        "После идентификации FRM1 и проверки команд переключатели станут доступны."
+                        "После идентификации блока и проверки команд переключатели станут доступны."
                     )
                     .foregroundStyle(.secondary)
                 }
