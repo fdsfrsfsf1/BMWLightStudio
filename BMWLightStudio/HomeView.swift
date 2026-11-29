@@ -470,7 +470,7 @@ struct StrobeView: View {
     }
 }
 
-// MARK: - Light Show Editor Models
+// MARK: - Light Show Models
 
 enum LightElement: String, CaseIterable, Identifiable, Codable {
     case leftAngel = "Левое ангельское кольцо"
@@ -770,8 +770,6 @@ struct LightShowEditorView: View {
         activeStepID = nil
     }
 
-    // MARK: - Saving
-
     private func saveScenario() {
         let scenario = SavedLightShow(
             steps: steps,
@@ -806,5 +804,156 @@ struct LightShowEditorView: View {
         speed = scenario.speed
         repeats = scenario.repeats
         saveStatus = "Сценарий загружен"
+    }
+}
+
+// MARK: - Protocol Assessment Screen
+
+struct BMWProtocolAssessmentView: View {
+    @ObservedObject var manager: BluetoothManager
+
+    private var assessment: BMWProtocolAssessment {
+        BMWProtocolAssessment.evaluate(
+            log: manager.obdLog,
+            isBluetoothConnected: manager.isConnected,
+            isAdapterReady: manager.obdReady
+        )
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("ДИАГНОСТИКА")
+                    .font(.system(size: 12, weight: .bold))
+                    .tracking(2)
+                    .foregroundStyle(.secondary)
+
+                Text("Состояние подключения")
+                    .font(.title2.bold())
+
+                Text(assessment.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                statusRow(
+                    title: "Bluetooth",
+                    level: assessment.bluetooth,
+                    details: manager.isConnected
+                        ? "Соединение с адаптером установлено"
+                        : "Соединение отсутствует"
+                )
+
+                statusRow(
+                    title: "OBD-адаптер",
+                    level: assessment.adapter,
+                    details: assessment.adapterDetails
+                )
+
+                statusRow(
+                    title: "OBD-диагностика",
+                    level: assessment.obd,
+                    details: assessment.obdDetails
+                )
+
+                statusRow(
+                    title: "BMW FRM1",
+                    level: assessment.frm,
+                    details: assessment.frmDetails
+                )
+
+                Divider()
+
+                Text("ЖУРНАЛ ОБМЕНА")
+                    .font(.caption.bold())
+                    .tracking(1.5)
+
+                if manager.obdLog.isEmpty {
+                    Text("Данных пока нет")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(manager.obdLog.enumerated()), id: \.offset) { entry in
+                        Text(entry.element)
+                            .font(.system(size: 11, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                }
+
+                Text("Наличие OBD-соединения не подтверждает связь с FRM1. Команды управления светом пока не отправляются.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(20)
+        }
+        .background(AppColors.background)
+        .foregroundStyle(.white)
+        .navigationTitle("Диагностика")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func statusRow(
+        title: String,
+        level: BMWEvidenceLevel,
+        details: String
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: iconName(level))
+                .font(.title3)
+                .foregroundStyle(color(level))
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(title)
+                        .font(.headline)
+
+                    Spacer()
+
+                    Text(levelTitle(level))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(color(level))
+                }
+
+                Text(details)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(15)
+        .background(
+            Color.white.opacity(0.055),
+            in: RoundedRectangle(cornerRadius: 15)
+        )
+    }
+
+    private func iconName(_ level: BMWEvidenceLevel) -> String {
+        switch level {
+        case .unavailable:
+            return "xmark.circle"
+        case .detected:
+            return "exclamationmark.circle"
+        case .confirmed:
+            return "checkmark.circle.fill"
+        }
+    }
+
+    private func color(_ level: BMWEvidenceLevel) -> Color {
+        switch level {
+        case .unavailable:
+            return .secondary
+        case .detected:
+            return .orange
+        case .confirmed:
+            return .green
+        }
+    }
+
+    private func levelTitle(_ level: BMWEvidenceLevel) -> String {
+        switch level {
+        case .unavailable:
+            return "Не подтверждено"
+        case .detected:
+            return "Обнаружено"
+        case .confirmed:
+            return "Подтверждено"
+        }
     }
 }
