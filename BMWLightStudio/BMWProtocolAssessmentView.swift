@@ -54,14 +54,14 @@ struct BMWProtocolAssessmentView: View {
             )
 
             statusRow(
-                title: "ECU 0x72 · предполагаемый FRM1",
+                title: "ECU 0x72 · тип уточняется",
                 level: assessment.frm,
                 details: assessment.frmDetails
             )
 
             Divider()
 
-            Text("Важно: обнаружение OBD-адаптера не означает, что приложение уже имеет доступ к блоку FRM1.")
+            Text("Важно: ответ ECU 0x72 ещё не доказывает, что это FRM1. Для точной идентификации нужен аппаратный номер блока.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
