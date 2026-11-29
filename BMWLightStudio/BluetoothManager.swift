@@ -966,7 +966,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                     probe.command,
                     timeoutNanoseconds: 5_000_000_000
                 ) else {
-                    self.log("IDENT \(probe.expected, radix: 16) TIMEOUT")
+                    self.log("IDENT \(String(format: "%02X", probe.expected)) TIMEOUT")
                     continue
                 }
 
