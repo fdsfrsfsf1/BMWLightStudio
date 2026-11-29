@@ -587,7 +587,7 @@ struct LightListView: View {
                         .foregroundStyle(.secondary)
 
                     Text(
-                        "После идентификации FRM1 и проверки команд переключатели станут доступны."
+                        "После подтверждения типа блока и отдельной проверки команд управление можно будет реализовать."
                     )
                     .foregroundStyle(.secondary)
                 }
