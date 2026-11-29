@@ -21,6 +21,8 @@
     A1000000000000000000000C /* ELM327Manager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C; };
     A1000000000000000000000D /* LightShowEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000D; };
     A1000000000000000000000E /* StrobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E; };
+    A1000000000000000000000F /* BMWECUDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F; };
+    A10000000000000000000010 /* BMWECUDiscoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,7 +40,9 @@
     A2000000000000000000000C /* ELM327Manager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ELM327Manager.swift; sourceTree = "<group>"; };
     A2000000000000000000000D /* LightShowEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightShowEditorView.swift; sourceTree = "<group>"; };
     A2000000000000000000000E /* StrobeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrobeView.swift; sourceTree = "<group>"; };
-    A2000000000000000000000F /* BMWLightStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BMWLightStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+    A2000000000000000000000F /* BMWECUDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWECUDiscovery.swift; sourceTree = "<group>"; };
+    A20000000000000000000010 /* BMWECUDiscoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWECUDiscoveryView.swift; sourceTree = "<group>"; };
+    A20000000000000000000011 /* BMWLightStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BMWLightStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -62,12 +66,14 @@
       A2000000000000000000000C,
       A2000000000000000000000D,
       A2000000000000000000000E,
+      A2000000000000000000000F,
+      A20000000000000000000010,
       ); path = BMWLightStudio; sourceTree = "<group>"; };
-    B40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A2000000000000000000000F,); name = Products; sourceTree = "<group>"; };
+    B40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000011,); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-    B50000000000000000000001 /* BMWLightStudio */ = {isa = PBXNativeTarget; buildConfigurationList = B80000000000000000000002; buildPhases = (B60000000000000000000001, B30000000000000000000001, B60000000000000000000002,); buildRules = (); dependencies = (); name = BMWLightStudio; productName = BMWLightStudio; productReference = A2000000000000000000000F; productType = "com.apple.product-type.application"; };
+    B50000000000000000000001 /* BMWLightStudio */ = {isa = PBXNativeTarget; buildConfigurationList = B80000000000000000000002; buildPhases = (B60000000000000000000001, B30000000000000000000001, B60000000000000000000002,); buildRules = (); dependencies = (); name = BMWLightStudio; productName = BMWLightStudio; productReference = A20000000000000000000011; productType = "com.apple.product-type.application"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -94,6 +100,8 @@
       A1000000000000000000000C,
       A1000000000000000000000D,
       A1000000000000000000000E,
+      A1000000000000000000000F,
+      A10000000000000000000010,
       ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
