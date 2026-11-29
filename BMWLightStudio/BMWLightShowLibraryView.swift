@@ -144,7 +144,7 @@ struct BMWLightShowLibraryView: View {
 
     private func play(_ scenario: BMWLightShowSavedScenario) {
         do {
-            try library.loadScenario(scenario.id)
+            try library.loadScenario(id: scenario.id)
             statusText = "Сценарий «\(scenario.name)» загружен. Воспроизведение доступно в конструкторе."
         } catch {
             statusText = "Не удалось загрузить сценарий: \(error.localizedDescription)"
