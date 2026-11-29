@@ -100,7 +100,7 @@ struct BMWECUDiscoveryView: View {
             }
 
             Section("Остальные электронные блоки") {
-                ForEach(otherModules, id: \.0) { module in
+                ForEach(Array(otherModules.enumerated()), id: \.offset) { _, module in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(module.0)
                             .font(.headline)
