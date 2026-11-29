@@ -91,6 +91,19 @@ struct BMWDiagnosticAnalyzerView: View {
             frmAddressResponded: true
         )
 
+        let validFRMMarker = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x80] + Array("FRM3 1234567".utf8),
+            option: 0x80
+        )
+        let misplacedFRMMarker = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x80] + Array("CONTROL FRM 1234567".utf8),
+            option: 0x80
+        )
+        let invalidFRMPartNumber = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x80] + Array("FRM3 ABCDEFG".utf8),
+            option: 0x80
+        )
+
         let frmFixtureBytes = parseHexFixture(
             "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
         )
@@ -246,6 +259,21 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Адресной ответ не выдаётся за положительную идентификацию",
                 addressOnlyEvidence.frmDetails.contains("не гарантирует положительный"),
                 "Сам факт корректного KWP-кадра не доказывает положительный ответ 1A 80"
+            ),
+            (
+                "Подтверждение структурированного маркера FRM",
+                validFRMMarker?.containsExplicitFRMMarker == true,
+                "FRM3 должен быть первым полем, после него требуется числовой номер детали"
+            ),
+            (
+                "Отклонение случайного упоминания FRM",
+                misplacedFRMMarker?.containsExplicitFRMMarker == false,
+                "Упоминание FRM во втором поле не должно идентифицировать блок"
+            ),
+            (
+                "Отклонение нечислового номера детали FRM",
+                invalidFRMPartNumber?.containsExplicitFRMMarker == false,
+                "Нечисловое поле номера детали не подтверждает семейство блока"
             )
         ]
     }
