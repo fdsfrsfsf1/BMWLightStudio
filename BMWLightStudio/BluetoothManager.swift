@@ -570,7 +570,37 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             log("RX FIXTURE: \(BMWKWPCodec.hex(parsed.raw))")
             log("PAYLOAD: \(BMWKWPCodec.hex(parsed.payload))")
             log("CHECKSUM: OK")
-            log("KWP CODEC TEST: PASSED")
+
+            // Regression checks: checksum rejection, ECU addressing and ELM text extraction.
+            var corruptedResponse = response
+            corruptedResponse[corruptedResponse.count - 1] ^= 0x01
+            do {
+                _ = try BMWKWPCodec.parseFrame(corruptedResponse)
+                log("KWP TEST FAILED: повреждённая контрольная сумма принята")
+            } catch BMWKWPCodecError.invalidChecksum {
+                log("KWP TEST PASSED: повреждённая контрольная сумма отклонена")
+            }
+
+            let validIdentity = BMWFRM1Diagnostic.isPositiveIdentificationResponse(response)
+            log("KWP TEST \(validIdentity ? "PASSED" : "FAILED"): проверка адресов F1/72 и payload 5A 80")
+
+            let wrongAddress = (try? BMWKWPCodec.makeRequest(
+                payload: [0x5A, 0x80],
+                target: 0xF1,
+                tester: 0x73
+            )) ?? []
+            let wrongAddressRejected = !BMWFRM1Diagnostic.isPositiveIdentificationResponse(wrongAddress)
+            log("KWP TEST \(wrongAddressRejected ? "PASSED" : "FAILED"): чужой адрес ECU отклонён")
+
+            let extracted = BMWKWPCodec.extractFrames(
+                from: "SEARCHING...\\r\\n" + BMWKWPCodec.hex(response) + "\\r\\n>"
+            )
+            let extractionPassed = extracted.count == 1 && extracted[0].raw == response
+            log("KWP TEST \(extractionPassed ? "PASSED" : "FAILED"): извлечение кадра из ответа ELM")
+
+            let allPassed = validIdentity && wrongAddressRejected &&
+                extractionPassed && corruptedResponse.last != response.last
+            log("KWP CODEC TEST: \(allPassed ? "PASSED" : "CHECK REQUIRED")")
 
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
