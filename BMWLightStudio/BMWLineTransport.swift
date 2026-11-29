@@ -1,10 +1,10 @@
 
 import Foundation
 
-// MARK: - Transport protocol
+// MARK: - K-Line transport interface
 
-/// Общий интерфейс обмена кадрами.
-/// Реальный K-Line адаптер можно будет подключить позже.
+/// Интерфейс для будущего подтверждённого BMW K-Line транспорта.
+/// Сам по себе этот протокол не подключается к BLE и не управляет автомобилем.
 protocol BMWKLineTransport {
     func exchange(
         frame: [UInt8],
@@ -16,182 +16,74 @@ protocol BMWKLineTransport {
 
 enum BMWKLineTransportError: LocalizedError {
     case emptyRequest
-    case invalidRequest(String)
+    case realTransportNotConfigured
     case timeout
-    case unsupportedCommand
-    case emulatorError(String)
+    case cancelled
 
     var errorDescription: String? {
         switch self {
         case .emptyRequest:
-            return "Пустой запрос"
-        case .invalidRequest(let message):
-            return "Некорректный запрос: \(message)"
+            return "Пустой диагностический запрос"
+        case .realTransportNotConfigured:
+            return "Реальный BMW K-Line транспорт пока не настроен"
         case .timeout:
             return "Превышено время ожидания ответа"
-        case .unsupportedCommand:
-            return "Команда не поддерживается эмулятором"
-        case .emulatorError(let message):
-            return "Ошибка эмулятора: \(message)"
+        case .cancelled:
+            return "Обмен отменён"
         }
     }
 }
 
-// MARK: - Virtual FRM1
+// MARK: - Safe unavailable transport
 
-/// Синтетическая модель FRM1.
-/// Не подключается к автомобилю и не управляет светом.
-struct BMWFRM1Emulator {
-
-    let ecuAddress: UInt8
-    let testerAddress: UInt8
-
-    init(
-        ecuAddress: UInt8 = 0x72,
-        testerAddress: UInt8 = 0xF1
-    ) {
-        self.ecuAddress = ecuAddress
-        self.testerAddress = testerAddress
-    }
-
-    func process(_ request: [UInt8]) throws -> [UInt8] {
-
-        guard !request.isEmpty else {
-            throw BMWKLineTransportError.emptyRequest
-        }
-
-        let parsed: BMWKWPFrame
-
-        do {
-            parsed = try BMWKWPCodec.parseFrame(request)
-        } catch {
-            throw BMWKLineTransportError.invalidRequest(
-                error.localizedDescription
-            )
-        }
-
-        guard parsed.target == ecuAddress else {
-            throw BMWKLineTransportError.invalidRequest(
-                "Запрос адресован другому блоку"
-            )
-        }
-
-        guard parsed.source == testerAddress else {
-            throw BMWKLineTransportError.invalidRequest(
-                "Неизвестный адрес диагностического тестера"
-            )
-        }
-
-        guard let service = parsed.payload.first else {
-            throw BMWKLineTransportError.emptyRequest
-        }
-
-        let responsePayload: [UInt8]
-
-        switch service {
-
-        // Синтетический ответ на Read ECU Identification.
-        case 0x1A:
-            responsePayload = [
-                0x5A,
-                0x80,
-                0x46, 0x52, 0x4D, 0x31
-            ]
-
-        // Синтетический ответ на Tester Present.
-        case 0x3E:
-            responsePayload = [
-                0x7E,
-                0x00
-            ]
-
-        default:
-            throw BMWKLineTransportError.unsupportedCommand
-        }
-
-        return try BMWKWPCodec.makeRequest(
-            payload: responsePayload,
-            target: testerAddress,
-            tester: ecuAddress
-        )
-    }
-}
-
-// MARK: - Mock transport
-
-/// Локальный транспорт для проверки обмена.
-/// Вместо Bluetooth и физической K-Line использует эмулятор.
-final class BMWKLineMockTransport: BMWKLineTransport {
-
-    private let emulator: BMWFRM1Emulator
-    private let responseDelayNanoseconds: UInt64
-
-    init(
-        emulator: BMWFRM1Emulator = BMWFRM1Emulator(),
-        responseDelayNanoseconds: UInt64 = 50_000_000
-    ) {
-        self.emulator = emulator
-        self.responseDelayNanoseconds = responseDelayNanoseconds
-    }
+/// Не имитирует FRM1 и не возвращает выдуманные ответы.
+/// Используется до реализации подтверждённого физического транспорта.
+struct BMWKLineUnavailableTransport: BMWKLineTransport {
 
     func exchange(
         frame: [UInt8],
-        timeoutNanoseconds: UInt64 = 1_000_000_000
+        timeoutNanoseconds: UInt64
     ) async throws -> [UInt8] {
 
         guard !frame.isEmpty else {
             throw BMWKLineTransportError.emptyRequest
         }
 
-        guard responseDelayNanoseconds <= timeoutNanoseconds else {
-            try await Task.sleep(nanoseconds: timeoutNanoseconds)
-            throw BMWKLineTransportError.timeout
-        }
-
-        try await Task.sleep(
-            nanoseconds: responseDelayNanoseconds
-        )
-
         try Task.checkCancellation()
 
-        return try emulator.process(frame)
+        throw BMWKLineTransportError.realTransportNotConfigured
     }
 }
 
-// MARK: - Offline self-test
+// MARK: - Offline codec test
 
 enum BMWKLineOfflineTest {
 
-    static func run() async -> String {
-
-        let transport = BMWKLineMockTransport()
+    /// Проверяет только формирование и разбор локального кадра.
+    /// Никакие данные не отправляются в автомобиль.
+    static func run() -> String {
 
         do {
-            let request = try BMWKWPCodec.makeRequest(
-                payload: [0x1A, 0x80],
+            let samplePayload: [UInt8] = [0x1A, 0x80]
+
+            let frame = try BMWKWPCodec.makeRequest(
+                payload: samplePayload,
                 target: 0x72,
-                tester: 0xF1
+                tester: BMWKWPCodec.testerAddress
             )
 
-            let response = try await transport.exchange(
-                frame: request,
-                timeoutNanoseconds: 1_000_000_000
-            )
+            let parsed = try BMWKWPCodec.parseFrame(frame)
 
-            let parsed = try BMWKWPCodec.parseFrame(response)
-
-            guard parsed.target == 0xF1,
-                  parsed.source == 0x72,
-                  parsed.payload.first == 0x5A else {
-                return "FAILED: неожиданный ответ эмулятора"
+            guard parsed.payload == samplePayload else {
+                return "FAILED: локальная проверка кадра"
             }
 
             return """
-            PASSED: offline transport
-            Request: \(BMWKWPCodec.hex(request))
-            Response: \(BMWKWPCodec.hex(response))
-            ECU: virtual FRM1
-            Real vehicle: not connected
+            PASSED: локальная проверка формата
+            Frame: \(BMWKWPCodec.hex(frame))
+            Payload: \(BMWKWPCodec.hex(parsed.payload))
+            Vehicle communication: NOT TESTED
+            FRM1 response: NOT CONFIRMED
             """
 
         } catch {
