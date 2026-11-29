@@ -6,6 +6,19 @@ extension BluetoothManager {
     var fullDiagnosticReport: String {
         var sections: [String] = []
 
+        let assessment = BMWProtocolAssessment.evaluate(
+            log: obdLog,
+            isBluetoothConnected: isConnected,
+            isAdapterReady: obdReady
+        )
+
+        let frmStatus: String
+        switch assessment.frm {
+        case .unavailable: frmStatus = "НЕ ПОДТВЕРЖДЕНО"
+        case .detected: frmStatus = "ОБНАРУЖЕНО"
+        case .confirmed: frmStatus = "ПОДТВЕРЖДЕНО"
+        }
+
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "ru_RU")
         dateFormatter.dateFormat = "dd.MM.yyyy HH:mm:ss"
@@ -79,7 +92,7 @@ extension BluetoothManager {
 
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
         Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
-        FRM1: НЕ ПРОВЕРЯЛСЯ
+        FRM1: \(frmStatus)\n        Результат: \(assessment.summary)\n        \(assessment.frmDetails)
         Управление светом: НЕ РЕАЛИЗОВАНО
 
         ==================================================
