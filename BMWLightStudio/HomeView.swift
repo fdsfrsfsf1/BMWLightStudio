@@ -46,6 +46,17 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
+                    NavigationLink {
+                        BMWDiagnosticAnalyzerView()
+                    } label: {
+                        MenuTile(
+                            title: "Анализатор диагностики",
+                            detail: "Разбор ответов OBD и ELM327",
+                            symbol: "waveform.path"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
                     menuView
                     footerView
                 }
