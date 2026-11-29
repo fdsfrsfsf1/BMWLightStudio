@@ -111,17 +111,35 @@ struct BMWECUIdentificationRecord: Identifiable {
         })
     }
 
-    /// Only a literal ASCII marker is accepted as explicit textual evidence.
-    var containsExplicitFRMMarker: Bool {
-        let marker: [UInt8] = Array("FRM".utf8)
-        guard data.count >= marker.count else { return false }
+    var identificationText: String {
+        printableASCII.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
-        for index in 0...(data.count - marker.count) {
-            if Array(data[index..<(index + marker.count)]) == marker {
-                return true
-            }
-        }
-        return false
+    /// Require a leading FRM family token and a numeric BMW part-number field.
+    /// A stray "FRM" byte sequence elsewhere in binary data is not enough.
+    var containsExplicitFRMMarker: Bool {
+        guard option == 0x80 else { return false }
+
+        let fields = identificationText.uppercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+
+        guard fields.count >= 2 else { return false }
+
+        let family = fields[0]
+        let looksLikeFRM =
+            family == "FRM" ||
+            family.hasPrefix("FRM1") ||
+            family.hasPrefix("FRM2") ||
+            family.hasPrefix("FRM3") ||
+            family.hasPrefix("FRMPL")
+
+        let partNumber = fields[1]
+        let hasNumericPartNumber =
+            partNumber.count >= 6 &&
+            partNumber.allSatisfy { $0.isNumber }
+
+        return looksLikeFRM && hasNumericPartNumber
     }
 
     static func parse(

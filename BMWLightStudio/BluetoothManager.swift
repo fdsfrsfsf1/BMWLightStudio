@@ -1038,7 +1038,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         }
 
         if frmIdentificationRecords.count > 1 {
-            frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные аппаратные идентификаторы. Тип ECU требует сопоставления."
+            frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные данные идентификации. Тип ECU требует сопоставления."
         }
     }
 
