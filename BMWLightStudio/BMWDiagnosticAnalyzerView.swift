@@ -3,6 +3,8 @@ import SwiftUI
 
 struct BMWDiagnosticAnalyzerView: View {
 
+    @ObservedObject var manager: BluetoothManager
+
     @State private var response = """
     86F11841008018001179
     86F1124100BF9FA89161
@@ -17,6 +19,72 @@ struct BMWDiagnosticAnalyzerView: View {
             .map {
                 BMWDiagnosticResponseAnalyzer.analyze($0)
             }
+    }
+
+    // Извлекаем только данные из диагностических RX-блоков.
+    // Служебные BLE RX и TX-команды сюда не попадают.
+    private var liveResponses: [String] {
+        var collectingResponse = false
+        var results: [String] = []
+
+        for entry in manager.obdLog {
+            let message: String
+
+            if let range = entry.range(of: "] ") {
+                message = String(entry[range.upperBound...])
+            } else {
+                message = entry
+            }
+
+            let trimmed = message.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+
+            if trimmed.hasPrefix("RX [") ||
+                trimmed.hasPrefix("RX:") {
+                collectingResponse = true
+                continue
+            }
+
+            if trimmed.hasPrefix("TX") ||
+                trimmed.hasPrefix("STATUS:") ||
+                trimmed == "Проверка завершена" {
+                collectingResponse = false
+                continue
+            }
+
+            guard collectingResponse else {
+                continue
+            }
+
+            let lines = trimmed.components(separatedBy: .newlines)
+
+            for line in lines {
+                let candidate = line
+                    .uppercased()
+                    .replacingOccurrences(of: " ", with: "")
+                    .replacingOccurrences(of: "\t", with: "")
+                    .replacingOccurrences(of: "\r", with: "")
+                    .replacingOccurrences(of: "\n", with: "")
+                    .replacingOccurrences(of: ">", with: "")
+
+                guard candidate.count >= 4,
+                      candidate.count % 2 == 0,
+                      candidate.allSatisfy({ $0.isHexDigit }) else {
+                    continue
+                }
+
+                results.append(candidate)
+            }
+        }
+
+        return Array(results.suffix(30))
+    }
+
+    private var liveAnalyses: [BMWDiagnosticAnalysis] {
+        liveResponses.map {
+            BMWDiagnosticResponseAnalyzer.analyze($0)
+        }
     }
 
     private var selfTests: [(title: String, passed: Bool, detail: String)] {
@@ -34,17 +102,17 @@ struct BMWDiagnosticAnalyzerView: View {
 
         return [
             (
-                "Первый ответ OBD-II",
+                "Первый ответ адаптера",
                 first.type == .obd,
                 "86F11841008018001179"
             ),
             (
-                "Второй ответ OBD-II",
+                "Второй ответ адаптера",
                 second.type == .obd,
                 "86F1124100BF9FA89161"
             ),
             (
-                "Обнаружение неправильной суммы",
+                "Проверка контрольной суммы",
                 corrupted.type == .checksumError,
                 "Последний байт изменён с 79 на 78"
             )
@@ -58,8 +126,9 @@ struct BMWDiagnosticAnalyzerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-
                 header
+
+                liveSection
 
                 inputSection
 
@@ -88,19 +157,89 @@ struct BMWDiagnosticAnalyzerView: View {
             Text("Анализатор диагностики")
                 .font(.title2.bold())
 
-            Text("Разбор структуры диагностических ответов")
+            Text("Обработка ответов диагностического адаптера")
                 .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var liveSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionTitle("ЖИВОЙ ЖУРНАЛ АДАПТЕРА")
+
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Полученные ответы")
+                        .font(.subheadline.bold())
+
+                    Text("Из Bluetooth-журнала приложения")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Text("\(liveResponses.count)")
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .foregroundStyle(.blue)
+            }
+
+            if liveAnalyses.isEmpty {
+                Text("Пока нет распознанных HEX-ответов. Подключи адаптер и выполни проверку ELM327.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(
+                        Color.white.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 14)
+                    )
+            } else {
+                ForEach(Array(liveAnalyses.enumerated()), id: \.offset) { index, item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("RX \(index + 1)")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+
+                            Spacer()
+
+                            Text(item.type.rawValue)
+                                .font(.caption.bold())
+                                .foregroundStyle(.blue)
+                        }
+
+                        Text(item.normalizedValue)
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+
+                        Text(item.explanation)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        Color.white.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 14)
+                    )
+                }
+            }
+
+            Text("Экран читает журнал. Новые команды адаптеру не отправляются.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var inputSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("ВХОДНЫЕ ДАННЫЕ")
+            sectionTitle("РУЧНОЙ АНАЛИЗ")
 
             TextEditor(text: $response)
                 .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 150)
+                .frame(minHeight: 130)
                 .padding(8)
                 .scrollContentBackground(.hidden)
                 .background(
@@ -129,17 +268,11 @@ struct BMWDiagnosticAnalyzerView: View {
 
     private var analysisSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            sectionTitle("РЕЗУЛЬТАТ АНАЛИЗА")
+            sectionTitle("РЕЗУЛЬТАТ РУЧНОГО АНАЛИЗА")
 
             if analyses.isEmpty {
                 Text("Нет данных для анализа")
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(
-                        Color.white.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 14)
-                    )
             } else {
                 ForEach(Array(analyses.enumerated()), id: \.offset) { index, item in
                     resultCard(index: index, item: item)
@@ -155,7 +288,9 @@ struct BMWDiagnosticAnalyzerView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(passedTests)")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .foregroundStyle(passedTests == selfTests.count ? .green : .orange)
+                    .foregroundStyle(
+                        passedTests == selfTests.count ? .green : .orange
+                    )
 
                 Text("/ \(selfTests.count) теста пройдено")
                     .font(.subheadline)
@@ -165,9 +300,13 @@ struct BMWDiagnosticAnalyzerView: View {
             VStack(spacing: 12) {
                 ForEach(Array(selfTests.enumerated()), id: \.offset) { _, test in
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: test.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(test.passed ? .green : .red)
-                            .font(.title3)
+                        Image(
+                            systemName: test.passed
+                                ? "checkmark.circle.fill"
+                                : "xmark.circle.fill"
+                        )
+                        .foregroundStyle(test.passed ? .green : .red)
+                        .font(.title3)
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text(test.title)
@@ -176,7 +315,6 @@ struct BMWDiagnosticAnalyzerView: View {
                             Text(test.detail)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
                         }
 
                         Spacer(minLength: 0)
@@ -188,10 +326,6 @@ struct BMWDiagnosticAnalyzerView: View {
                 Color.white.opacity(0.06),
                 in: RoundedRectangle(cornerRadius: 14)
             )
-
-            Text("Тесты выполняются локально. Автомобиль и Bluetooth-адаптер не используются.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -200,13 +334,13 @@ struct BMWDiagnosticAnalyzerView: View {
             sectionTitle("ОГРАНИЧЕНИЯ")
 
             Text("""
-            Анализатор работает локально с введёнными данными.
+            Анализатор обрабатывает журнал Bluetooth и введённые данные.
 
-            Проверка контрольной суммы не означает, что определён конкретный блок автомобиля.
+            Он не определяет FRM1 только по адресу источника.
 
-            Адреса источников показываются как HEX-значения. Их принадлежность FRM, JBE или другому ECU пока не подтверждена.
+            Стандартный OBD-II не означает наличие доступа к блокам кузовной электроники.
 
-            Команды автомобилю не отправляются.
+            Управляющие команды автомобилю не отправляются.
             """)
             .font(.caption)
             .foregroundStyle(.secondary)
