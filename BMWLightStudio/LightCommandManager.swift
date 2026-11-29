@@ -6,7 +6,7 @@ final class LightCommandManager: ObservableObject {
 
     @Published private(set) var enabledIDs: Set<String> = []
     @Published private(set) var lastMessage =
-        "Ожидается подтверждение связи с FRM1"
+        "Ожидается подтверждение типа ECU-кандидата"
 
     private(set) var frmVerified = false
 
@@ -22,7 +22,7 @@ final class LightCommandManager: ObservableObject {
 
         lastMessage = verified
             ? "FRM идентифицирован. Команды управления ещё не реализованы"
-            : "Ожидается подтверждение связи с FRM1"
+            : "Ожидается подтверждение типа ECU-кандидата"
     }
 
     func canControl(_ function: LightFunction) -> Bool {
@@ -32,12 +32,12 @@ final class LightCommandManager: ObservableObject {
     func setEnabled(_ enabled: Bool, for function: LightFunction) {
         lastMessage = frmVerified
             ? "FRM найден, но команда для \(function.title) ещё не реализована"
-            : "Управление заблокировано: FRM1 не идентифицирован"
+            : "Управление заблокировано: тип блока не подтверждён"
     }
 
     func reset() {
         enabledIDs.removeAll()
         frmVerified = false
-        lastMessage = "Ожидается подтверждение связи с FRM1"
+        lastMessage = "Ожидается подтверждение типа ECU-кандидата"
     }
 }
