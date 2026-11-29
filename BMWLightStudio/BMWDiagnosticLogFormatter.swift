@@ -89,7 +89,7 @@ enum BMWDiagnosticResponseAnalyzer {
 
         let formatByte = bytes[0]
 
-        guard formatByte & 0x80 != 0 else {
+        guard formatByte & 0xC0 == 0x80 else {
             if bytes.count >= 2,
                bytes[0] == 0x41 {
                 return result(
