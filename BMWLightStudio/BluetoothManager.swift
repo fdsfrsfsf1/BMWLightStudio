@@ -572,6 +572,16 @@ final class BluetoothManager: NSObject, ObservableObject {
             log("KWP STREAM EXTRACTION TEST: PASSED")
             log("LIVE FIXTURE: 35 bytes, target F1, source 72, checksum D6")
 
+            var corruptedFrame = extractedFrame
+            corruptedFrame[corruptedFrame.count - 1] ^= 0x01
+
+            guard (try? BMWKWPCodec.parseFrame(corruptedFrame)) == nil else {
+                log("KWP CHECKSUM REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidChecksum
+            }
+
+            log("KWP CHECKSUM REJECTION TEST: PASSED")
+
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
         } catch {
