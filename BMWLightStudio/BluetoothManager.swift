@@ -905,7 +905,12 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             defer {
                 self.obdTestRunning = false
                 self.testTask = nil
-                self.persistDiagnosticReportIfAvailable()
+
+                // A disconnect callback saves the final snapshot before transient
+                // ECU fields are cleared. Do not overwrite it from a cancelled task.
+                if !Task.isCancelled {
+                    self.persistDiagnosticReportIfAvailable()
+                }
             }
 
             let setupCommands: [(String, UInt64)] = [
@@ -1345,14 +1350,25 @@ extension BluetoothManager: CBCentralManagerDelegate {
         didDisconnectPeripheral peripheral: CBPeripheral,
         error: Error?
     ) {
-        persistDiagnosticReportIfAvailable()
-
+        // Stop any in-flight probe first. Its cancelled defer must not replace
+        // the final report snapshot created below.
         testTask?.cancel()
         testTask = nil
 
         isConnected = false
         obdReady = false
         obdTestRunning = false
+        stateText = "Соединение разорвано"
+
+        if let error {
+            log("BLE ОТКЛЮЧЁН С ОШИБКОЙ: \(error.localizedDescription)")
+        } else {
+            log("BLE СОЕДИНЕНИЕ ЗАКРЫТО")
+        }
+
+        // Save while the ECU response fields and GATT details are still intact.
+        // They are cleared only after the report has been persisted.
+        persistDiagnosticReportIfAvailable()
 
         bmwGT1ProfileReady = false
         bmwProtocolInitialized = false
@@ -1377,14 +1393,6 @@ extension BluetoothManager: CBCentralManagerDelegate {
         frmIdentificationRecords.removeAll()
         frmProbeStatus = "FRM ещё не проверен"
         gattDetails.removeAll()
-
-        stateText = "Соединение разорвано"
-
-        if let error {
-            log("BLE ОТКЛЮЧЁН С ОШИБКОЙ: \(error.localizedDescription)")
-        } else {
-            log("BLE СОЕДИНЕНИЕ ЗАКРЫТО")
-        }
     }
 }
 
