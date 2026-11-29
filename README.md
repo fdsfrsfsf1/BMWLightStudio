@@ -32,3 +32,15 @@ These values are a hypothesis to test on the vehicle, not a guarantee for every 
 ## Build
 
 GitHub Actions builds an unsigned iOS IPA on macOS. An unsigned IPA is a build artifact and is not directly installable on a normal iPhone without signing.
+
+## Captured vehicle evidence
+
+A live read-only session was captured on a 2006 BMW E90 using a vLinker BM+ adapter:
+
+- BLE UART service: `18F0`; RX `2AF0`; TX `2AF1`.
+- ELM protocol selection: `ATSP5`; adapter reported `ISO 14230-4 (KWP FAST)`.
+- Candidate ECU address `0x72` returned a valid positive response to `1A 80`, addressed to tester `0xF1`; KWP checksum validated.
+- Additional positive identification records were returned for `1A 87` (18 data bytes), `1A 89` (9 data bytes; ASCII `000033547`), and `1A 91` (18 data bytes).
+- All four response options are retained as raw HEX and printable ASCII. The app does not infer a BMW part number or FRM generation from undocumented byte fields.
+
+This proves that the candidate KWP address responds to these read-only identification requests. It does **not** by itself prove that the responding ECU is the FRM. Lighting output, coding, adaptation, and memory-write commands remain disabled.
