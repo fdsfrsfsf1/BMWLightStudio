@@ -40,7 +40,7 @@ A live read-only session was captured on a 2006 BMW E90 using a vLinker BM+ adap
 - BLE UART service: `18F0`; RX `2AF0`; TX `2AF1`.
 - ELM protocol selection: `ATSP5`; adapter reported `ISO 14230-4 (KWP FAST)`.
 - Candidate ECU address `0x72` returned a valid positive response to `1A 80`, addressed to tester `0xF1`; KWP checksum validated.
-- Additional positive identification records were returned for `1A 87` (18 data bytes), `1A 89` (9 data bytes; ASCII `000033547`), and `1A 91` (18 data bytes).
+- Additional positive responses were returned for options `1A 87` (18 data bytes), `1A 89` (9 data bytes; ASCII `000033547`), and `1A 91` (18 data bytes). Their BMW-specific field meanings are not asserted; the app retains the raw bytes and printable ASCII only.
 - All four response options are retained as raw HEX and printable ASCII. The app does not infer a BMW part number or FRM generation from undocumented byte fields.
 - The completed diagnostic report is saved locally on the iPhone when the probe finishes and again when the BLE session disconnects. The last report remains available after disconnect/relaunch for copying or sharing.
 
