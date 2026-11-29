@@ -30,6 +30,7 @@
     A10000000000000000000015 /* LightCommandManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016; };
     A10000000000000000000016 /* BMWProtocolAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017; };
     A10000000000000000000017 /* BMWProtocolAssessmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018; };
+    A10000000000000000000018 /* DiagnosticReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,6 +58,7 @@
     A20000000000000000000016 /* LightCommandManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightCommandManager.swift; sourceTree = "<group>"; };
     A20000000000000000000017 /* BMWProtocolAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWProtocolAssessment.swift; sourceTree = "<group>"; };
     A20000000000000000000018 /* BMWProtocolAssessmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWProtocolAssessmentView.swift; sourceTree = "<group>"; };
+    A20000000000000000000019 /* DiagnosticReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticReport.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +91,7 @@
       A20000000000000000000016,
       A20000000000000000000017,
       A20000000000000000000018,
+      A20000000000000000000019,
       ); path = BMWLightStudio; sourceTree = "<group>"; };
     B40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000011,); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
@@ -130,6 +133,7 @@
       A10000000000000000000015,
       A10000000000000000000016,
       A10000000000000000000017,
+      A10000000000000000000018,
       ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
