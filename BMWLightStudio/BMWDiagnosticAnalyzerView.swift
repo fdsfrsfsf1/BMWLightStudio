@@ -130,7 +130,7 @@ struct BMWDiagnosticAnalyzerView: View {
             (
                 "Отклонение неподдерживаемой адресации в анализаторе",
                 BMWDiagnosticResponseAnalyzer.analyze(
-                    "C2 F1 72 5A 80 00"
+                    "C2 F1 72 5A 80 FF"
                 ).type != .kwpFrame,
                 "Формат 0xC0 не должен классифицироваться как стандартный KWP-кадр"
             ),
