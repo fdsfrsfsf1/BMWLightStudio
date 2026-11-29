@@ -1,4 +1,3 @@
-
 import Foundation
 
 enum BMWEvidenceLevel {
@@ -8,33 +7,30 @@ enum BMWEvidenceLevel {
 }
 
 struct BMWProtocolAssessment {
-
     let bluetooth: BMWEvidenceLevel
     let adapter: BMWEvidenceLevel
     let obd: BMWEvidenceLevel
     let frm: BMWEvidenceLevel
-
     let adapterDetails: String
     let obdDetails: String
     let frmDetails: String
 
     var summary: String {
         if frm == .confirmed {
-            return "Связь с блоком FRM1 подтверждена."
+            return "Получен и проверен диагностический ответ BMW FRM по KWP2000."
         }
-
+        if frm == .detected {
+            return "KWP-ответ обнаружен, но подтверждение FRM не завершено."
+        }
         if obd == .confirmed {
-            return "OBD-обмен обнаружен. Связь с FRM1 пока не подтверждена."
+            return "OBD-обмен обнаружен. Ответ FRM пока не подтверждён."
         }
-
         if adapter == .confirmed {
             return "Адаптер отвечает. Проверка автомобильных блоков продолжается."
         }
-
         if bluetooth == .confirmed {
             return "Bluetooth подключён. Ожидание ответа адаптера."
         }
-
         return "Нет подтверждённого соединения."
     }
 
@@ -43,68 +39,79 @@ struct BMWProtocolAssessment {
         isBluetoothConnected: Bool,
         isAdapterReady: Bool
     ) -> BMWProtocolAssessment {
-
         let text = log.joined(separator: "\n").uppercased()
 
-        let bluetoothLevel: BMWEvidenceLevel =
+        let bluetooth: BMWEvidenceLevel =
             isBluetoothConnected ? .confirmed : .unavailable
 
         let adapterResponded =
-            text.contains("ELM327") ||
             text.contains("VLINKER") ||
-            text.contains("SEARCHING") ||
-            text.contains("OK") ||
-            text.contains("[ADAPTER]")
+            text.contains("ELM RX") ||
+            text.contains("ATDPN:") ||
+            text.contains("ADAPTER")
 
-        let adapterLevel: BMWEvidenceLevel
-
-        if isAdapterReady && adapterResponded {
-            adapterLevel = .confirmed
-        } else if adapterResponded {
-            adapterLevel = .detected
-        } else {
-            adapterLevel = .unavailable
-        }
+        let adapter: BMWEvidenceLevel =
+            isAdapterReady && adapterResponded ? .confirmed :
+            adapterResponded ? .detected : .unavailable
 
         let obdResponded =
-            text.contains("4100") ||
-            text.contains("410080") ||
+            text.contains("4100") || text.contains("410080") ||
             text.contains("4100BF")
 
-        let obdLevel: BMWEvidenceLevel =
+        let obd: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
 
-        // Реальный ответ FRM1 пока не идентифицирован.
-        // Поэтому подтверждать связь с блоком нельзя.
-        let frmLevel: BMWEvidenceLevel = .unavailable
+        // Нельзя подтверждать FRM только по строке "5A80":
+        // проверяем направление адресов, положительный ответ,
+        // целостность KWP и наличие полного кадра в журнале.
+        let addressesOK =
+            text.contains("SOURCE: 72") && text.contains("TARGET: F1")
+        let positive =
+            text.contains("POSITIVE IDENTIFICATION RESPONSE") ||
+            text.contains("ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ 5A 80 ПОЛУЧЕН")
+        let checksumOK =
+            text.contains("KWP CHECKSUM: OK") || text.contains("CHECKSUM: OK")
+        let framePresent =
+            text.contains("FRM RX FRAME") || text.contains("KWP RX FRAME")
 
-        let adapterDetails: String
+        let confirmed = addressesOK && positive && checksumOK && framePresent
+        let frm: BMWEvidenceLevel =
+            confirmed ? .confirmed : (framePresent ? .detected : .unavailable)
 
-        if adapterLevel == .confirmed {
-            adapterDetails = "Адаптер отвечает на диагностические запросы."
-        } else if adapterLevel == .detected {
-            adapterDetails = "Обнаружены признаки ответа адаптера."
-        } else {
-            adapterDetails = "Ответ адаптера пока не обнаружен."
+        let adapterDetails = adapter == .confirmed
+            ? "Адаптер отвечает на команды ELM327; BLE-канал работает."
+            : adapter == .detected
+                ? "В журнале обнаружены признаки ответа адаптера."
+                : "Ответ адаптера пока не обнаружен."
+
+        let obdDetails = obd == .confirmed
+            ? "Получен ответ стандартного OBD Mode 01."
+            : "Стандартный OBD Mode 01 не подтверждён. Это не отменяет отдельный BMW KWP-ответ."
+
+        let identifiers = log.filter {
+            let line = $0.uppercased()
+            return line.contains("IDENT 87") ||
+                line.contains("IDENT 89") ||
+                line.contains("IDENT 91")
         }
 
-        let obdDetails: String
-
-        if obdLevel == .confirmed {
-            obdDetails = "Получен ответ на стандартный OBD-запрос."
+        let frmDetails: String
+        if confirmed {
+            frmDetails = "ECU по адресу 0x72 ответил на 1A 80 положительным 5A 80. Адреса 72/F1 совпали, KWP-контрольная сумма прошла проверку.\n" +
+                (identifiers.isEmpty
+                    ? "Дополнительные идентификаторы см. в журнале."
+                    : identifiers.joined(separator: "\n"))
+        } else if framePresent {
+            frmDetails = "KWP-кадр обнаружен, но не выполнены все условия подтверждения FRM. Проверь адреса, положительный ответ и checksum."
         } else {
-            obdDetails = "Ответ на стандартный OBD-запрос не подтверждён."
+            frmDetails = "Проверенный ответ FRM пока не найден в журнале."
         }
-
-        let frmDetails =
-            "Ответ от BMW FRM1 не идентифицирован. " +
-            "Стандартный OBD-ответ не доказывает связь с блоком света."
 
         return BMWProtocolAssessment(
-            bluetooth: bluetoothLevel,
-            adapter: adapterLevel,
-            obd: obdLevel,
-            frm: frmLevel,
+            bluetooth: bluetooth,
+            adapter: adapter,
+            obd: obd,
+            frm: frm,
             adapterDetails: adapterDetails,
             obdDetails: obdDetails,
             frmDetails: frmDetails
