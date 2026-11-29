@@ -80,13 +80,27 @@ struct BMWProtocolAssessment {
             }
 
             let payload = upper[marker.upperBound...]
-            let hex = payload.filter { $0.isHexDigit }
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let tokens = payload.split(whereSeparator: { $0.isWhitespace })
 
-            // Mode 01 positive responses begin with 41 and must contain
-            // at least the service byte plus a PID, represented as full bytes.
-            return hex.hasPrefix("41") &&
-                hex.count >= 4 &&
-                hex.count.isMultiple(of: 2)
+            let isValidHexBytes: Bool
+            if tokens.count == 1 {
+                let compact = String(tokens[0])
+                isValidHexBytes = compact.count >= 4 &&
+                    compact.count.isMultiple(of: 2) &&
+                    compact.allSatisfy { $0.isHexDigit } &&
+                    compact.hasPrefix("41")
+            } else {
+                isValidHexBytes = tokens.count >= 2 &&
+                    tokens.allSatisfy {
+                        $0.count == 2 && $0.allSatisfy { $0.isHexDigit }
+                    } &&
+                    tokens.first.map { $0 == "41" } == true
+            }
+
+            // Do not strip arbitrary characters: words containing A-F could
+            // otherwise turn a text message into a false HEX response.
+            return isValidHexBytes
         }
 
         let obdLevel: BMWEvidenceLevel =
