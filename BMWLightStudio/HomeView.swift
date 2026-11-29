@@ -193,6 +193,39 @@ struct HomeView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
+            if let savedReport = bluetooth.savedDiagnosticReport,
+               !bluetooth.isConnected {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(
+                        "Последняя диагностическая сессия сохранена",
+                        systemImage: "externaldrive.fill"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            UIPasteboard.general.string = savedReport
+                        } label: {
+                            Label("Копировать отчёт", systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(.bordered)
+
+                        ShareLink(item: savedReport) {
+                            Label("Экспорт отчёта", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .font(.caption)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    Color.green.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 10)
+                )
+            }
+
             Text(diagnostic.statusText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
