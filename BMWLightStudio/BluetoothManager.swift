@@ -546,6 +546,32 @@ final class BluetoothManager: NSObject, ObservableObject {
             log("CHECKSUM: OK")
             log("KWP CODEC TEST: PASSED")
 
+            // Regression test based on the real vLinker response:
+            // ELM status text + complete KWP frame + prompt.
+            let liveResponseFixture = """
+            BUS INIT: OK
+            9FF1725A80000009128184101205C047582006040409000C04070000030300000000D6
+            >
+            """
+
+            guard let extractedFrame = extractKWPFrame(from: liveResponseFixture) else {
+                log("KWP STREAM EXTRACTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+
+            let extracted = try BMWKWPCodec.parseFrame(extractedFrame)
+            guard extracted.raw.count == 35,
+                  extracted.target == 0xF1,
+                  extracted.source == 0x72,
+                  extracted.payload.starts(with: [0x5A, 0x80]),
+                  extracted.raw.last == 0xD6 else {
+                log("KWP STREAM EXTRACTION TEST: FAILED - frame mismatch")
+                throw BMWKWPCodecError.invalidLength
+            }
+
+            log("KWP STREAM EXTRACTION TEST: PASSED")
+            log("LIVE FIXTURE: 35 bytes, target F1, source 72, checksum D6")
+
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
         } catch {
@@ -775,7 +801,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("Адаптер: vLinker BM+")
         log("Транспорт: BLE / ELM327")
         log("Профиль: KWP Fast Init")
-        log("После настройки будет выполнен один запрос FRM.")
+        log("После настройки будут выполнены запросы чтения идентификаторов ECU.")
         log("Режим запроса: только чтение.")
 
         testTask = Task { @MainActor [weak self] in
