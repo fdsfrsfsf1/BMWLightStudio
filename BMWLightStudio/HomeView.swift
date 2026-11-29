@@ -121,14 +121,17 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
-        .onChange(of: bluetooth.isConnected) { _, connected in
+
+        // MARK: iOS 16 compatible observers
+
+        .onChange(of: bluetooth.isConnected) { connected in
             diagnostic.updateConnection(isConnected: connected)
 
             if !connected {
                 lightCommands.reset()
             }
         }
-        .onChange(of: bluetooth.bmwGT1ProfileReady) { _, ready in
+        .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
             diagnostic.updateAdapterProfile(isReady: ready)
         }
     }
