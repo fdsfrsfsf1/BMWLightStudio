@@ -376,6 +376,50 @@ final class BluetoothManager: NSObject, ObservableObject {
         return bytes
     }
 
+    // MARK: - KWP frame extraction
+
+    /// Извлекает KWP-кадр из смешанного ответа ELM:
+    /// BUS INIT / OK / HEX-данные / prompt могут приходить одним потоком
+    /// и разбиваться BLE на произвольные фрагменты.
+    private func extractKWPFrame(from response: String) -> [UInt8]? {
+        let upper = response.uppercased()
+        let pattern = "[0-9A-F]{10,}"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return nil
+        }
+
+        let nsString = upper as NSString
+        let matches = regex.matches(
+            in: upper,
+            range: NSRange(location: 0, length: nsString.length)
+        )
+
+        for match in matches {
+            let run = nsString.substring(with: match.range)
+            guard run.count.isMultiple(of: 2) else { continue }
+
+            let bytes = parseDiagnosticHex(run)
+            guard let format = bytes.first else { continue }
+
+            let addressMode = format & 0xC0
+            guard addressMode == 0x80 || addressMode == 0xC0 else {
+                continue
+            }
+
+            let expectedLength = 4 + Int(format & 0x3F)
+            guard expectedLength >= 5, bytes.count >= expectedLength else {
+                continue
+            }
+
+            let candidate = Array(bytes.prefix(expectedLength))
+            if (try? BMWKWPCodec.parseFrame(candidate)) != nil {
+                return candidate
+            }
+        }
+
+        return nil
+    }
+
     // MARK: - Diagnostic response analyzer
 
     private func appendAnalyzedDiagnosticResponse(_ response: String) {
@@ -904,15 +948,16 @@ final class BluetoothManager: NSObject, ObservableObject {
             let compact = response
                 .uppercased()
                 .filter { !$0.isWhitespace && $0 != ">" }
-            let bytes = self.parseDiagnosticHex(compact)
 
-            guard let frame = try? BMWKWPCodec.parseFrame(bytes) else {
+            guard let frameBytes = self.extractKWPFrame(from: response),
+                  let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
                 if compact.contains("NODATA") || compact.contains("UNABLETOCONNECT") {
                     self.stateText = "FRM не ответил на запрос"
                 } else {
                     self.stateText = "Ответ получен, но KWP-кадр не распознан"
                 }
                 self.log("Корректный полный KWP-кадр не обнаружен.")
+                self.log("Проверены HEX-последовательности внутри смешанного ответа ELM.")
                 self.log("Сохрани весь журнал для анализа.")
                 return
             }
@@ -973,9 +1018,9 @@ final class BluetoothManager: NSObject, ObservableObject {
                 let normalized = raw
                     .uppercased()
                     .filter { !$0.isWhitespace && $0 != ">" }
-                let probeBytes = self.parseDiagnosticHex(normalized)
 
-                guard let probeFrame = try? BMWKWPCodec.parseFrame(probeBytes) else {
+                guard let probeBytes = self.extractKWPFrame(from: raw),
+                      let probeFrame = try? BMWKWPCodec.parseFrame(probeBytes) else {
                     self.log("IDENT \(String(format: "%02X", probe.expected)): KWP FRAME INVALID")
                     self.log("IDENT RAW \(probe.command): \(raw)")
                     continue
