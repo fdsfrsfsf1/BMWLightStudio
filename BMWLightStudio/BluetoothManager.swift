@@ -473,7 +473,8 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("========== BMW KWP2000 TEST ==========")
 
         do {
-            let request = BMWKWPCodec.makeRequest(
+            // ИСПРАВЛЕНО: добавлен try.
+            let request = try BMWKWPCodec.makeRequest(
                 payload: [0x1A, 0x80],
                 target: BMWFRMProbe.targetAddress
             )
