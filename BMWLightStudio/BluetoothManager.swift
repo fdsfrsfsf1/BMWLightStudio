@@ -1044,13 +1044,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     /// These KWP 1A options are read-only identification records.
     /// Unsupported options are logged and do not abort the successful 1A 80 result.
     private func readAdditionalFRMIdentification() async {
-        let options: [(UInt8, String)] = [
-            (0x87, "physical ECU hardware number"),
-            (0x89, "system supplier ECU serial number"),
-            (0x91, "vehicle manufacturer ECU hardware number")
-        ]
+        // Keep option meanings neutral until matched to a verified BMW specification.
+        let options: [UInt8] = [0x87, 0x89, 0x91]
 
-        for (option, label) in options {
+        for option in options {
             guard !Task.isCancelled else { return }
 
             do {
@@ -1081,7 +1078,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                         frmIdentificationRecords.append(record)
                     }
 
-                    log("IDENT \(String(format: "%02X", option)) \(label): \(record.hex)")
+                    log("IDENT 1A \(String(format: "%02X", option)) DATA HEX: \(record.hex)")
                     log("IDENT ASCII \(String(format: "%02X", option)): \(record.printableASCII)")
                 } else if frame.payload.starts(with: [0x7F, 0x1A]) {
                     let nrc = frame.payload.count > 2
