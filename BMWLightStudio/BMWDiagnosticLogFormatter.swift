@@ -138,8 +138,8 @@ enum BMWDiagnosticResponseAnalyzer {
             "длина данных: \(declaredLength) байт."
 
         let checksumDescription =
-            "Контрольная сумма: получена \(hex(receivedChecksum)), " +
-            "рассчитана \(hex(calculatedChecksum))."
+    "Контрольная сумма: получена \(hex(receivedChecksum)), " +
+    "рассчитана \(String(format: "%02X", calculatedChecksum))."
 
         guard checksumValid else {
             return result(
