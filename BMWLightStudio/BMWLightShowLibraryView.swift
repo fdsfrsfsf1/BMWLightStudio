@@ -153,7 +153,7 @@ struct BMWLightShowLibraryView: View {
 
     private func delete(_ scenario: BMWLightShowSavedScenario) {
         do {
-            try library.delete(scenario.id)
+            try library.delete(id: scenario.id)
             statusText = "Сценарий удалён"
             library.reload()
         } catch {
