@@ -1098,6 +1098,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                     log("IDENT 1A \(String(format: "%02X", option)): unexpected payload \(BMWKWPCodec.hex(frame.payload))")
                 }
             } catch {
+                // A disconnect cancels the active request. Do not record cancellation
+                // as an ECU rejection or continue the remaining identification reads.
+                if Task.isCancelled { return }
                 log("IDENT 1A \(String(format: "%02X", option)) failed: \(error.localizedDescription)")
             }
         }
