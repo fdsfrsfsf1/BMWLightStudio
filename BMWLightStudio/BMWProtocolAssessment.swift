@@ -50,26 +50,23 @@ struct BMWProtocolAssessment {
             isBluetoothConnected ? .confirmed : .unavailable
 
         let adapterResponded =
-            text.contains("ELM327") ||
-            text.contains("VLINKER") ||
-            text.contains("SEARCHING") ||
-            text.contains("OK") ||
+            text.contains("ELM RX") ||
+            text.contains("GT1 RX") ||
             text.contains("[ADAPTER]")
 
         let adapterLevel: BMWEvidenceLevel
 
         if isAdapterReady && adapterResponded {
             adapterLevel = .confirmed
-        } else if adapterResponded {
+        } else if isAdapterReady || adapterResponded {
             adapterLevel = .detected
         } else {
             adapterLevel = .unavailable
         }
 
         let obdResponded =
-            text.contains("4100") ||
-            text.contains("410080") ||
-            text.contains("4100BF")
+            text.contains("[DIAGNOSTIC]") && text.contains("41") ||
+            text.contains("OBD RESPONSE")
 
         let obdLevel: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
@@ -81,9 +78,9 @@ struct BMWProtocolAssessment {
         let adapterDetails: String
 
         if adapterLevel == .confirmed {
-            adapterDetails = "Адаптер отвечает на диагностические запросы."
+            adapterDetails = "Получен ответ на команду адаптера."
         } else if adapterLevel == .detected {
-            adapterDetails = "Обнаружены признаки ответа адаптера."
+            adapterDetails = "BLE-канал адаптера готов или есть признаки ответа; ELM-ответ не подтверждён."
         } else {
             adapterDetails = "Ответ адаптера пока не обнаружен."
         }

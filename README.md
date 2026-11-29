@@ -1,10 +1,34 @@
-# BMW Light Studio — Vgate OBD transport test
+# BMW Light Studio
 
-This version uses the GATT profile observed on the user's vLinker BM-IOS adapter:
+iOS companion app for experimenting with read-only BMW E-series diagnostics through a vLinker BM+ BLE adapter.
 
-- Service `18F0`
-- Notify / receive characteristic `2AF0`
-- Write / transmit characteristic `2AF1`
+## Current transport path
 
-Once notifications are enabled, the app offers one safe ELM identification request: `ATI\r`.
-It does not send ECU diagnostic, coding, or FRM control commands. A successful ATI response confirms the BLE-to-ELM transport only, not access to the BMW FRM module.
+- BLE service: `18F0`
+- RX / notifications: `2AF0`
+- TX / write: `2AF1`
+- ELM327 setup profile: KWP Fast Init (`ATSP5`)
+- Header handling: `ATH1`
+- ELM timeout: `ATST40`
+
+The app waits for the ELM prompt (`>`) before treating a response as complete and preserves fragmented BLE notifications in a bounded receive buffer.
+
+## FRM probe
+
+The diagnostic screen currently tests a candidate KWP profile:
+
+- Candidate target: `0x72`
+- Tester address: `0xF1`
+- Read-only service: `1A 80`
+
+These values are a hypothesis to test on the vehicle, not a guarantee for every E90 build. The app validates the KWP frame length, checksum, and response addressing. A reply from the candidate address is not by itself proof that the ECU is the FRM. The identity state is only raised when the returned identification data explicitly contains an FRM identifier.
+
+## Safety boundary
+
+- No coding, adaptation, EEPROM writes, actuator commands, or lighting-control commands are implemented in this diagnostic path.
+- Light controls remain locked even after FRM identification until output commands have been separately implemented and verified.
+- A successful BLE connection or ELM setup is not proof of communication with the FRM.
+
+## Build
+
+GitHub Actions builds an unsigned iOS IPA on macOS. An unsigned IPA is a build artifact and is not directly installable on a normal iPhone without signing.

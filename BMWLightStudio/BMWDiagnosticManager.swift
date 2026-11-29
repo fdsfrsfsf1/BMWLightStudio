@@ -4,7 +4,7 @@ import Combine
 @MainActor
 final class BMWDiagnosticManager: ObservableObject {
 
-    enum State {
+    enum State: Equatable {
         case disconnected
         case adapterConnected
         case adapterConfigured
@@ -58,8 +58,9 @@ final class BMWDiagnosticManager: ObservableObject {
         } else if addressResponded {
             state = .frmAddressResponded
             statusText = "Диагностический адрес ответил. Тип ECU не подтверждён"
-        } else if state != .adapterConfigured {
-            statusText = "Адаптер подключён. FRM1 не проверен"
+        } else {
+            state = .adapterConfigured
+            statusText = "Профиль ELM настроен. FRM1 не идентифицирован"
         }
     }
 

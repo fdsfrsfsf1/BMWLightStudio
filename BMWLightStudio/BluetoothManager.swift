@@ -159,7 +159,19 @@ enum BMWKWPCodec {
         var result: [BMWKWPFrame] = []
 
         for line in response.uppercased().components(separatedBy: .newlines) {
-            let compact = String(line.filter { $0.isHexDigit })
+            let tokens = line.split(whereSeparator: { !$0.isHexDigit }).map(String.init)
+            let compact: String
+
+            if !tokens.isEmpty && tokens.allSatisfy({ $0.count == 2 }) {
+                compact = tokens.joined()
+            } else if tokens.count == 1,
+                      tokens[0].count >= 10,
+                      tokens[0].count.isMultiple(of: 2) {
+                compact = tokens[0]
+            } else {
+                continue
+            }
+
             guard compact.count >= 10,
                   compact.count.isMultiple(of: 2),
                   compact.allSatisfy({ $0.isHexDigit }) else {
@@ -838,7 +850,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 ("ATS0", 3_000_000_000),
                 ("ATH1", 3_000_000_000),
                 ("ATSP5", 5_000_000_000),
-                ("ATSTFF", 3_000_000_000),
+                ("ATST40", 3_000_000_000),
                 ("ATDP", 3_000_000_000),
                 ("ATDPN", 3_000_000_000)
             ]
@@ -867,7 +879,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
             let protocolSet = (replies["ATSP5"] ?? "")
                 .uppercased().contains("OK")
-            let timeoutSet = (replies["ATSTFF"] ?? "")
+            let timeoutSet = (replies["ATST40"] ?? "")
                 .uppercased().contains("OK")
 
             let protocolNumber = (replies["ATDPN"] ?? "")
@@ -887,7 +899,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 self.stateText = "Профиль KWP Fast Init не подтверждён"
                 self.frmProbeStatus = "FRM не проверялся: профиль адаптера не подтверждён"
                 self.log("Профиль адаптера не подтверждён. Запрос к FRM не отправлен.")
-                self.log("Проверь ответы ATSP5, ATSTFF, ATDP и ATDPN.")
+                self.log("Проверь ответы ATSP5, ATST40, ATDP и ATDPN.")
                 return
             }
 
