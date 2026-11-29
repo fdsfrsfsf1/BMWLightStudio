@@ -61,6 +61,19 @@ struct BMWDiagnosticAnalyzerView: View {
             "86F11841008018001178"
         )
 
+        let negativeKWP = BMWDiagnosticResponseAnalyzer.analyze(
+            kwpFixtureHex(payload: [0x7F, 0x1A, 0x31])
+        )
+
+        let frmFixtureBytes = parseHexFixture(
+            "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
+        )
+        let wrongAddressFrame = (try? BMWKWPCodec.makeRequest(
+            payload: [0x5A, 0x80],
+            target: 0xF1,
+            tester: 0x73
+        )) ?? []
+
         return [
             (
                 "Первый ответ адаптера",
@@ -99,8 +112,55 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Проверка контрольной суммы",
                 corrupted.type == .checksumError,
                 "Последний байт изменён с 79 на 78"
+            ),
+            (
+                "Проверка адресов ECU и тестера",
+                BMWFRM1Diagnostic.isPositiveIdentificationResponse(frmFixtureBytes),
+                "Ожидаются target F1 и source 72"
+            ),
+            (
+                "Отклонение чужого адреса ECU",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(wrongAddressFrame),
+                "Кадр от source 73 не должен считаться ответом FRM-кандидата"
+            ),
+            (
+                "Отрицательный ответ внутри KWP",
+                negativeKWP.type == .negative &&
+                    negativeKWP.explanation.contains("31"),
+                "7F 1A 31 должен распознаваться как NRC 31"
             )
         ]
+    }
+
+    private func kwpFixtureHex(
+        payload: [UInt8],
+        target: UInt8 = 0xF1,
+        source: UInt8 = 0x72
+    ) -> String {
+        guard let frame = try? BMWKWPCodec.makeRequest(
+            payload: payload,
+            target: target,
+            tester: source
+        ) else {
+            return ""
+        }
+        return BMWKWPCodec.hex(frame)
+    }
+
+    private func parseHexFixture(_ value: String) -> [UInt8] {
+        let compact = value.filter { !$0.isWhitespace }
+        guard compact.count.isMultiple(of: 2) else { return [] }
+        var bytes: [UInt8] = []
+        var index = compact.startIndex
+        while index < compact.endIndex {
+            let next = compact.index(index, offsetBy: 2)
+            guard let byte = UInt8(compact[index..<next], radix: 16) else {
+                return []
+            }
+            bytes.append(byte)
+            index = next
+        }
+        return bytes
     }
 
     private var passedTests: Int {
