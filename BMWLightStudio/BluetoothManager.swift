@@ -437,7 +437,20 @@ final class BluetoothManager: NSObject, ObservableObject {
         let label: String
         let explanation: String
 
-        if compact.isEmpty {
+        // Сначала ищем KWP-кадр внутри полного ответа.
+        // ELM может добавить BUS INIT / OK перед HEX-кадром.
+        if let frameBytes = extractKWPFrame(from: response),
+           let frame = try? BMWKWPCodec.parseFrame(frameBytes) {
+
+            label = "KWP FRAME"
+            explanation = String(
+                format: "Корректный KWP-кадр: %d байт, target %02X, source %02X, checksum OK",
+                frame.raw.count,
+                frame.target,
+                frame.source
+            )
+
+        } else if compact.isEmpty {
             label = "EMPTY"
             explanation = "Пустой ответ"
 
@@ -464,22 +477,11 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         } else {
 
-            let bytes = parseDiagnosticHex(compact)
-
-            if bytes.count >= 5,
-               (try? BMWKWPCodec.parseFrame(bytes)) != nil {
-
-                label = "POSSIBLE KWP FRAME"
-                explanation = "Кадр прошёл проверку формата и контрольной суммы"
-
-            } else {
-
-                label = "UNKNOWN"
-                explanation = "Тип ответа не определён"
-            }
+            label = "UNKNOWN"
+            explanation = "Тип ответа не определён"
         }
 
-        log("[\(label)] \(normalized)")
+        log("[\\(label)] \\(normalized)")
         log(explanation)
     }
 
