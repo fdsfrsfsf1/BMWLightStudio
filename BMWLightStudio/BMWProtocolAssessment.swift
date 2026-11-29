@@ -1,12 +1,10 @@
 
 import Foundation
 
-// MARK: - Diagnostic evidence
-
-enum BMWEvidenceLevel: String {
-    case unavailable = "Не обнаружено"
-    case detected = "Обнаружено"
-    case confirmed = "Подтверждено"
+enum BMWEvidenceLevel {
+    case unavailable
+    case detected
+    case confirmed
 }
 
 struct BMWProtocolAssessment {
@@ -22,25 +20,23 @@ struct BMWProtocolAssessment {
 
     var summary: String {
         if frm == .confirmed {
-            return "Связь с FRM1 подтверждена"
+            return "Связь с блоком FRM1 подтверждена."
         }
 
         if obd == .confirmed {
-            return "OBD работает, связь с FRM1 не подтверждена"
+            return "OBD-обмен обнаружен. Связь с FRM1 пока не подтверждена."
         }
 
         if adapter == .confirmed {
-            return "Адаптер отвечает, связь с автомобилем не подтверждена"
+            return "Адаптер отвечает. Проверка автомобильных блоков продолжается."
         }
 
         if bluetooth == .confirmed {
-            return "BLE подключение установлено"
+            return "Bluetooth подключён. Ожидание ответа адаптера."
         }
 
-        return "Диагностическая связь не установлена"
+        return "Нет подтверждённого соединения."
     }
-
-    // MARK: - Assessment
 
     static func evaluate(
         log: [String],
@@ -48,57 +44,61 @@ struct BMWProtocolAssessment {
         isAdapterReady: Bool
     ) -> BMWProtocolAssessment {
 
-        let content = log
-            .joined(separator: "\n")
-            .uppercased()
+        let text = log.joined(separator: "\n").uppercased()
 
         let bluetoothLevel: BMWEvidenceLevel =
             isBluetoothConnected ? .confirmed : .unavailable
 
         let adapterResponded =
-            content.contains("ELM327")
-            || content.contains("VLINKER")
-            || content.contains("[ADAPTER]")
-            || content.contains("ATDP")
-            || content.contains("ATDPN")
+            text.contains("ELM327") ||
+            text.contains("VLINKER") ||
+            text.contains("SEARCHING") ||
+            text.contains("OK") ||
+            text.contains("[ADAPTER]")
 
-        let adapterLevel: BMWEvidenceLevel =
-            isAdapterReady && adapterResponded
-            ? .confirmed
-            : (adapterResponded ? .detected : .unavailable)
+        let adapterLevel: BMWEvidenceLevel
+
+        if isAdapterReady && adapterResponded {
+            adapterLevel = .confirmed
+        } else if adapterResponded {
+            adapterLevel = .detected
+        } else {
+            adapterLevel = .unavailable
+        }
 
         let obdResponded =
-            content.contains("4100")
-            || content.contains("[OBD]")
+            text.contains("4100") ||
+            text.contains("410080") ||
+            text.contains("4100BF")
 
         let obdLevel: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
 
-        // Наличие валидного формата KWP-кадра само по себе
-        // не доказывает, что ответил именно блок FRM1.
-        // Поэтому автоматическое подтверждение FRM запрещено.
+        // Реальный ответ FRM1 пока не идентифицирован.
+        // Поэтому подтверждать связь с блоком нельзя.
         let frmLevel: BMWEvidenceLevel = .unavailable
 
         let adapterDetails: String
 
         if adapterLevel == .confirmed {
-            adapterDetails = "Адаптер отвечает через BLE и диагностический канал"
+            adapterDetails = "Адаптер отвечает на диагностические запросы."
         } else if adapterLevel == .detected {
-            adapterDetails = "Обнаружены признаки ответа адаптера"
+            adapterDetails = "Обнаружены признаки ответа адаптера."
         } else {
-            adapterDetails = "Ответ адаптера пока не обнаружен"
+            adapterDetails = "Ответ адаптера пока не обнаружен."
         }
 
         let obdDetails: String
 
         if obdLevel == .confirmed {
-            obdDetails = "Получен ответ стандартного OBD. Это не подтверждает доступ к FRM1"
+            obdDetails = "Получен ответ на стандартный OBD-запрос."
         } else {
-            obdDetails = "Ответ стандартного OBD пока не подтверждён"
+            obdDetails = "Ответ на стандартный OBD-запрос не подтверждён."
         }
 
         let frmDetails =
-            "FRM1 не идентифицирован. Адрес и протокол блока требуют проверки"
+            "Ответ от BMW FRM1 не идентифицирован. " +
+            "Стандартный OBD-ответ не доказывает связь с блоком света."
 
         return BMWProtocolAssessment(
             bluetooth: bluetoothLevel,
