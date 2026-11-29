@@ -23,6 +23,10 @@ struct BMWProtocolAssessment {
             return "Связь с блоком FRM1 подтверждена."
         }
 
+        if frm == .detected {
+            return "Адрес 0x72 ответил по KWP. Название блока ещё не подтверждено."
+        }
+
         if obd == .confirmed {
             return "OBD-обмен обнаружен. Связь с FRM1 пока не подтверждена."
         }

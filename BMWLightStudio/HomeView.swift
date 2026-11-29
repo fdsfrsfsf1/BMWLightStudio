@@ -44,6 +44,8 @@ struct HomeView: View {
 
                     connectionCard
 
+                    BMWProtocolAssessmentView(manager: bluetooth)
+
                     // MARK: Main menu
 
                     VStack(spacing: 12) {
@@ -73,6 +75,16 @@ struct HomeView: View {
                                 title: "Задняя оптика",
                                 detail: "\(LightCatalog.rear.count) функций",
                                 symbol: "car.rear.waves.up"
+                            )
+                        }
+
+                        NavigationLink {
+                            BMWDiagnosticAnalyzerView(manager: bluetooth)
+                        } label: {
+                            MenuTile(
+                                title: "Анализатор",
+                                detail: "KWP · идентификация ECU",
+                                symbol: "waveform.path.ecg"
                             )
                         }
 
