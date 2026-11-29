@@ -17,7 +17,7 @@ struct BMWProtocolAssessment {
 
     var summary: String {
         if frm == .confirmed {
-            return "Получен и проверен диагностический ответ BMW FRM по KWP2000."
+            return "Получен и проверен KWP-ответ от ECU 0x72. Идентичность FRM1 требует сверки аппаратного номера."
         }
         if frm == .detected {
             return "KWP-ответ обнаружен, но подтверждение FRM не завершено."
