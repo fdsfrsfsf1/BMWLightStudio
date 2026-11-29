@@ -68,9 +68,26 @@ struct BMWProtocolAssessment {
             adapterLevel = .unavailable
         }
 
-        let obdResponded =
-            (text.contains("[DIAGNOSTIC]") && text.contains("41")) ||
-            text.contains("OBD RESPONSE")
+        let obdResponded = log.contains { line in
+            let upper = line.uppercased()
+
+            if upper.contains("OBD RESPONSE") {
+                return true
+            }
+
+            guard let marker = upper.range(of: "[DIAGNOSTIC]") else {
+                return false
+            }
+
+            let payload = upper[marker.upperBound...]
+            let hex = payload.filter { $0.isHexDigit }
+
+            // Mode 01 positive responses begin with 41 and must contain
+            // at least the service byte plus a PID, represented as full bytes.
+            return hex.hasPrefix("41") &&
+                hex.count >= 4 &&
+                hex.count.isMultiple(of: 2)
+        }
 
         let obdLevel: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
