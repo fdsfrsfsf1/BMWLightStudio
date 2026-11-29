@@ -233,6 +233,19 @@ struct HomeView: View {
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
+
+                    ForEach(bluetooth.frmIdentificationRecords.filter { $0.option != 0x80 }) { record in
+                        Divider().overlay(Color.white.opacity(0.08))
+                        Text("\(record.title) · 1A \(record.id)")
+                            .font(.caption.weight(.semibold))
+                        Text(record.hex.isEmpty ? "Пустые данные" : record.hex)
+                            .font(.system(size: 10, design: .monospaced))
+                            .textSelection(.enabled)
+                        Text("ASCII: \(record.printableASCII)")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)

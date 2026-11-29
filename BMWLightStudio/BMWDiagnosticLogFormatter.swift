@@ -151,7 +151,7 @@ enum BMWDiagnosticResponseAnalyzer {
 
         let payloadHex = payload.map { hex($0) }.joined(separator: " ")
 
-        if let identification = BMWECUIdentificationRecord.parse(payload: payload) {
+        if let identification = BMWECUIdentificationRecord.parse(payload: payload, option: 0x80) {
             return result(
                 .kwpFrame,
                 compact,

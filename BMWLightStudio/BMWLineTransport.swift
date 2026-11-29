@@ -80,8 +80,8 @@ enum BMWFRM1Diagnostic {
 
  // MARK: - ECU identification payload
 
-/// Stores the bytes returned by KWP service 1A 80 without guessing
-/// BMW-specific field meanings that have not yet been verified.
+/// Stores bytes returned by KWP ReadECUIdentification options without
+/// guessing BMW-specific field meanings that have not yet been verified.
 struct BMWECUIdentificationRecord {
     let service: UInt8
     let localIdentifier: UInt8

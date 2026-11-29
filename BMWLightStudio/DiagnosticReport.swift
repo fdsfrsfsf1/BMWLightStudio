@@ -84,6 +84,8 @@ extension BluetoothManager {
         Данные ответа 1A 80: \(frmIdentificationDataHex.isEmpty ? "НЕТ" : frmIdentificationDataHex)
         Длина данных идентификации: \(frmIdentificationByteCount) байт
         ASCII-представление: \(frmIdentificationASCII.isEmpty ? "НЕТ" : frmIdentificationASCII)
+        Дополнительные идентификаторы:
+        \(frmIdentificationRecords.filter { $0.option != 0x80 }.map { "1A \($0.id) \($0.title): \($0.hex) | ASCII: \($0.printableASCII)" }.joined(separator: "\\n"))
         Идентификатор FRM: \(frmIdentityConfirmed ? "ПОДТВЕРЖДЁН" : "НЕ ПОДТВЕРЖДЁН")
         Статус: \(frmProbeStatus)
         Управление светом: НЕ РЕАЛИЗОВАНО
