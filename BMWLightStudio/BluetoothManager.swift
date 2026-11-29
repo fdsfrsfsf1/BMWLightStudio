@@ -209,7 +209,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     private var transportWriteCharacteristic: CBCharacteristic?
     private var transportNotifyCharacteristic: CBCharacteristic?
 
-    // Native vLinker channel
+    // Native vLinker channel.
     // Обнаруживаем, но не отправляем туда команды,
     // пока не подтверждён его протокол.
 
@@ -268,11 +268,8 @@ final class BluetoothManager: NSObject, ObservableObject {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "HH:mm:ss.SSS"
-
         return formatter.string(from: Date())
     }
-
-    // Журнал больше не обрезается до 300 строк.
 
     private func log(_ message: String) {
         obdLog.append("[\(timestamp())] \(message)")
@@ -475,9 +472,6 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         transportConfigured = true
 
-        // Нативный канал только обнаруживаем.
-        // Его формат обмена пока не подтверждён.
-
         if bmwNativeCharacteristic != nil {
             additionalChannelStatus =
                 "Нативный канал обнаружен, протокол не проверен"
@@ -487,8 +481,6 @@ final class BluetoothManager: NSObject, ObservableObject {
             additionalChannelStatus =
                 "Нативный канал не найден"
         }
-
-        // Для команд ELM используем только 18F0.
 
         guard let tx = obdWriteCharacteristic,
               let rx = obdNotifyCharacteristic else {
@@ -827,6 +819,158 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
     }
 
+    // MARK: Response parsing
+
+    private func responseStatusText(
+        _ status: BMWKLineResponseStatus
+    ) -> String {
+        switch status {
+        case .success:
+            return "УСПЕШНЫЙ ОТВЕТ"
+        case .noData:
+            return "НЕТ ДАННЫХ"
+        case .unableToConnect:
+            return "НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ"
+        case .adapterError:
+            return "ОШИБКА АДАПТЕРА"
+        case .timeout:
+            return "ТАЙМАУТ"
+        case .unknown:
+            return "НЕИЗВЕСТНЫЙ ОТВЕТ"
+        }
+    }
+
+    private func normalizedResponseLines(_ raw: String) -> [String] {
+        raw.uppercased()
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: ">", with: "")
+            .components(separatedBy: .newlines)
+            .map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            .filter {
+                !$0.isEmpty
+            }
+    }
+
+    // Разбирает HEX-байты как с пробелами, так и без них.
+    // Например:
+    // 86F1 18 41 00 80 18 00 11 79
+    // превращается в последовательность отдельных байтов.
+
+    private func extractHexBytes(from raw: String) -> [UInt8] {
+        let tokens = raw.uppercased()
+            .components(separatedBy: .whitespacesAndNewlines)
+
+        var result: [UInt8] = []
+
+        for token in tokens {
+            let cleaned = token.filter {
+                $0.isHexDigit
+            }
+
+            guard !cleaned.isEmpty,
+                  cleaned.count.isMultiple(of: 2) else {
+                continue
+            }
+
+            var index = cleaned.startIndex
+
+            while index < cleaned.endIndex {
+                let nextIndex = cleaned.index(index, offsetBy: 2)
+                let byteString = String(cleaned[index..<nextIndex])
+
+                if let byte = UInt8(byteString, radix: 16) {
+                    result.append(byte)
+                }
+
+                index = nextIndex
+            }
+        }
+
+        return result
+    }
+
+    private func containsPositiveOBD0100Response(_ raw: String) -> Bool {
+        let bytes = extractHexBytes(from: raw)
+
+        guard bytes.count >= 2 else {
+            return false
+        }
+
+        for index in 0..<(bytes.count - 1) {
+            if bytes[index] == 0x41,
+               bytes[index + 1] == 0x00 {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    private func parseBMWResponse(
+        _ raw: String,
+        command: String
+    ) -> BMWKLineResponse {
+        let lines = normalizedResponseLines(raw)
+        let content = lines.joined(separator: " ")
+
+        let upperCommand = command.uppercased()
+        let upperContent = content.uppercased()
+
+        let status: BMWKLineResponseStatus
+
+        if upperContent.contains("UNABLE TO CONNECT")
+            || upperContent.contains("UNABLETOCONNECT") {
+            status = .unableToConnect
+
+        } else if upperContent.contains("NO DATA")
+                    || upperContent.contains("NODATA") {
+            status = .noData
+
+        } else if upperContent.contains("BUS ERROR")
+                    || upperContent.contains("CAN ERROR")
+                    || upperContent.contains("BUFFER FULL")
+                    || upperContent.contains("STOPPED")
+                    || upperContent.contains("?") {
+            status = .adapterError
+
+        } else if upperCommand == "0100" {
+            status = containsPositiveOBD0100Response(raw)
+                ? .success
+                : .unknown
+
+        } else if upperCommand.hasPrefix("AT") {
+            // AT-команды обычно отвечают OK.
+            // Некоторые команды возвращают текстовые значения:
+            // ATI -> ELM327 v2.2
+            // ATDP -> AUTO
+            // ATDPN -> A0
+
+            if upperContent.contains("OK")
+                || upperContent.contains("ELM")
+                || upperCommand == "ATDP" && !upperContent.isEmpty
+                || upperCommand == "ATDPN" && !upperContent.isEmpty {
+                status = .success
+            } else {
+                status = .unknown
+            }
+
+        } else {
+            let bytes = extractHexBytes(from: raw)
+            status = bytes.count >= 2 ? .success : .unknown
+        }
+
+        let result = BMWKLineResponse(
+            raw: raw,
+            lines: lines,
+            status: status
+        )
+
+        lastBMWResponse = result
+        return result
+    }
+
     private func handlePromptReceived(raw: String) {
         guard let command = activeCommand else {
             log("RX: приглашение получено без активной команды")
@@ -835,11 +979,16 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         commandTimeoutID = nil
 
-        let parsed = parseBMWResponse(raw)
+        let parsed = parseBMWResponse(
+            raw,
+            command: command.command
+        )
 
         log("RX [\(command.title)]")
         log(raw.isEmpty ? "<пустой ответ>" : raw)
         log("STATUS: \(responseStatusText(parsed.status))")
+
+        // Сохраняем информацию об адаптере.
 
         if command.command == "ATI" {
             let info = raw.trimmingCharacters(
@@ -861,24 +1010,26 @@ final class BluetoothManager: NSObject, ObservableObject {
             )
 
             if !value.isEmpty {
+                adapterInformation.removeAll {
+                    $0.hasPrefix(command.command + ":")
+                }
+
                 adapterInformation.append(
                     "\(command.command): \(value)"
                 )
             }
         }
 
-        if command.command == "0100" {
-            let normalized = raw.uppercased()
-                .replacingOccurrences(of: " ", with: "")
-                .replacingOccurrences(of: "\r", with: "")
-                .replacingOccurrences(of: "\n", with: "")
+        // Отдельная проверка стандартного OBD-запроса.
 
-            if normalized.contains("4100") {
-                log("ПОЛУЧЕН ОТВЕТ НА OBD 0100")
-                log("OBD-ответ автомобиля подтверждён")
-                log("FRM1 НЕ ПРОВЕРЯЛСЯ")
+        if command.command == "0100" {
+            if containsPositiveOBD0100Response(raw) {
+                log("ПОЛУЧЕН ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ НА OBD 0100")
+                log("Ответ Mode 01 PID 00 подтверждён")
+                log("Это подтверждает ответ диагностической сети автомобиля")
+                log("Это НЕ подтверждает связь с FRM1")
             } else {
-                log("ОТВЕТ НА OBD 0100 НЕ ПОДТВЕРЖДЁН")
+                log("ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ НА OBD 0100 НЕ НАЙДЕН")
             }
         }
 
@@ -906,78 +1057,6 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("BLE-транспорт 18F0: \(transportNotifyReady ? "ГОТОВ" : "НЕТ")")
         log("Ответ FRM1: НЕ ПРОВЕРЯЛСЯ")
         log("===========================================")
-    }
-
-    private func responseStatusText(
-        _ status: BMWKLineResponseStatus
-    ) -> String {
-        switch status {
-        case .success:
-            return "УСПЕШНЫЙ ОТВЕТ"
-        case .noData:
-            return "НЕТ ДАННЫХ"
-        case .unableToConnect:
-            return "НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ"
-        case .adapterError:
-            return "ОШИБКА АДАПТЕРА"
-        case .timeout:
-            return "ТАЙМАУТ"
-        case .unknown:
-            return "НЕИЗВЕСТНЫЙ ОТВЕТ"
-        }
-    }
-
-    private func parseBMWResponse(_ raw: String) -> BMWKLineResponse {
-        let normalized = raw
-            .uppercased()
-            .replacingOccurrences(of: "\r", with: "\n")
-            .replacingOccurrences(of: ">", with: "")
-
-        let lines = normalized
-            .components(separatedBy: .newlines)
-            .map {
-                $0.trimmingCharacters(
-                    in: .whitespacesAndNewlines
-                )
-            }
-            .filter {
-                !$0.isEmpty
-            }
-
-        let content = lines.joined(separator: " ")
-
-        let status: BMWKLineResponseStatus
-
-        if content.contains("UNABLE TO CONNECT")
-            || content.contains("UNABLETOCONNECT") {
-            status = .unableToConnect
-        } else if content.contains("NO DATA")
-            || content.contains("NODATA") {
-            status = .noData
-        } else if content.contains("BUS ERROR")
-            || content.contains("CAN ERROR")
-            || content.contains("BUFFER FULL")
-            || content.contains("?") {
-            status = .adapterError
-        } else if lines.contains(where: {
-            $0.range(
-                of: "^[0-9A-F]{2}([0-9A-F]{2})+$",
-                options: .regularExpression
-            ) != nil
-        }) {
-            status = .success
-        } else {
-            status = .unknown
-        }
-
-        let result = BMWKLineResponse(
-            raw: raw,
-            lines: lines,
-            status: status
-        )
-
-        lastBMWResponse = result
-        return result
     }
 
     // MARK: Bluetooth scanning
@@ -1376,7 +1455,6 @@ extension BluetoothManager: CBPeripheralDelegate {
             obdReady = false
 
             stateText = "Ошибка включения уведомлений"
-
             return
         }
 
@@ -1468,6 +1546,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         responseBuffer += text
 
         // Обрабатываем все приглашения, пришедшие в пакете.
+
         while let promptRange = responseBuffer.range(of: ">") {
             let completeResponse = String(
                 responseBuffer[..<promptRange.lowerBound]
