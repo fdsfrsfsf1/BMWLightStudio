@@ -56,14 +56,14 @@ struct BMWProtocolAssessmentView: View {
             )
 
             statusRow(
-                title: "FRM-кандидат",
+                title: "ECU-кандидат (адрес 0x72)",
                 level: assessment.frm,
                 details: assessment.frmDetails
             )
 
             Divider()
 
-            Text("Важно: обнаружение OBD-адаптера не означает, что приложение уже имеет доступ к блоку FRM1.")
+            Text("Важно: ответ ECU по адресу 0x72 и успешная проверка KWP-кадра ещё не доказывают, что это блок FRM. Команды управления светом не отправляются.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
