@@ -1,7 +1,7 @@
 
 import SwiftUI
 
-
+struct BMWLightShowBuilderView: View {
     @StateObject private var library = BMWLightShowLibrary()
     @StateObject private var lightController = BMWVirtualLightController()
 
@@ -17,7 +17,6 @@ import SwiftUI
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-
                 header
                 playbackControls
                 scenarioList
@@ -146,7 +145,6 @@ import SwiftUI
 
     private var scenarioList: some View {
         VStack(alignment: .leading, spacing: 12) {
-
             HStack {
                 sectionTitle("СОХРАНЁННЫЕ ШОУ")
 
@@ -186,7 +184,6 @@ import SwiftUI
     private func scenarioCard(
         _ scenario: BMWLightShowSavedScenario
     ) -> some View {
-
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 5) {
@@ -313,3 +310,4 @@ import SwiftUI
             .tracking(1.3)
             .foregroundStyle(.secondary)
     }
+}
