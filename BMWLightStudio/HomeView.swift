@@ -400,6 +400,30 @@ struct HomeView: View {
                         )
                         .disabled(bluetooth.gattDetails.isEmpty)
                     }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            UIPasteboard.general.string = bluetooth.fullDiagnosticReport
+                        } label: {
+                            Label("Полный отчёт", systemImage: "doc.text")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(
+                            bluetooth.obdLog.isEmpty &&
+                            bluetooth.frmIdentificationRecords.isEmpty
+                        )
+
+                        ShareLink(item: bluetooth.fullDiagnosticReport) {
+                            Label("Экспорт", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(
+                            bluetooth.obdLog.isEmpty &&
+                            bluetooth.frmIdentificationRecords.isEmpty
+                        )
+                    }
+                    .font(.caption)
+
                     .font(.caption)
 
                     // MARK: Diagnostic Log
