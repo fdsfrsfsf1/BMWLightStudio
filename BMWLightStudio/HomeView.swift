@@ -389,7 +389,7 @@ struct HomeView: View {
 
                     Text(
                         bluetooth.bmwGT1ProfileReady
-                        ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM1 ещё не проверена."
+                        ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Тип блока по адресу 0x72 ещё не подтверждён."
                         : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды управления светом не отправляются."
                     )
                     .font(.caption2)
