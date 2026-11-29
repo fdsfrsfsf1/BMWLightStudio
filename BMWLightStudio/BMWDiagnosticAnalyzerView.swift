@@ -76,7 +76,7 @@ struct BMWDiagnosticAnalyzerView: View {
         let validFrameOne = kwpFixtureHex(payload: [0x5A, 0x80])
         let validFrameTwo = kwpFixtureHex(payload: [0x5A, 0x87])
         let concatenatedFrames = BMWKWPCodec.extractFrames(
-            from: "\(validFrameOne)\\r\\n\\(validFrameTwo)"
+            from: "\(validFrameOne)\r\n\\(validFrameTwo)"
         )
 
         let compactValidFrame = validFrameOne.filter { !$0.isWhitespace }
@@ -186,7 +186,7 @@ struct BMWDiagnosticAnalyzerView: View {
             ),
             (
                 "Игнорирование служебных строк ELM327",
-                BMWKWPCodec.extractFrames(from: "ATSHF172F1\\r\\n> ").isEmpty,
+                BMWKWPCodec.extractFrames(from: "ATSHF172F1\r\n> ").isEmpty,
                 "Команды заголовка и prompt не являются ECU-кадрами"
             ),
             (
