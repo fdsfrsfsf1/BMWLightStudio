@@ -24,6 +24,17 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
+                    NavigationLink {
+                        BMWECUDiscoveryView()
+                    } label: {
+                        MenuTile(
+                            title: "Блоки автомобиля",
+                            detail: "FRM · JBE · CAS · DME · EGS · DSC",
+                            symbol: "cpu"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
                     menuView
                     footerView
                 }
