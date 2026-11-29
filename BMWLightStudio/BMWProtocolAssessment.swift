@@ -71,36 +71,51 @@ struct BMWProtocolAssessment {
         let obdResponded = log.contains { line in
             let upper = line.uppercased()
 
-            if upper.contains("OBD RESPONSE") {
-                return true
-            }
-
-            guard let marker = upper.range(of: "[DIAGNOSTIC]") else {
+            let payload: Substring
+            if let marker = upper.range(of: "[DIAGNOSTIC]") {
+                payload = upper[marker.upperBound...]
+            } else if let marker = upper.range(of: "OBD RESPONSE") {
+                payload = upper[marker.upperBound...]
+            } else {
                 return false
             }
 
-            let payload = upper[marker.upperBound...]
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let tokens = payload.split(whereSeparator: { $0.isWhitespace })
+            let cleaned = payload.trimmingCharacters(
+                in: CharacterSet.whitespacesAndNewlines
+                    .union(CharacterSet(charactersIn: ":=-"))
+            )
+            let tokens = cleaned.split(whereSeparator: { $0.isWhitespace })
 
-            let isValidHexBytes: Bool
+            let bytes: [String]
             if tokens.count == 1 {
                 let compact = String(tokens[0])
-                isValidHexBytes = compact.count >= 4 &&
-                    compact.count.isMultiple(of: 2) &&
-                    compact.allSatisfy { $0.isHexDigit } &&
-                    compact.hasPrefix("41")
+                guard compact.count.isMultiple(of: 2),
+                      compact.allSatisfy({ $0.isHexDigit }) else {
+                    return false
+                }
+                bytes = stride(from: 0, to: compact.count, by: 2).map { offset in
+                    let start = compact.index(compact.startIndex, offsetBy: offset)
+                    let end = compact.index(start, offsetBy: 2)
+                    return String(compact[start..<end])
+                }
             } else {
-                isValidHexBytes = tokens.count >= 2 &&
-                    tokens.allSatisfy {
-                        $0.count == 2 && $0.allSatisfy { $0.isHexDigit }
-                    } &&
-                    tokens.first.map { $0 == "41" } == true
+                guard tokens.allSatisfy({
+                    $0.count == 2 && $0.allSatisfy { $0.isHexDigit }
+                }) else {
+                    return false
+                }
+                bytes = tokens.map(String.init)
             }
 
-            // Do not strip arbitrary characters: words containing A-F could
-            // otherwise turn a text message into a false HEX response.
-            return isValidHexBytes
+            guard bytes.count >= 3,
+                  bytes[0] == "41" else {
+                return false
+            }
+
+            // Mode 01 PID 00 is a four-byte supported-PID bitmap.
+            // Other Mode 01 responses must contain at least one data byte.
+            let minimumByteCount = bytes[1] == "00" ? 6 : 3
+            return bytes.count >= minimumByteCount
         }
 
         let obdLevel: BMWEvidenceLevel =
