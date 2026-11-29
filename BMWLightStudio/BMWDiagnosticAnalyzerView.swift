@@ -47,6 +47,16 @@ struct BMWDiagnosticAnalyzerView: View {
             "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
         )
 
+        let hardwareNumber87 = BMWDiagnosticResponseAnalyzer.analyze(
+            "94 F1 72 5A 87 00 00 06 94 53 42 00 00 06 94 53 42 00 00 06 94 53 42 65"
+        )
+        let supplierSerial89 = BMWDiagnosticResponseAnalyzer.analyze(
+            "8B F1 72 5A 89 30 30 30 30 33 33 35 34 37 97"
+        )
+        let manufacturerNumber91 = BMWDiagnosticResponseAnalyzer.analyze(
+            "94 F1 72 5A 91 00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84 42"
+        )
+
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(
             "86F11841008018001178"
         )
@@ -66,6 +76,24 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Реальный ответ KWP 1A 80",
                 frmFixture.type == .kwpFrame,
                 "9F F1 72 ... D6"
+            ),
+            (
+                "Идентификатор оборудования 1A 87",
+                hardwareNumber87.type == .kwpFrame &&
+                    hardwareNumber87.explanation.contains("1A 87"),
+                "94 F1 72 ... 65"
+            ),
+            (
+                "Серийный номер ECU 1A 89",
+                supplierSerial89.type == .kwpFrame &&
+                    supplierSerial89.explanation.contains("1A 89"),
+                "8B F1 72 ... 97"
+            ),
+            (
+                "Номер производителя 1A 91",
+                manufacturerNumber91.type == .kwpFrame &&
+                    manufacturerNumber91.explanation.contains("1A 91"),
+                "94 F1 72 ... 42"
             ),
             (
                 "Проверка контрольной суммы",
