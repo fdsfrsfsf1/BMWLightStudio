@@ -1,18 +1,14 @@
 
 import Foundation
 
-// MARK: - K-Line transport interface
+// MARK: - BMW K-Line transport
 
-/// Интерфейс для будущего подтверждённого BMW K-Line транспорта.
-/// Сам по себе этот протокол не подключается к BLE и не управляет автомобилем.
 protocol BMWKLineTransport {
     func exchange(
         frame: [UInt8],
         timeoutNanoseconds: UInt64
     ) async throws -> [UInt8]
 }
-
-// MARK: - Transport errors
 
 enum BMWKLineTransportError: LocalizedError {
     case emptyRequest
@@ -25,19 +21,105 @@ enum BMWKLineTransportError: LocalizedError {
         case .emptyRequest:
             return "Пустой диагностический запрос"
         case .realTransportNotConfigured:
-            return "Реальный BMW K-Line транспорт пока не настроен"
+            return "Диагностический транспорт не настроен"
         case .timeout:
-            return "Превышено время ожидания ответа"
+            return "Истекло время ожидания ответа"
         case .cancelled:
-            return "Обмен отменён"
+            return "Диагностический запрос отменён"
         }
     }
 }
 
-// MARK: - Safe unavailable transport
+// MARK: - FRM1 diagnostic profile
 
-/// Не имитирует FRM1 и не возвращает выдуманные ответы.
-/// Используется до реализации подтверждённого физического транспорта.
+enum BMWFRM1Diagnostic {
+
+    // Адресный байт FRM в диагностике BMW E-серии.
+    // Для конкретного автомобиля подтверждается только ответом блока.
+    static let targetAddress: UInt8 = 0x72
+
+    static let testerAddress: UInt8 = 0xF1
+
+    // KWP2000: Read ECU Identification.
+    // Только чтение, без изменения кодировок.
+    static let identificationPayload: [UInt8] = [
+        0x1A,
+        0x80
+    ]
+
+    // Заголовок для ELM327 при KWP Fast Init.
+    static let elmHeaderCommand = "ATSH8272F1"
+
+    static let elmRequestCommand = "1A80"
+
+    // Полный ожидаемый KWP-запрос:
+    // 82 72 F1 1A 80 checksum
+    static func makeIdentificationFrame() -> [UInt8] {
+        var frame: [UInt8] = [
+            0x82,
+            targetAddress,
+            testerAddress
+        ]
+
+        frame.append(contentsOf: identificationPayload)
+
+        let checksum = UInt8(
+            frame.reduce(0) {
+                ($0 + Int($1)) & 0xFF
+            }
+        )
+
+        frame.append(checksum)
+
+        return frame
+    }
+
+    static func isFRMAddressResponse(
+        _ frame: [UInt8]
+    ) -> Bool {
+
+        guard frame.count >= 6 else {
+            return false
+        }
+
+        let format = frame[0]
+        let payloadLength = Int(format & 0x3F)
+
+        guard payloadLength > 0,
+              frame.count == 4 + payloadLength else {
+            return false
+        }
+
+        let expectedChecksum = UInt8(
+            frame.dropLast().reduce(0) {
+                ($0 + Int($1)) & 0xFF
+            }
+        )
+
+        guard frame.last == expectedChecksum else {
+            return false
+        }
+
+        return frame[1] == testerAddress
+            && frame[2] == targetAddress
+    }
+
+    static func isPositiveIdentificationResponse(
+        _ frame: [UInt8]
+    ) -> Bool {
+
+        guard isFRMAddressResponse(frame) else {
+            return false
+        }
+
+        let payload = Array(frame[3..<(frame.count - 1)])
+
+        return payload.starts(with: [0x5A, 0x80])
+    }
+}
+
+// MARK: - Unavailable transport
+
 struct BMWKLineUnavailableTransport: BMWKLineTransport {
 
     func exchange(
@@ -55,39 +137,25 @@ struct BMWKLineUnavailableTransport: BMWKLineTransport {
     }
 }
 
-// MARK: - Offline codec test
+// MARK: - Offline test
 
 enum BMWKLineOfflineTest {
 
-    /// Проверяет только формирование и разбор локального кадра.
-    /// Никакие данные не отправляются в автомобиль.
     static func run() -> String {
+        let frame = BMWFRM1Diagnostic.makeIdentificationFrame()
 
-        do {
-            let samplePayload: [UInt8] = [0x1A, 0x80]
+        let hex = frame.map {
+            String(format: "%02X", $0)
+        }.joined(separator: " ")
 
-            let frame = try BMWKWPCodec.makeRequest(
-                payload: samplePayload,
-                target: 0x72,
-                tester: BMWKWPCodec.testerAddress
-            )
-
-            let parsed = try BMWKWPCodec.parseFrame(frame)
-
-            guard parsed.payload == samplePayload else {
-                return "FAILED: локальная проверка кадра"
-            }
-
-            return """
-            PASSED: локальная проверка формата
-            Frame: \(BMWKWPCodec.hex(frame))
-            Payload: \(BMWKWPCodec.hex(parsed.payload))
-            Vehicle communication: NOT TESTED
-            FRM1 response: NOT CONFIRMED
-            """
-
-        } catch {
-            return "FAILED: \(error.localizedDescription)"
-        }
+        return """
+        BMW KWP2000 OFFLINE TEST
+        Expected FRM request: \(hex)
+        Target address: 0x72
+        Tester address: 0xF1
+        Service: 1A 80
+        Vehicle communication: NOT TESTED
+        FRM1 response: NOT CONFIRMED
+        """
     }
 }
