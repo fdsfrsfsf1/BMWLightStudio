@@ -47,16 +47,14 @@ extension BluetoothManager {
         sections.append("""
         ================= ДОПОЛНИТЕЛЬНЫЙ КАНАЛ =================
 
-        \(additionalChannelStatus)
+        Отдельный BMW native-канал не использовался в этой диагностической сессии.
 
         """)
         
         sections.append("""
         ================= ИНФОРМАЦИЯ АДАПТЕРА =================
 
-        \(adapterInformation.isEmpty
-            ? "Информация не получена"
-            : adapterInformation.joined(separator: "\n"))
+        \(adapterName.isEmpty ? "Информация не получена" : adapterName)
 
         """)
         
