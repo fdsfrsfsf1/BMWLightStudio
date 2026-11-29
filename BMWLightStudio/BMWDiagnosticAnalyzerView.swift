@@ -70,7 +70,7 @@ struct BMWDiagnosticAnalyzerView: View {
             isAdapterReady: false
         )
         let invalidOBDEvidence = BMWProtocolAssessment.evaluate(
-            log: ["[DIAGNOSTIC] xyz 41"],
+            log: ["[DIAGNOSTIC] 41 CAFE"],
             isBluetoothConnected: false,
             isAdapterReady: false
         )
@@ -214,7 +214,7 @@ struct BMWDiagnosticAnalyzerView: View {
             (
                 "Отклонение случайного текста с числом 41",
                 invalidOBDEvidence.obd == .unavailable,
-                "Текст без корректной HEX-последовательности не подтверждает OBD"
+                "Слово из HEX-символов не должно приниматься за байты ответа"
             )
         ]
     }
