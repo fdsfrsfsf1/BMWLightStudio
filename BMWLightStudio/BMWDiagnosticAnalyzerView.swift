@@ -131,6 +131,20 @@ struct BMWDiagnosticAnalyzerView: View {
         let reassembledResponse = elmBuffer.takeCompletedResponse() ?? ""
         let reassembledFrames = BMWKWPCodec.extractFrames(from: reassembledResponse)
 
+        let multiPromptBuffer = ELM327Manager()
+        multiPromptBuffer.receive("FIRST>SECOND>")
+        let firstPromptResponse = multiPromptBuffer.takeCompletedResponse()
+        let secondPromptResponse = multiPromptBuffer.takeCompletedResponse()
+
+        let boundedBuffer = ELM327Manager()
+        boundedBuffer.receive(String(repeating: "A", count: 20_000))
+        let boundedPartial = boundedBuffer.takePartialResponse()
+
+        let resetBuffer = ELM327Manager()
+        resetBuffer.receive("INCOMPLETE RESPONSE")
+        resetBuffer.reset()
+        let resetClearedBuffer = resetBuffer.takePartialResponse().isEmpty
+
         let truncatedFrame = BMWKWPCodec.extractFrames(
             from: String(compactValidFrame.dropLast(2))
         )
@@ -223,6 +237,21 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Отклонение кадра с повреждённой контрольной суммой",
                 corruptedExtractedFrames.isEmpty,
                 "Кадр с неверной checksum не должен извлекаться"
+            ),
+            (
+                "Разделение нескольких ответов по prompt",
+                firstPromptResponse == "FIRST>" && secondPromptResponse == "SECOND>",
+                "Два ответа, пришедшие одним BLE-фрагментом, должны извлекаться отдельно"
+            ),
+            (
+                "Ограничение размера буфера ELM",
+                !boundedPartial.isEmpty && boundedPartial.count <= 8_192,
+                "При переполнении буфер сокращается, а не растёт бесконечно"
+            ),
+            (
+                "Сброс незавершённого ответа ELM",
+                resetClearedBuffer,
+                "Перед новой командой остаток предыдущего ответа удаляется"
             ),
             (
                 "Игнорирование служебных строк ELM327",
