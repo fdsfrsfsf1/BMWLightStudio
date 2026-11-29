@@ -64,6 +64,17 @@ struct BMWDiagnosticAnalyzerView: View {
             kwpFixtureHex(payload: [0x7F, 0x1A, 0x31])
         )
 
+        let validOBDEvidence = BMWProtocolAssessment.evaluate(
+            log: ["[DIAGNOSTIC] 41 00"],
+            isBluetoothConnected: false,
+            isAdapterReady: false
+        )
+        let invalidOBDEvidence = BMWProtocolAssessment.evaluate(
+            log: ["[DIAGNOSTIC] xyz 41"],
+            isBluetoothConnected: false,
+            isAdapterReady: false
+        )
+
         let frmFixtureBytes = parseHexFixture(
             "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
         )
@@ -194,6 +205,16 @@ struct BMWDiagnosticAnalyzerView: View {
                 negativeKWP.type == .negative &&
                     negativeKWP.explanation.contains("31"),
                 "7F 1A 31 должен распознаваться как NRC 31"
+            ),
+            (
+                "Подтверждение корректного OBD Mode 01",
+                validOBDEvidence.obd == .confirmed,
+                "Полный HEX-ответ 41 00 распознаётся как OBD-II"
+            ),
+            (
+                "Отклонение случайного текста с числом 41",
+                invalidOBDEvidence.obd == .unavailable,
+                "Текст без корректной HEX-последовательности не подтверждает OBD"
             )
         ]
     }
