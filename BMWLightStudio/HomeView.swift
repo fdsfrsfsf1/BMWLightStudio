@@ -1,5 +1,6 @@
 
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @StateObject private var bluetooth = BluetoothManager()
@@ -434,6 +435,7 @@ struct PlaceholderView: View {
 
 struct BMWProtocolAssessmentView: View {
     @ObservedObject var manager: BluetoothManager
+    @State private var reportCopied = false
 
     private var assessment: BMWProtocolAssessment {
         BMWProtocolAssessment.evaluate(
@@ -486,9 +488,25 @@ struct BMWProtocolAssessmentView: View {
 
                 Divider()
 
-                Text("ЖУРНАЛ ОБМЕНА")
-                    .font(.caption.bold())
-                    .tracking(1.5)
+                HStack {
+                    Text("ЖУРНАЛ ОБМЕНА")
+                        .font(.caption.bold())
+                        .tracking(1.5)
+
+                    Spacer()
+
+                    Button {
+                        UIPasteboard.general.string = manager.fullDiagnosticReport
+                        reportCopied = true
+                    } label: {
+                        Label(
+                            reportCopied ? "Отчёт скопирован" : "Скопировать полный отчёт",
+                            systemImage: reportCopied ? "checkmark" : "doc.on.doc"
+                        )
+                        .font(.system(size: 12, weight: .semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
 
                 if manager.obdLog.isEmpty {
                     Text("Данных пока нет")
