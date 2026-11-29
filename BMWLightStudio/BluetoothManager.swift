@@ -945,6 +945,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
                 replies[command] = response
                 self.log("ELM RX \(command): \(response)")
+
+                // Keep a recoverable checkpoint after each completed adapter
+                // command in case iOS terminates the app mid-diagnostic.
+                self.persistDiagnosticReportIfAvailable()
             }
 
             let protocolSet = (replies["ATSP5"] ?? "")
@@ -1000,6 +1004,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 self.log("FRM RX FRAME: \(self.frmResponseHex)")
                 self.log("KWP PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
                 self.log("KWP CHECKSUM: OK (\(String(format: "%02X", frame.raw.last ?? 0)))")
+
+                // Persist the raw ECU response before any later parsing can fail.
+                self.persistDiagnosticReportIfAvailable()
 
                 if let record = BMWECUIdentificationRecord.parse(payload: frame.payload, option: 0x80) {
                     self.frmIdentificationDataHex = record.hex
@@ -1078,6 +1085,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 if !frmResponseFrames.contains(frameHex) {
                     frmResponseFrames.append(frameHex)
                 }
+
+                // Preserve every validated response, including unsupported
+                // identification options, for the eventual diagnostic handoff.
+                persistDiagnosticReportIfAvailable()
 
                 if let record = BMWECUIdentificationRecord.parse(
                     payload: frame.payload,
