@@ -868,6 +868,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             defer {
                 self.obdTestRunning = false
                 self.testTask = nil
+                self.persistDiagnosticReportIfAvailable()
             }
 
             let setupCommands: [(String, UInt64)] = [
@@ -997,7 +998,6 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             }
 
             self.log("========== DIAGNOSTIC TEST FINISHED ==========")
-            self.persistDiagnosticReportIfAvailable()
         }
     }
 
