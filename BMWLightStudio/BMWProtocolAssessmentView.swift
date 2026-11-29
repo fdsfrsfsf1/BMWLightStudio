@@ -54,7 +54,7 @@ struct BMWProtocolAssessmentView: View {
             )
 
             statusRow(
-                title: "BMW FRM1",
+                title: "ECU 0x72 · предполагаемый FRM1",
                 level: assessment.frm,
                 details: assessment.frmDetails
             )
