@@ -3,9 +3,7 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-// MARK: - BMW K-Line profiles
-// Оставлены для совместимости с существующим интерфейсом.
-// Пока не используются для отправки команд в автомобиль.
+// MARK: - BMW protocol profiles
 
 enum BMWKLineProfile: String, CaseIterable, Identifiable {
     case iso9141 = "ISO 9141-2"
@@ -31,9 +29,7 @@ enum BMWKLineProfile: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - BMW KWP2000 frame
-// Только локальный тест кодека. Не является подтверждённым
-// протоколом обмена с FRM1 конкретного автомобиля.
+// MARK: - KWP codec
 
 struct BMWKWPFrame {
     let format: UInt8
@@ -53,9 +49,9 @@ enum BMWKWPCodecError: Error {
     var description: String {
         switch self {
         case .emptyPayload: return "Пустой KWP2000 payload"
-        case .payloadTooLong: return "Payload превышает допустимую длину"
+        case .payloadTooLong: return "Payload слишком длинный"
         case .frameTooShort: return "Кадр слишком короткий"
-        case .invalidLength: return "Неверная длина KWP2000-кадра"
+        case .invalidLength: return "Неверная длина кадра"
         case .invalidChecksum: return "Неверная контрольная сумма"
         }
     }
@@ -136,7 +132,7 @@ enum BMWKWPCodec {
     }
 }
 
-// MARK: - BMW response models
+// MARK: - Response models
 
 enum BMWKLineResponseStatus {
     case success
@@ -157,6 +153,13 @@ struct BMWKLineResponse {
     }
 }
 
+// MARK: - Diagnostic command
+
+private struct BMWDiagnosticCommand {
+    let title: String
+    let command: String
+}
+
 // MARK: - Bluetooth Manager
 
 final class BluetoothManager: NSObject, ObservableObject {
@@ -173,14 +176,14 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var obdLog: [String] = []
     @Published private(set) var obdTestRunning = false
 
-    @Published private(set) var selectedBMWProtocol = "Не выбран"
+    @Published private(set) var selectedBMWProtocol = "Автоопределение"
 
     @Published private(set) var additionalChannelStatus =
         "Дополнительный канал не проверен"
 
     @Published private(set) var adapterInformation: [String] = []
 
-    // MARK: Protocol selection
+    // MARK: Protocol
 
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
@@ -191,11 +194,19 @@ final class BluetoothManager: NSObject, ObservableObject {
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var connectedPeripheral: CBPeripheral?
 
-    private var obdWriteCharacteristic: CBCharacteristic?
-    private var obdNotifyCharacteristic: CBCharacteristic?
+    // Selected transport
+    private var transportWriteCharacteristic: CBCharacteristic?
+    private var transportNotifyCharacteristic: CBCharacteristic?
+
+    // Native vLinker channel
     private var bmwNativeCharacteristic: CBCharacteristic?
 
-    private var deviceInformationCharacteristics: [CBCharacteristic] = []
+    // Standard 18F0 channel
+    private var obdWriteCharacteristic: CBCharacteristic?
+    private var obdNotifyCharacteristic: CBCharacteristic?
+
+    private var transportNotifyReady = false
+    private var transportConfigured = false
 
     // MARK: UUID
 
@@ -213,9 +224,19 @@ final class BluetoothManager: NSObject, ObservableObject {
         string: "BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F"
     )
 
-    // MARK: Internal state
+    // MARK: GATT discovery
 
+    private var discoveredServiceCount = 0
+    private var completedServiceDiscovery = Set<String>()
+
+    // MARK: Command engine
+
+    private var commandQueue: [BMWDiagnosticCommand] = []
+    private var activeCommand: BMWDiagnosticCommand?
     private var responseBuffer = ""
+    private var commandTimeoutID: UUID?
+
+    private var adapterIdentificationCompleted = false
 
     override init() {
         super.init()
@@ -233,16 +254,9 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private func log(_ message: String) {
         obdLog.append("[\(timestamp())] \(message)")
-        trimDiagnosticLog()
-    }
 
-    private func trimDiagnosticLog() {
         if obdLog.count > 300 {
             obdLog.removeFirst(obdLog.count - 300)
-        }
-
-        if gattDetails.count > 300 {
-            gattDetails.removeFirst(gattDetails.count - 300)
         }
     }
 
@@ -280,13 +294,6 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
         if properties.contains(.notify) { flags.append("NOTIFY") }
         if properties.contains(.indicate) { flags.append("INDICATE") }
-        if properties.contains(.broadcast) { flags.append("BROADCAST") }
-        if properties.contains(.authenticatedSignedWrites) {
-            flags.append("SIGNED WRITE")
-        }
-        if properties.contains(.extendedProperties) {
-            flags.append("EXTENDED")
-        }
 
         return flags.isEmpty ? "NO PROPERTIES" : flags.joined(separator: ", ")
     }
@@ -321,93 +328,109 @@ final class BluetoothManager: NSObject, ObservableObject {
             displayValue = hexString(data)
         }
 
-        let line = "\(deviceInformationName(for: characteristic.uuid)): \(displayValue)"
+        let name = deviceInformationName(for: characteristic.uuid)
+        let line = "\(name): \(displayValue)"
 
         adapterInformation.removeAll {
-            $0.hasPrefix(deviceInformationName(for: characteristic.uuid) + ":")
+            $0.hasPrefix(name + ":")
         }
 
         adapterInformation.append(line)
         gattDetails.append(line)
-
         log("DEVICE INFO: \(line)")
     }
 
-    // MARK: - Additional channel
+    // MARK: - GATT transport selection
 
-    private func inspectAdditionalChannel(
-        _ peripheral: CBPeripheral,
-        characteristic: CBCharacteristic
-    ) {
-        bmwNativeCharacteristic = characteristic
+    private func configureTransportIfReady() {
+        guard !transportConfigured else { return }
+        guard let peripheral = connectedPeripheral else { return }
+        guard let services = peripheral.services else { return }
 
-        let properties = characteristicProperties(characteristic)
-
-        gattDetails.append("Дополнительный BLE-канал найден")
-        gattDetails.append("UUID: \(characteristic.uuid.uuidString)")
-        gattDetails.append("Свойства: \(properties)")
-
-        additionalChannelStatus = "Характеристика найдена"
-
-        log("ДОПОЛНИТЕЛЬНЫЙ BLE-КАНАЛ НАЙДЕН")
-        log("UUID: \(characteristic.uuid.uuidString)")
-        log("Свойства: \(properties)")
-
-        if characteristic.properties.contains(.read) {
-            log("Запрашиваю чтение дополнительной характеристики")
-            peripheral.readValue(for: characteristic)
-        } else {
-            log("Дополнительная характеристика не поддерживает READ")
+        guard completedServiceDiscovery.count >= services.count else {
+            return
         }
 
-        if characteristic.properties.contains(.notify)
-            || characteristic.properties.contains(.indicate) {
-            log("Включаю уведомления дополнительной характеристики")
-            peripheral.setNotifyValue(true, for: characteristic)
-        } else {
-            log("Дополнительная характеристика не поддерживает NOTIFY")
+        transportConfigured = true
+
+        // В первую очередь используем нативный BLE UART vLinker.
+        if let native = bmwNativeCharacteristic,
+           native.properties.contains(.notify),
+           native.properties.contains(.write)
+                || native.properties.contains(.writeWithoutResponse) {
+
+            transportWriteCharacteristic = native
+            transportNotifyCharacteristic = native
+
+            additionalChannelStatus = "Выбран нативный канал vLinker"
+
+            log("ВЫБРАН НАТИВНЫЙ КАНАЛ VLINKER")
+            log("TX/RX: \(native.uuid.uuidString)")
+
+            peripheral.setNotifyValue(true, for: native)
+            return
         }
+
+        // Резервный вариант: BLE OBD UART 18F0.
+        if let tx = obdWriteCharacteristic,
+           let rx = obdNotifyCharacteristic,
+           rx.properties.contains(.notify),
+           tx.properties.contains(.write)
+                || tx.properties.contains(.writeWithoutResponse) {
+
+            transportWriteCharacteristic = tx
+            transportNotifyCharacteristic = rx
+
+            additionalChannelStatus = "Выбран канал 18F0"
+
+            log("ВЫБРАН РЕЗЕРВНЫЙ КАНАЛ 18F0")
+            log("TX: \(tx.uuid.uuidString)")
+            log("RX: \(rx.uuid.uuidString)")
+
+            peripheral.setNotifyValue(true, for: rx)
+            return
+        }
+
+        obdReady = false
+        stateText = "BLE подключён, канал обмена не найден"
+
+        log("ОШИБКА: НЕ НАЙДЕН ПОДХОДЯЩИЙ BLE UART")
     }
 
     // MARK: - Safe GATT reading
 
-    /// Повторное чтение доступных характеристик.
-    /// Метод не отправляет команды в автомобиль.
     func readAdapterInformation() {
         guard let peripheral = connectedPeripheral,
               peripheral.state == .connected else {
-            log("ЧТЕНИЕ: адаптер не подключён")
+            log("READ: адаптер не подключён")
+            return
+        }
+
+        guard let services = peripheral.services else {
+            log("READ: сервисы ещё не обнаружены")
+            peripheral.discoverServices(nil)
             return
         }
 
         log("========== GATT READ ==========")
 
-        guard let services = peripheral.services else {
-            log("Сервисы ещё не обнаружены")
-            peripheral.discoverServices(nil)
-            return
-        }
-
         for service in services {
-            guard let characteristics = service.characteristics else {
+            guard service.uuid == deviceInformationServiceUUID,
+                  let characteristics = service.characteristics else {
                 continue
             }
 
-            for characteristic in characteristics {
-                if characteristic.properties.contains(.read) {
-                    log("READ REQUEST: \(characteristic.uuid.uuidString)")
-                    peripheral.readValue(for: characteristic)
-                }
+            for characteristic in characteristics
+            where characteristic.properties.contains(.read) {
+                log("READ REQUEST: \(characteristic.uuid.uuidString)")
+                peripheral.readValue(for: characteristic)
             }
         }
 
-        log("Запросы чтения GATT отправлены")
-        log("Это чтение характеристик адаптера, не запрос к FRM")
+        log("Чтение стандартной информации адаптера завершено")
         log("===============================")
     }
 
-    /// Отдельное повторное чтение дополнительной характеристики.
-    /// Никакие данные в неё не записываются.
     func readAdditionalChannel() {
         guard let peripheral = connectedPeripheral,
               peripheral.state == .connected else {
@@ -416,19 +439,18 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         guard let characteristic = bmwNativeCharacteristic else {
-            log("Дополнительный канал: характеристика ещё не найдена")
+            log("Дополнительный канал не найден")
             additionalChannelStatus = "Характеристика не найдена"
             return
         }
 
         guard characteristic.properties.contains(.read) else {
-            log("Дополнительный канал не поддерживает чтение")
+            log("Дополнительный канал не поддерживает READ")
             additionalChannelStatus = "READ не поддерживается"
             return
         }
 
-        additionalChannelStatus = "Ожидание ответа на READ"
-        log("Повторное чтение дополнительного канала")
+        log("Повторное чтение характеристики vLinker")
         peripheral.readValue(for: characteristic)
     }
 
@@ -440,37 +462,36 @@ final class BluetoothManager: NSObject, ObservableObject {
         lastBMWResponse = nil
 
         log("Выбран профиль: \(profile.rawValue)")
-        log("Профиль сохранён для будущей диагностики")
-        log("Команды переключения протокола не отправлялись")
+        log("Профиль сохранён. Команда автомобилю не отправлялась.")
     }
 
     func resetBMWProtocol() {
         selectedProfile = nil
-        selectedBMWProtocol = "Не выбран"
+        selectedBMWProtocol = "Автоопределение"
         lastBMWResponse = nil
 
         log("Выбор профиля сброшен")
     }
 
-    // MARK: - Offline KWP self-test
+    // MARK: - Local codec test
 
     func runBMWKWPCodecSelfTest() {
-        log("========== BMW KWP2000 LOCAL TEST ==========")
+        log("========== BMW KWP LOCAL TEST ==========")
 
         do {
-            let candidateAddress: UInt8 = 0x72
+            let target: UInt8 = 0x72
 
             let request = try BMWKWPCodec.makeRequest(
                 payload: [0x1A, 0x80],
-                target: candidateAddress
+                target: target
             )
 
-            log("TX FRAME SAMPLE: \(BMWKWPCodec.hex(request))")
+            log("TX FIXTURE: \(BMWKWPCodec.hex(request))")
 
             var response: [UInt8] = [
                 0x82,
                 BMWKWPCodec.testerAddress,
-                candidateAddress,
+                target,
                 0x5A,
                 0x80
             ]
@@ -482,22 +503,20 @@ final class BluetoothManager: NSObject, ObservableObject {
             log("RX FIXTURE: \(BMWKWPCodec.hex(parsed.raw))")
             log("PAYLOAD: \(BMWKWPCodec.hex(parsed.payload))")
             log("CHECKSUM: OK")
-            log("KWP CODEC TEST: PASSED")
+            log("LOCAL TEST PASSED")
 
         } catch let error as BMWKWPCodecError {
-            log("KWP CODEC ERROR: \(error.description)")
+            log("KWP ERROR: \(error.description)")
         } catch {
-            log("KWP CODEC ERROR: \(error.localizedDescription)")
+            log("KWP ERROR: \(error.localizedDescription)")
         }
 
-        log("ЛОКАЛЬНЫЙ ТЕСТ. В АВТОМОБИЛЬ НИЧЕГО НЕ ОТПРАВЛЯЛОСЬ.")
-        log("===========================================")
+        log("Это локальный тест. В автомобиль ничего не отправлялось.")
+        log("========================================")
     }
 
-    // MARK: - Adapter check
+    // MARK: - Adapter identification
 
-    /// Старое имя метода оставлено для совместимости с HomeView.
-    /// Теперь это безопасная проверка GATT, без AT-команд и OBD-запросов.
     func identifyOBDAdapter() {
         guard isConnected else {
             log("Проверка невозможна: адаптер не подключён")
@@ -505,24 +524,206 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         guard !obdTestRunning else {
-            log("Проверка уже выполняется")
+            log("Диагностическая последовательность уже выполняется")
+            return
+        }
+
+        guard transportNotifyReady,
+              transportWriteCharacteristic != nil else {
+            log("Канал передачи ещё не готов")
             return
         }
 
         obdTestRunning = true
-        log("НАЧАТА БЕЗОПАСНАЯ ПРОВЕРКА BLE/GATT")
+        adapterIdentificationCompleted = false
 
-        readAdapterInformation()
-        readAdditionalChannel()
+        commandQueue = [
+            BMWDiagnosticCommand(title: "Сброс адаптера", command: "ATZ"),
+            BMWDiagnosticCommand(title: "Отключение эха", command: "ATE0"),
+            BMWDiagnosticCommand(title: "Отключение переносов строк", command: "ATL0"),
+            BMWDiagnosticCommand(title: "Формат пробелов", command: "ATS0"),
+            BMWDiagnosticCommand(title: "Заголовки", command: "ATH1"),
+            BMWDiagnosticCommand(title: "Автоопределение протокола", command: "ATSP0"),
+            BMWDiagnosticCommand(title: "Идентификация адаптера", command: "ATI"),
+            BMWDiagnosticCommand(title: "Определение протокола", command: "ATDP"),
+            BMWDiagnosticCommand(title: "Номер протокола", command: "ATDPN"),
+            BMWDiagnosticCommand(title: "Проверка OBD-ответа", command: "0100")
+        ]
 
-        obdTestRunning = false
+        log("")
+        log("========== НАЧАЛО ДИАГНОСТИКИ ==========")
+        log("Адаптер: \(adapterName)")
+        log("BLE-канал готов")
+        log("Запускаю последовательность команд ELM")
 
-        log("Проверка GATT завершена")
-        log("Связь с FRM1 не подтверждена")
-        log("Команды в автомобиль не отправлялись")
+        sendNextCommand()
     }
 
-    // MARK: - Response parser
+    // MARK: - Command queue
+
+    private func sendNextCommand() {
+        guard obdTestRunning else { return }
+
+        guard !commandQueue.isEmpty else {
+            finishIdentification()
+            return
+        }
+
+        guard let peripheral = connectedPeripheral,
+              let characteristic = transportWriteCharacteristic else {
+            log("ОШИБКА: BLE-соединение потеряно")
+            finishIdentification()
+            return
+        }
+
+        let command = commandQueue.removeFirst()
+
+        activeCommand = command
+        responseBuffer = ""
+
+        log("")
+        log("TX [\(command.title)]: \(command.command)")
+
+        let data = Data((command.command + "\r").utf8)
+
+        let writeType: CBCharacteristicWriteType
+
+        if characteristic.properties.contains(.write) {
+            writeType = .withResponse
+        } else if characteristic.properties.contains(.writeWithoutResponse) {
+            writeType = .withoutResponse
+        } else {
+            log("ОШИБКА: характеристика не поддерживает WRITE")
+            finishIdentification()
+            return
+        }
+
+        peripheral.writeValue(
+            data,
+            for: characteristic,
+            type: writeType
+        )
+
+        let timeoutID = UUID()
+        commandTimeoutID = timeoutID
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) { [weak self] in
+            guard let self,
+                  self.commandTimeoutID == timeoutID,
+                  self.activeCommand != nil else {
+                return
+            }
+
+            self.handleCommandTimeout()
+        }
+    }
+
+    private func handleCommandTimeout() {
+        guard let command = activeCommand else { return }
+
+        log("TIMEOUT: \(command.command)")
+
+        if !responseBuffer.isEmpty {
+            log("ЧАСТИЧНЫЙ ОТВЕТ: \(responseBuffer)")
+        } else {
+            log("Ответ не получен")
+        }
+
+        lastBMWResponse = BMWKLineResponse(
+            raw: responseBuffer,
+            lines: [],
+            status: .timeout
+        )
+
+        activeCommand = nil
+        commandTimeoutID = nil
+        responseBuffer = ""
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.sendNextCommand()
+        }
+    }
+
+    private func handlePromptReceived() {
+        guard let command = activeCommand else { return }
+
+        commandTimeoutID = nil
+
+        let raw = responseBuffer
+        let parsed = parseBMWResponse(raw)
+
+        log("RX [\(command.title)]")
+        log(raw.isEmpty ? "<пустой ответ>" : raw)
+        log("STATUS: \(responseStatusText(parsed.status))")
+
+        if command.command == "ATI" {
+            let info = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !info.isEmpty {
+                adapterInformation.removeAll {
+                    $0.hasPrefix("ELM: ")
+                }
+                adapterInformation.append("ELM: \(info)")
+            }
+        }
+
+        if command.command == "ATDP" || command.command == "ATDPN" {
+            let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !value.isEmpty {
+                adapterInformation.append("\(command.command): \(value)")
+            }
+        }
+
+        if command.command == "0100" {
+            let normalized = raw.uppercased()
+                .replacingOccurrences(of: " ", with: "")
+                .replacingOccurrences(of: "\r", with: "")
+                .replacingOccurrences(of: "\n", with: "")
+
+            if normalized.contains("4100") {
+                log("СТАНДАРТНЫЙ OBD-ОТВЕТ ПОЛУЧЕН")
+                log("Это подтверждает ответ диагностической системы автомобиля.")
+                log("Это НЕ подтверждает связь с FRM.")
+            } else {
+                log("Стандартный OBD-ответ 0100 не подтверждён")
+            }
+        }
+
+        activeCommand = nil
+        responseBuffer = ""
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.sendNextCommand()
+        }
+    }
+
+    private func finishIdentification() {
+        commandQueue.removeAll()
+        activeCommand = nil
+        commandTimeoutID = nil
+        responseBuffer = ""
+
+        obdTestRunning = false
+        adapterIdentificationCompleted = true
+
+        log("")
+        log("========== ДИАГНОСТИКА ЗАВЕРШЕНА ==========")
+        log("BLE-транспорт: \(transportNotifyReady ? "ГОТОВ" : "НЕТ")")
+        log("Ответ FRM1: НЕ ПРОВЕРЯЛСЯ")
+        log("===========================================")
+    }
+
+    private func responseStatusText(
+        _ status: BMWKLineResponseStatus
+    ) -> String {
+        switch status {
+        case .success: return "УСПЕШНЫЙ ОТВЕТ"
+        case .noData: return "НЕТ ДАННЫХ"
+        case .unableToConnect: return "НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ"
+        case .adapterError: return "ОШИБКА АДАПТЕРА"
+        case .timeout: return "ТАЙМАУТ"
+        case .unknown: return "НЕИЗВЕСТНЫЙ ОТВЕТ"
+        }
+    }
 
     private func parseBMWResponse(_ raw: String) -> BMWKLineResponse {
         let normalized = raw
@@ -563,14 +764,14 @@ final class BluetoothManager: NSObject, ObservableObject {
             status = .unknown
         }
 
-        let response = BMWKLineResponse(
+        let result = BMWKLineResponse(
             raw: raw,
             lines: lines,
             status: status
         )
 
-        lastBMWResponse = response
-        return response
+        lastBMWResponse = result
+        return result
     }
 
     // MARK: - Bluetooth scanning
@@ -578,9 +779,11 @@ final class BluetoothManager: NSObject, ObservableObject {
     func scan() {
         guard central.state == .poweredOn else {
             stateText = "Включи Bluetooth"
-            log("СКАНИРОВАНИЕ: Bluetooth не включён")
+            log("Bluetooth не включён")
             return
         }
+
+        central.stopScan()
 
         discoveredNames.removeAll()
         peripherals.removeAll()
@@ -604,12 +807,13 @@ final class BluetoothManager: NSObject, ObservableObject {
                 || name.localizedCaseInsensitiveContains("V-LINK")
         }) else {
             stateText = "vLinker не найден. Запусти поиск."
-            log("vLinker не найден среди обнаруженных устройств")
+            log("vLinker не найден")
             return
         }
 
         stateText = "Подключение…"
         log("Подключение к \(match.name ?? "vLinker")")
+
         central.stopScan()
         match.delegate = self
         central.connect(match, options: nil)
@@ -617,7 +821,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     func disconnect() {
         guard let peripheral = connectedPeripheral else {
-            log("Отключение: активного соединения нет")
+            log("Активного соединения нет")
             return
         }
 
@@ -640,12 +844,18 @@ final class BluetoothManager: NSObject, ObservableObject {
     func refreshGATTServices() {
         guard let peripheral = connectedPeripheral,
               peripheral.state == .connected else {
-            log("Невозможно обновить GATT: устройство не подключено")
+            log("Адаптер не подключён")
             return
         }
 
         gattDetails.removeAll()
         adapterInformation.removeAll()
+
+        transportConfigured = false
+        transportNotifyReady = false
+        obdReady = false
+
+        completedServiceDiscovery.removeAll()
 
         log("Повторное обнаружение BLE-сервисов")
         peripheral.discoverServices(nil)
@@ -668,11 +878,11 @@ extension BluetoothManager: CBCentralManagerDelegate {
 
         case .unauthorized:
             stateText = "Нет разрешения Bluetooth"
-            log("Нет разрешения на использование Bluetooth")
+            log("Нет разрешения Bluetooth")
 
         case .unsupported:
             stateText = "Bluetooth недоступен"
-            log("Устройство не поддерживает Bluetooth")
+            log("Bluetooth не поддерживается")
 
         case .resetting:
             stateText = "Перезапуск Bluetooth…"
@@ -700,7 +910,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
 
         if !discoveredNames.contains(name) {
             discoveredNames.append(name)
-            log("Найдено BLE-устройство: \(name), RSSI: \(RSSI)")
+            log("Найдено: \(name), RSSI: \(RSSI)")
         }
 
         if name.localizedCaseInsensitiveContains("vLinker")
@@ -720,24 +930,39 @@ extension BluetoothManager: CBCentralManagerDelegate {
         peripheral.delegate = self
 
         obdReady = false
+        obdTestRunning = false
+
+        transportWriteCharacteristic = nil
+        transportNotifyCharacteristic = nil
+        transportNotifyReady = false
+        transportConfigured = false
+
+        bmwNativeCharacteristic = nil
         obdWriteCharacteristic = nil
         obdNotifyCharacteristic = nil
-        bmwNativeCharacteristic = nil
-        deviceInformationCharacteristics.removeAll()
+
+        discoveredServiceCount = 0
+        completedServiceDiscovery.removeAll()
+
         adapterInformation.removeAll()
+        commandQueue.removeAll()
+        activeCommand = nil
+        responseBuffer = ""
+
+        additionalChannelStatus = "Поиск каналов…"
 
         gattDetails = [
             "BLE-соединение установлено",
             "Устройство: \(adapterName)",
             "ID: \(peripheral.identifier.uuidString)",
-            "Запрашиваю список сервисов…"
+            "Запрашиваю сервисы…"
         ]
 
         stateText = "BLE подключён. Изучаю сервисы…"
 
         log("BLE СОЕДИНЕНИЕ УСТАНОВЛЕНО")
         log("Устройство: \(adapterName)")
-        log("UUID устройства: \(peripheral.identifier.uuidString)")
+        log("UUID: \(peripheral.identifier.uuidString)")
 
         peripheral.discoverServices(nil)
     }
@@ -753,6 +978,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
 
         let reason = error?.localizedDescription ?? "неизвестно"
         stateText = "Ошибка подключения: \(reason)"
+
         log("ОШИБКА ПОДКЛЮЧЕНИЯ: \(reason)")
     }
 
@@ -766,12 +992,20 @@ extension BluetoothManager: CBCentralManagerDelegate {
         obdTestRunning = false
 
         connectedPeripheral = nil
+
+        transportWriteCharacteristic = nil
+        transportNotifyCharacteristic = nil
+        transportNotifyReady = false
+
+        bmwNativeCharacteristic = nil
         obdWriteCharacteristic = nil
         obdNotifyCharacteristic = nil
-        bmwNativeCharacteristic = nil
-        deviceInformationCharacteristics.removeAll()
 
+        commandQueue.removeAll()
+        activeCommand = nil
+        commandTimeoutID = nil
         responseBuffer = ""
+
         additionalChannelStatus = "Соединение разорвано"
         gattDetails.removeAll()
 
@@ -794,27 +1028,27 @@ extension BluetoothManager: CBPeripheralDelegate {
         didDiscoverServices error: Error?
     ) {
         if let error {
-            stateText = "Ошибка чтения BLE-сервисов: \(error.localizedDescription)"
-            gattDetails.append("Ошибка: \(error.localizedDescription)")
-            log("ОШИБКА DISCOVER SERVICES: \(error.localizedDescription)")
+            stateText = "Ошибка BLE-сервисов: \(error.localizedDescription)"
+            log("DISCOVER SERVICES ERROR: \(error.localizedDescription)")
             return
         }
 
         guard let services = peripheral.services,
               !services.isEmpty else {
-            stateText = "BLE подключён, сервисы не обнаружены"
+            stateText = "Сервисы не обнаружены"
             log("BLE: сервисы не обнаружены")
             return
         }
+
+        discoveredServiceCount = services.count
+        completedServiceDiscovery.removeAll()
 
         gattDetails = ["Найдено сервисов: \(services.count)"]
         log("Найдено BLE-сервисов: \(services.count)")
 
         for service in services {
-            let uuid = service.uuid.uuidString
-
-            gattDetails.append("Сервис: \(uuid)")
-            log("GATT SERVICE: \(uuid)")
+            gattDetails.append("Сервис: \(service.uuid.uuidString)")
+            log("GATT SERVICE: \(service.uuid.uuidString)")
 
             peripheral.discoverCharacteristics(nil, for: service)
         }
@@ -826,21 +1060,17 @@ extension BluetoothManager: CBPeripheralDelegate {
         error: Error?
     ) {
         if let error {
-            gattDetails.append(
-                "Ошибка характеристик: \(error.localizedDescription)"
-            )
-            log("ОШИБКА DISCOVER CHARACTERISTICS: \(error.localizedDescription)")
+            log("CHARACTERISTICS ERROR: \(error.localizedDescription)")
             return
         }
 
         guard let characteristics = service.characteristics else {
-            log("Сервис \(service.uuid.uuidString): характеристики отсутствуют")
+            completedServiceDiscovery.insert(service.uuid.uuidString)
+            configureTransportIfReady()
             return
         }
 
-        log(
-            "Сервис \(service.uuid.uuidString): найдено характеристик \(characteristics.count)"
-        )
+        log("Сервис \(service.uuid): характеристик \(characteristics.count)")
 
         for characteristic in characteristics {
             let properties = characteristicProperties(characteristic)
@@ -849,44 +1079,41 @@ extension BluetoothManager: CBPeripheralDelegate {
                 "• \(characteristic.uuid.uuidString) [\(properties)]"
             )
 
-            log("GATT CHARACTERISTIC: \(characteristic.uuid.uuidString)")
+            log("CHARACTERISTIC: \(characteristic.uuid.uuidString)")
             log("PROPERTIES: \(properties)")
 
-            // Стандартная информация об адаптере.
-            if service.uuid == deviceInformationServiceUUID {
-                deviceInformationCharacteristics.append(characteristic)
-
-                if characteristic.properties.contains(.read) {
-                    log("DEVICE INFO READ: \(characteristic.uuid.uuidString)")
-                    peripheral.readValue(for: characteristic)
-                }
+            // Device Information
+            if service.uuid == deviceInformationServiceUUID,
+               characteristic.properties.contains(.read) {
+                peripheral.readValue(for: characteristic)
             }
 
-            // Дополнительный канал vLinker.
+            // Native vLinker BLE UART
             if service.uuid == bmwNativeServiceUUID,
                characteristic.uuid == bmwNativeCharacteristicUUID {
-                inspectAdditionalChannel(
-                    peripheral,
-                    characteristic: characteristic
-                )
+                bmwNativeCharacteristic = characteristic
+
+                additionalChannelStatus = "Нативная характеристика найдена"
+
+                log("VLINKER NATIVE CHARACTERISTIC FOUND")
             }
 
-            // Стандартный BLE OBD-канал.
+            // Standard BLE OBD UART
             if service.uuid == obdServiceUUID {
                 if characteristic.uuid == obdWriteUUID {
                     obdWriteCharacteristic = characteristic
-                    gattDetails.append("Канал 2AF1 найден")
-                    log("OBD TX CHARACTERISTIC НАЙДЕНА: 2AF1")
+                    log("18F0 TX FOUND")
                 }
 
                 if characteristic.uuid == obdNotifyUUID {
                     obdNotifyCharacteristic = characteristic
-                    gattDetails.append("Включаю уведомления 2AF0")
-                    log("OBD RX CHARACTERISTIC НАЙДЕНА: 2AF0")
-                    peripheral.setNotifyValue(true, for: characteristic)
+                    log("18F0 RX FOUND")
                 }
             }
         }
+
+        completedServiceDiscovery.insert(service.uuid.uuidString)
+        configureTransportIfReady()
     }
 
     func peripheral(
@@ -895,48 +1122,39 @@ extension BluetoothManager: CBPeripheralDelegate {
         error: Error?
     ) {
         if let error {
-            let message =
-                "Ошибка уведомлений \(characteristic.uuid): \(error.localizedDescription)"
-
-            gattDetails.append(message)
-            log(message)
-
-            if characteristic.uuid == obdNotifyUUID {
-                obdReady = false
-            }
+            log("NOTIFY ERROR \(characteristic.uuid): \(error.localizedDescription)")
 
             if characteristic.uuid == bmwNativeCharacteristicUUID {
                 additionalChannelStatus = "Ошибка включения Notify"
             }
 
+            transportNotifyReady = false
+            obdReady = false
             return
         }
 
         log(
-            "NOTIFY STATE \(characteristic.uuid.uuidString): \(characteristic.isNotifying ? "ON" : "OFF")"
+            "NOTIFY \(characteristic.uuid): \(characteristic.isNotifying ? "ON" : "OFF")"
         )
 
-        if characteristic.uuid == obdNotifyUUID {
-            if characteristic.isNotifying,
-               obdWriteCharacteristic != nil {
-                obdReady = true
-                stateText = "BLE подключён. OBD BLE-канал доступен"
-                gattDetails.append("Уведомления 2AF0 включены")
-                log("OBD BLE-КАНАЛ ДОСТУПЕН")
-                log("Это не подтверждает связь с FRM1")
-            } else {
-                obdReady = false
-            }
+        guard characteristic.uuid == transportNotifyCharacteristic?.uuid else {
+            return
         }
 
-        if characteristic.uuid == bmwNativeCharacteristicUUID {
-            if characteristic.isNotifying {
-                additionalChannelStatus = "Notify включён, ожидаю данные"
-                gattDetails.append("Дополнительные уведомления включены")
-            } else {
-                additionalChannelStatus = "Notify выключен"
-                gattDetails.append("Дополнительные уведомления выключены")
-            }
+        if characteristic.isNotifying {
+            transportNotifyReady = true
+            obdReady = true
+
+            stateText = "BLE-канал vLinker готов"
+            additionalChannelStatus = "Канал передачи готов"
+
+            log("ДВУСТОРОННИЙ BLE UART ГОТОВ")
+            log("Можно отправлять команды адаптеру")
+            log("Связь с FRM пока не подтверждена")
+        } else {
+            transportNotifyReady = false
+            obdReady = false
+            stateText = "Ожидание BLE-канала"
         }
     }
 
@@ -946,11 +1164,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         error: Error?
     ) {
         if let error {
-            let message =
-                "Ошибка READ/RX \(characteristic.uuid): \(error.localizedDescription)"
-
-            log(message)
-            gattDetails.append(message)
+            log("READ/RX ERROR \(characteristic.uuid): \(error.localizedDescription)")
 
             if characteristic.uuid == bmwNativeCharacteristicUUID {
                 additionalChannelStatus = "Ошибка чтения"
@@ -960,41 +1174,44 @@ extension BluetoothManager: CBPeripheralDelegate {
         }
 
         guard let data = characteristic.value else {
-            log("BLE RX: значение отсутствует \(characteristic.uuid.uuidString)")
+            log("RX: значение отсутствует \(characteristic.uuid)")
             return
         }
 
         logBLE("RX", characteristic: characteristic, data: data)
 
-        // Информация об адаптере.
+        // Device Information
         if characteristic.service?.uuid == deviceInformationServiceUUID {
             processDeviceInformation(characteristic, data: data)
             return
         }
 
-        // Дополнительная характеристика.
-        if characteristic.uuid == bmwNativeCharacteristicUUID {
-            if data.isEmpty {
-                additionalChannelStatus = "Получено пустое значение"
-                log("ADDITIONAL CHANNEL: READ завершён, данных нет")
-            } else {
-                additionalChannelStatus = "Получены данные: \(data.count) байт"
-                log("ADDITIONAL CHANNEL: получены данные")
-                log("HEX: \(hexString(data))")
+        // Only selected RX channel enters command parser.
+        guard characteristic.uuid == transportNotifyCharacteristic?.uuid else {
+            if characteristic.uuid == bmwNativeCharacteristicUUID,
+               data.isEmpty {
+                additionalChannelStatus = "Пустой ответ на READ"
             }
-
             return
         }
 
-        // Стандартный OBD RX.
-        if characteristic.uuid == obdNotifyUUID {
-            guard let text = String(data: data, encoding: .utf8) else {
-                log("OBD RX HEX: \(hexString(data))")
-                return
-            }
-
-            responseBuffer += text
+        guard !data.isEmpty else {
+            log("RX: получен пустой пакет")
             return
+        }
+
+        guard let text = String(data: data, encoding: .utf8) else {
+            log("RX НЕ UTF-8: \(hexString(data))")
+            return
+        }
+
+        responseBuffer += text
+
+        if responseBuffer.contains(">") {
+            let parts = responseBuffer.components(separatedBy: ">")
+            responseBuffer = parts.first ?? ""
+
+            handlePromptReceived()
         }
     }
 
@@ -1004,11 +1221,9 @@ extension BluetoothManager: CBPeripheralDelegate {
         error: Error?
     ) {
         if let error {
-            log(
-                "BLE WRITE ERROR \(characteristic.uuid): \(error.localizedDescription)"
-            )
+            log("WRITE ERROR \(characteristic.uuid): \(error.localizedDescription)")
         } else {
-            log("BLE WRITE CONFIRMED: \(characteristic.uuid.uuidString)")
+            log("WRITE CONFIRMED: \(characteristic.uuid.uuidString)")
         }
     }
 
