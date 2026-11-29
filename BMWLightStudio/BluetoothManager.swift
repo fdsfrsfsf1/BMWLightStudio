@@ -548,11 +548,14 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             // Regression test based on the real vLinker response:
             // ELM status text + complete KWP frame + prompt.
-            let liveResponseFixture = """
-            BUS INIT: OK
-            9FF1725A80000009128184101205C047582006040409000C04070000030300000000D6
-            >
-            """
+            // Имитируем произвольное разбиение одного ответа на BLE-уведомления,
+            // включая разрыв внутри HEX-байта.
+            let liveResponseChunks = [
+                "BUS INIT: OK\\r\\n9FF1725A8",
+                "0000009128184101205C047582006040409000C04070000030300000000D6",
+                "\\r\\n>"
+            ]
+            let liveResponseFixture = liveResponseChunks.joined()
 
             guard let extractedFrame = extractKWPFrame(from: liveResponseFixture) else {
                 log("KWP STREAM EXTRACTION TEST: FAILED")
@@ -806,6 +809,8 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         obdTestRunning = true
         stateText = "Настройка адаптера и проверка FRM..."
+
+        runBMWKWPCodecSelfTest()
 
         log("========== BMW FULL DIAGNOSTIC TEST ==========")
         log("Адаптер: vLinker BM+")
