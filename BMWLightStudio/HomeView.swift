@@ -35,6 +35,17 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
 
+                    NavigationLink {
+                        BMWDiagnosticTransportView()
+                    } label: {
+                        MenuTile(
+                            title: "Диагностические интерфейсы",
+                            detail: "OBD · BLE · BMW D-Bus · FRM",
+                            symbol: "cable.connector"
+                        )
+                    }
+                    .buttonStyle(.plain)
+
                     menuView
                     footerView
                 }
