@@ -73,6 +73,36 @@ struct BMWDiagnosticAnalyzerView: View {
             tester: 0x73
         )) ?? []
 
+        let validFrameOne = kwpFixtureHex(payload: [0x5A, 0x80])
+        let validFrameTwo = kwpFixtureHex(payload: [0x5A, 0x87])
+        let concatenatedFrames = BMWKWPCodec.extractFrames(
+            from: "\(validFrameOne)\\r\\n\\(validFrameTwo)"
+        )
+
+        let compactValidFrame = validFrameOne.filter { !$0.isWhitespace }
+        let splitIndex = compactValidFrame.index(
+            compactValidFrame.startIndex,
+            offsetBy: compactValidFrame.count / 2
+        )
+        let elmBuffer = ELM327Manager()
+        elmBuffer.receive(String(compactValidFrame[..<splitIndex]))
+        let promptBeforeCompletion = elmBuffer.takeCompletedResponse()
+        elmBuffer.receive(String(compactValidFrame[splitIndex...]) + ">")
+        let reassembledResponse = elmBuffer.takeCompletedResponse() ?? ""
+        let reassembledFrames = BMWKWPCodec.extractFrames(from: reassembledResponse)
+
+        let truncatedFrame = BMWKWPCodec.extractFrames(
+            from: String(compactValidFrame.dropLast(2))
+        )
+        let corruptedFrameBytes = parseHexFixture(validFrameOne)
+        var corruptedFrame = corruptedFrameBytes
+        if !corruptedFrame.isEmpty {
+            corruptedFrame[corruptedFrame.count - 1] ^= 0x01
+        }
+        let corruptedExtractedFrames = BMWKWPCodec.extractFrames(
+            from: BMWKWPCodec.hex(corruptedFrame)
+        )
+
         return [
             (
                 "Первый ответ адаптера",
@@ -133,6 +163,31 @@ struct BMWDiagnosticAnalyzerView: View {
                     "C2 F1 72 5A 80 5F"
                 ).type != .kwpFrame,
                 "Формат 0xC0 не должен классифицироваться как стандартный KWP-кадр"
+            ),
+            (
+                "Извлечение двух KWP-кадров из одного ответа",
+                concatenatedFrames.count == 2,
+                "Ожидаются оба корректных кадра из последовательного ответа"
+            ),
+            (
+                "Сборка фрагментированного BLE-ответа",
+                promptBeforeCompletion == nil && reassembledFrames.count == 1,
+                "До символа > ответ не завершён; после него кадр собирается целиком"
+            ),
+            (
+                "Отклонение обрезанного KWP-кадра",
+                truncatedFrame.isEmpty,
+                "Неполный кадр не должен попадать в результаты"
+            ),
+            (
+                "Отклонение кадра с повреждённой контрольной суммой",
+                corruptedExtractedFrames.isEmpty,
+                "Кадр с неверной checksum не должен извлекаться"
+            ),
+            (
+                "Игнорирование служебных строк ELM327",
+                BMWKWPCodec.extractFrames(from: "ATSHF172F1\\r\\n> ").isEmpty,
+                "Команды заголовка и prompt не являются ECU-кадрами"
             ),
             (
                 "Отрицательный ответ внутри KWP",
