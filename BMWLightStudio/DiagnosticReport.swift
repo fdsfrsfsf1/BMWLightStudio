@@ -32,22 +32,6 @@ extension BluetoothManager {
         """)
         
         sections.append("""
-        ================= ДОПОЛНИТЕЛЬНЫЙ КАНАЛ =================
-
-        \(additionalChannelStatus)
-
-        """)
-        
-        sections.append("""
-        ================= ИНФОРМАЦИЯ АДАПТЕРА =================
-
-        \(adapterInformation.isEmpty
-            ? "Информация не получена"
-            : adapterInformation.joined(separator: "\n"))
-
-        """)
-        
-        sections.append("""
         ================= НАЙДЕННЫЕ УСТРОЙСТВА =================
 
         \(discoveredNames.isEmpty
