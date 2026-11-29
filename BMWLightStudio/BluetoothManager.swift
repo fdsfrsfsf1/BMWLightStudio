@@ -574,10 +574,12 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             // Regression checks: checksum rejection, ECU addressing and ELM text extraction.
             var corruptedResponse = response
             corruptedResponse[corruptedResponse.count - 1] ^= 0x01
+            var checksumRejectionPassed = false
             do {
                 _ = try BMWKWPCodec.parseFrame(corruptedResponse)
                 log("KWP TEST FAILED: повреждённая контрольная сумма принята")
             } catch BMWKWPCodecError.invalidChecksum {
+                checksumRejectionPassed = true
                 log("KWP TEST PASSED: повреждённая контрольная сумма отклонена")
             }
 
@@ -598,8 +600,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             let extractionPassed = extracted.count == 1 && extracted[0].raw == response
             log("KWP TEST \(extractionPassed ? "PASSED" : "FAILED"): извлечение кадра из ответа ELM")
 
-            let allPassed = validIdentity && wrongAddressRejected &&
-                extractionPassed && corruptedResponse.last != response.last
+            let allPassed = checksumRejectionPassed && validIdentity &&
+                wrongAddressRejected && extractionPassed
             log("KWP CODEC TEST: \(allPassed ? "PASSED" : "CHECK REQUIRED")")
 
         } catch let error as BMWKWPCodecError {
