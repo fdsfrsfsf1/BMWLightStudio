@@ -31,7 +31,7 @@ struct HomeView: View {
                                 design: .rounded
                             ))
 
-                        Text("E90 · 2006 · FRM1")
+                        Text("E90 · 2006 · FRM-кандидат")
                             .font(.system(
                                 size: 14,
                                 weight: .medium,
