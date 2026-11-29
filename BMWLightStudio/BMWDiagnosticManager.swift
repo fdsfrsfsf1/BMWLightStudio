@@ -1,24 +1,22 @@
-
 import Foundation
 import Combine
 
 @MainActor
 final class BMWDiagnosticManager: ObservableObject {
 
-    enum State {
+    enum State: Equatable {
         case disconnected
         case adapterConnected
         case adapterConfigured
+        case frmAddressResponded
         case frmIdentified
     }
 
     @Published private(set) var state: State = .disconnected
-    @Published private(set) var statusText = "FRM1 ещё не идентифицирован"
+    @Published private(set) var statusText = "FRM ещё не идентифицирован"
 
     var isFRMIdentified: Bool {
-        if case .frmIdentified = state {
-            return true
-        }
+        if case .frmIdentified = state { return true }
         return false
     }
 
@@ -35,31 +33,39 @@ final class BMWDiagnosticManager: ObservableObject {
     }
 
     func updateAdapterProfile(isReady: Bool) {
-        if !isReady {
-            if case .adapterConfigured = state {
+        guard isReady else {
+            if state != .disconnected {
                 state = .adapterConnected
-            }
-
-            if case .disconnected = state {
-                statusText = "Адаптер не подключён"
-            } else {
                 statusText = "Адаптер подключён. FRM1 не проверен"
             }
             return
         }
 
-        guard case .disconnected = state else {
-            state = .adapterConfigured
-            statusText = "Профиль ELM настроен. FRM1 не идентифицирован"
-            return
-        }
-
+        guard state != .disconnected else { return }
         state = .adapterConfigured
         statusText = "Профиль ELM настроен. FRM1 не идентифицирован"
     }
 
+    func updateFRMIdentification(
+        addressResponded: Bool,
+        identityConfirmed: Bool
+    ) {
+        guard state != .disconnected else { return }
+
+        if identityConfirmed {
+            state = .frmIdentified
+            statusText = "Идентификатор FRM получен. Команды управления не проверены"
+        } else if addressResponded {
+            state = .frmAddressResponded
+            statusText = "Диагностический адрес ответил. Тип ECU не подтверждён"
+        } else {
+            state = .adapterConfigured
+            statusText = "Профиль ELM настроен. FRM1 не идентифицирован"
+        }
+    }
+
     func reset() {
         state = .disconnected
-        statusText = "FRM1 ещё не идентифицирован"
+        statusText = "FRM ещё не идентифицирован"
     }
 }

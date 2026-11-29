@@ -8,7 +8,9 @@ struct BMWProtocolAssessmentView: View {
         BMWProtocolAssessment.evaluate(
             log: manager.obdLog,
             isBluetoothConnected: manager.isConnected,
-            isAdapterReady: manager.obdReady
+            isAdapterReady: manager.obdReady,
+            frmAddressResponded: manager.frmAddressResponded,
+            frmIdentityConfirmed: manager.frmIdentityConfirmed
         )
     }
 

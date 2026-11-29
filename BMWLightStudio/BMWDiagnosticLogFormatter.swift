@@ -151,6 +151,22 @@ enum BMWDiagnosticResponseAnalyzer {
 
         let payloadHex = payload.map { hex($0) }.joined(separator: " ")
 
+        if let identification = BMWECUIdentificationRecord.parse(payload: payload, option: 0x80) {
+            return result(
+                .kwpFrame,
+                compact,
+                """
+                \(headerDescription)
+                \(checksumDescription)
+                Положительный ответ KWP на сервис 1A 80.
+                Длина идентификационных данных: \(identification.byteCount) байт.
+                Данные HEX: \(identification.hex).
+                ASCII-представление: \(identification.printableASCII).
+                Формат полей BMW пока не декодирован; название ECU не угадывается по адресу.
+                """
+            )
+        }
+
         if payload.count >= 6,
            payload[0] == 0x41,
            payload[1] == 0x00 {

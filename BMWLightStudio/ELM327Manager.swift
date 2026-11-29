@@ -3,6 +3,7 @@ import Foundation
 final class ELM327Manager {
 
     private var responseBuffer = ""
+    private let maximumBufferLength = 16_384
 
     // MARK: - Buffer
 
@@ -14,6 +15,10 @@ final class ELM327Manager {
 
     func receive(_ text: String) {
         responseBuffer += text
+
+        if responseBuffer.count > maximumBufferLength {
+            responseBuffer = String(responseBuffer.suffix(maximumBufferLength / 2))
+        }
     }
 
     // MARK: - Prompt

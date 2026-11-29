@@ -79,7 +79,15 @@ extension BluetoothManager {
 
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
         Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
-        FRM1: НЕ ПРОВЕРЯЛСЯ
+        Ответ адреса 0x72: \(frmAddressResponded ? "ПОЛУЧЕН" : "НЕ ПОЛУЧЕН")
+        Контрольная сумма KWP: \(frmChecksumValidated ? "ПРОВЕРЕНА" : "НЕ ПРОВЕРЕНА")
+        Данные ответа 1A 80: \(frmIdentificationDataHex.isEmpty ? "НЕТ" : frmIdentificationDataHex)
+        Длина данных идентификации: \(frmIdentificationByteCount) байт
+        ASCII-представление: \(frmIdentificationASCII.isEmpty ? "НЕТ" : frmIdentificationASCII)
+        Дополнительные идентификаторы:
+        \(frmIdentificationRecords.filter { $0.option != 0x80 }.map { "1A \($0.id) \($0.title): \($0.hex) | ASCII: \($0.printableASCII)" }.joined(separator: "\n"))
+        Идентификатор FRM: \(frmIdentityConfirmed ? "ПОДТВЕРЖДЁН" : "НЕ ПОДТВЕРЖДЁН")
+        Статус: \(frmProbeStatus)
         Управление светом: НЕ РЕАЛИЗОВАНО
 
         ==================================================

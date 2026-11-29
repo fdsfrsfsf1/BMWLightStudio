@@ -44,6 +44,8 @@ struct HomeView: View {
 
                     connectionCard
 
+                    BMWProtocolAssessmentView(manager: bluetooth)
+
                     // MARK: Main menu
 
                     VStack(spacing: 12) {
@@ -73,6 +75,16 @@ struct HomeView: View {
                                 title: "Задняя оптика",
                                 detail: "\(LightCatalog.rear.count) функций",
                                 symbol: "car.rear.waves.up"
+                            )
+                        }
+
+                        NavigationLink {
+                            BMWDiagnosticAnalyzerView(manager: bluetooth)
+                        } label: {
+                            MenuTile(
+                                title: "Анализатор",
+                                detail: "KWP · идентификация ECU",
+                                symbol: "waveform.path.ecg"
                             )
                         }
 
@@ -134,6 +146,20 @@ struct HomeView: View {
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
             diagnostic.updateAdapterProfile(isReady: ready)
         }
+        .onChange(of: bluetooth.frmAddressResponded) { responded in
+            diagnostic.updateFRMIdentification(
+                addressResponded: responded,
+                identityConfirmed: bluetooth.frmIdentityConfirmed
+            )
+            lightCommands.updateFRMVerification(bluetooth.frmIdentityConfirmed)
+        }
+        .onChange(of: bluetooth.frmIdentityConfirmed) { confirmed in
+            diagnostic.updateFRMIdentification(
+                addressResponded: bluetooth.frmAddressResponded,
+                identityConfirmed: confirmed
+            )
+            lightCommands.updateFRMVerification(confirmed)
+        }
     }
 
     // MARK: - Connection Card
@@ -170,6 +196,61 @@ struct HomeView: View {
             Text(diagnostic.statusText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            Text(bluetooth.frmProbeStatus)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+
+            if !bluetooth.frmResponseHex.isEmpty {
+                Text("KWP RX: \(bluetooth.frmResponseHex)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+
+            if bluetooth.frmChecksumValidated {
+                Label("Контрольная сумма KWP проверена", systemImage: "checkmark.seal.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.green)
+            }
+
+            if !bluetooth.frmIdentificationDataHex.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("ДАННЫЕ ИДЕНТИФИКАЦИИ · 1A 80")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+
+                    Text("\(bluetooth.frmIdentificationByteCount) байт")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    Text(bluetooth.frmIdentificationDataHex)
+                        .font(.system(size: 10, design: .monospaced))
+                        .textSelection(.enabled)
+
+                    Text("ASCII-представление: \(bluetooth.frmIdentificationASCII)")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+
+                    ForEach(bluetooth.frmIdentificationRecords.filter { $0.option != 0x80 }) { record in
+                        Divider().overlay(Color.white.opacity(0.08))
+                        Text("\(record.title) · 1A \(record.id)")
+                            .font(.caption.weight(.semibold))
+                        Text(record.hex.isEmpty ? "Пустые данные" : record.hex)
+                            .font(.system(size: 10, design: .monospaced))
+                            .textSelection(.enabled)
+                        Text("ASCII: \(record.printableASCII)")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+            }
 
             // MARK: Bluetooth Buttons
 
