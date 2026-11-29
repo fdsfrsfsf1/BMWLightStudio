@@ -551,9 +551,9 @@ final class BluetoothManager: NSObject, ObservableObject {
             // Имитируем произвольное разбиение одного ответа на BLE-уведомления,
             // включая разрыв внутри HEX-байта.
             let liveResponseChunks = [
-                "BUS INIT: OK\\r\\n9FF1725A8",
+                "BUS INIT: OK\r\n9FF1725A8",
                 "0000009128184101205C047582006040409000C04070000030300000000D6",
-                "\\r\\n>"
+                "\r\n>"
             ]
             let liveResponseFixture = liveResponseChunks.joined()
 
