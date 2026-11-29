@@ -1344,6 +1344,11 @@ extension BluetoothManager: CBCentralManagerDelegate {
         didFailToConnect peripheral: CBPeripheral,
         error: Error?
     ) {
+        guard connectedPeripheral == nil ||
+              connectedPeripheral?.identifier == peripheral.identifier else {
+            return
+        }
+
         isConnected = false
         connectedPeripheral = nil
         obdReady = false
@@ -1359,6 +1364,11 @@ extension BluetoothManager: CBCentralManagerDelegate {
         didDisconnectPeripheral peripheral: CBPeripheral,
         error: Error?
     ) {
+        // Ignore delayed callbacks from an older peripheral session.
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            return
+        }
+
         // Stop any in-flight probe first. Its cancelled defer must not replace
         // the final report snapshot created below.
         testTask?.cancel()
@@ -1579,7 +1589,10 @@ extension BluetoothManager: CBPeripheralDelegate {
         didWriteValueFor characteristic: CBCharacteristic,
         error: Error?
     ) {
-        guard characteristic.uuid == obdWriteUUID else { return }
+        guard characteristic.uuid == obdWriteUUID,
+              connectedPeripheral?.identifier == peripheral.identifier else {
+            return
+        }
 
         let continuation = pendingWriteContinuation
         pendingWriteContinuation = nil
