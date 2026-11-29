@@ -595,7 +595,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             log("KWP TEST \(wrongAddressRejected ? "PASSED" : "FAILED"): чужой адрес ECU отклонён")
 
             let extracted = BMWKWPCodec.extractFrames(
-                from: "SEARCHING...\\r\\n" + BMWKWPCodec.hex(response) + "\\r\\n>"
+                from: "SEARCHING...\r\n" + BMWKWPCodec.hex(response) + "\r\n>"
             )
             let extractionPassed = extracted.count == 1 && extracted[0].raw == response
             log("KWP TEST \(extractionPassed ? "PASSED" : "FAILED"): извлечение кадра из ответа ELM")
