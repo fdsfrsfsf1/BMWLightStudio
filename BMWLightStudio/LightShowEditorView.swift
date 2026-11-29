@@ -1,95 +1,124 @@
+
 import SwiftUI
 
-// MARK: - Элементы освещения
+// MARK: - Editor step
 
-enum LightElement: String, CaseIterable, Identifiable {
-    case leftAngel = "Левое ангельское кольцо"
-    case rightAngel = "Правое ангельское кольцо"
-    case leftFog = "Левая туманка"
-    case rightFog = "Правая туманка"
-    case leftTurn = "Левый поворотник"
-    case rightTurn = "Правый поворотник"
-    case lowBeam = "Ближний свет"
-    case highBeam = "Дальний свет"
+private struct BMWLightEditorStep: Identifiable {
+    let id = UUID()
+    var enabledLights: Set<BMWLightElement>
+    var durationMilliseconds: UInt64
 
-    var id: String { rawValue }
+    init(
+        element: BMWLightElement,
+        durationMilliseconds: UInt64 = 500
+    ) {
+        self.enabledLights = [element]
+        self.durationMilliseconds = durationMilliseconds
+    }
+
+    init(from step: BMWLightShowStep) {
+        self.enabledLights = step.enabledLights
+        self.durationMilliseconds = step.durationMilliseconds
+    }
+
+    var title: String {
+        enabledLights
+            .sorted { $0.rawValue < $1.rawValue }
+            .map(\.title)
+            .joined(separator: " + ")
+    }
 
     var symbol: String {
-        switch self {
-        case .leftAngel, .rightAngel:
+        guard let element = enabledLights.sorted(
+            by: { $0.rawValue < $1.rawValue }
+        ).first else {
+            return "light.beacon.max"
+        }
+
+        switch element {
+        case .angelEyes:
             return "circle.circle"
-        case .leftFog, .rightFog:
-            return "light.fog"
-        case .leftTurn, .rightTurn:
-            return "arrow.left.arrow.right"
         case .lowBeam:
             return "light.lowbeam"
         case .highBeam:
             return "light.highbeam"
+        case .fogLights:
+            return "light.fog"
+        case .leftTurnSignal, .rightTurnSignal:
+            return "arrow.left.arrow.right"
         }
+    }
+
+    func makeStep() -> BMWLightShowStep {
+        BMWLightShowStep(
+            enabledLights: enabledLights,
+            durationMilliseconds: durationMilliseconds
+        )
     }
 }
 
-// MARK: - Скорость
+// MARK: - Editor speed
 
-enum LightShowSpeed: String, CaseIterable, Identifiable {
+private enum BMWLightEditorSpeed: String, CaseIterable, Identifiable {
     case slow = "Медленная"
     case medium = "Средняя"
     case fast = "Быстрая"
 
     var id: String { rawValue }
 
-    var duration: UInt64 {
+    var durationMilliseconds: UInt64 {
         switch self {
-        case .slow: return 1_000_000_000
-        case .medium: return 500_000_000
-        case .fast: return 200_000_000
+        case .slow: return 1000
+        case .medium: return 500
+        case .fast: return 200
         }
+    }
+
+    var durationNanoseconds: UInt64 {
+        durationMilliseconds * 1_000_000
     }
 }
 
-// MARK: - Шаг сценария
+// MARK: - Light show editor
 
-struct LightShowStep: Identifiable {
-    let id = UUID()
-    var element: LightElement
-}
-
-// MARK: - Редактор сценариев
-
+@MainActor
 struct LightShowEditorView: View {
 
-    @State private var steps: [LightShowStep] = [
-        LightShowStep(element: .leftAngel),
-        LightShowStep(element: .rightAngel),
-        LightShowStep(element: .leftFog),
-        LightShowStep(element: .rightFog),
-        LightShowStep(element: .leftTurn),
-        LightShowStep(element: .rightTurn)
+    @StateObject private var library = BMWLightShowLibrary()
+
+    @State private var steps: [BMWLightEditorStep] = [
+        BMWLightEditorStep(element: .angelEyes),
+        BMWLightEditorStep(element: .lowBeam),
+        BMWLightEditorStep(element: .fogLights),
+        BMWLightEditorStep(element: .leftTurnSignal),
+        BMWLightEditorStep(element: .rightTurnSignal)
     ]
 
-    @State private var speed: LightShowSpeed = .medium
+    @State private var speed: BMWLightEditorSpeed = .medium
     @State private var repeats = true
+
     @State private var isPlaying = false
     @State private var activeStepID: UUID?
     @State private var playbackTask: Task<Void, Never>?
 
-    private var activeStep: LightShowStep? {
+    @State private var scenarioName = ""
+    @State private var showSaveAlert = false
+    @State private var errorMessage: String?
+    @State private var showError = false
+
+    private var activeStep: BMWLightEditorStep? {
         steps.first { $0.id == activeStepID }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-
                 header
-
                 previewCard
-
                 sequenceSection
-
                 settingsSection
-
+                savedScenariosSection
+                saveButton
                 playbackButton
 
                 Text("Режим редактора: команды FRM1 пока не отправляются")
@@ -104,12 +133,29 @@ struct LightShowEditorView: View {
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            library.reload()
+        }
         .onDisappear {
             stopPlayback()
         }
+        .alert("Сохранить сценарий", isPresented: $showSaveAlert) {
+            TextField("Название сценария", text: $scenarioName)
+
+            Button("Отмена", role: .cancel) {}
+
+            Button("Сохранить") {
+                saveScenario()
+            }
+        }
+        .alert("Ошибка", isPresented: $showError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "Неизвестная ошибка")
+        }
     }
 
-    // MARK: - Заголовок
+    // MARK: - Header
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -127,15 +173,15 @@ struct LightShowEditorView: View {
         }
     }
 
-    // MARK: - Предпросмотр
+    // MARK: - Preview
 
     private var previewCard: some View {
         VStack(spacing: 14) {
-            Image(systemName: activeStep?.element.symbol ?? "light.beacon.max")
+            Image(systemName: activeStep?.symbol ?? "light.beacon.max")
                 .font(.system(size: 48))
                 .foregroundStyle(activeStep == nil ? .gray : .orange)
 
-            Text(activeStep?.element.rawValue ?? "Сценарий готов")
+            Text(activeStep?.title ?? "Сценарий готов")
                 .font(.headline)
 
             Text(isPlaying ? "ВОСПРОИЗВЕДЕНИЕ" : "ОЖИДАНИЕ")
@@ -153,7 +199,7 @@ struct LightShowEditorView: View {
         .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
-    // MARK: - Последовательность
+    // MARK: - Sequence
 
     private var sequenceSection: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -174,11 +220,11 @@ struct LightShowEditorView: View {
             }
 
             Menu {
-                ForEach(LightElement.allCases) { element in
+                ForEach(BMWLightElement.allCases) { element in
                     Button {
                         addStep(element)
                     } label: {
-                        Label(element.rawValue, systemImage: element.symbol)
+                        Label(element.title, systemImage: symbol(for: element))
                     }
                 }
             } label: {
@@ -190,25 +236,34 @@ struct LightShowEditorView: View {
                     .background(Color.white.opacity(0.1))
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             }
-            .disabled(steps.count >= 20)
+            .disabled(steps.count >= 20 || isPlaying)
         }
     }
 
-    private func stepRow(_ step: LightShowStep, index: Int) -> some View {
+    private func stepRow(
+        _ step: BMWLightEditorStep,
+        index: Int
+    ) -> some View {
         HStack(spacing: 12) {
             Text(String(format: "%02d", index + 1))
                 .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.gray)
                 .frame(width: 25)
 
-            Image(systemName: step.element.symbol)
+            Image(systemName: step.symbol)
                 .font(.system(size: 19))
                 .foregroundStyle(activeStepID == step.id ? .orange : .white)
                 .frame(width: 28)
 
-            Text(step.element.rawValue)
-                .font(.subheadline)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(step.title)
+                    .font(.subheadline)
+                    .lineLimit(2)
+
+                Text("\(step.durationMilliseconds) мс")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
 
             Spacer(minLength: 4)
 
@@ -244,7 +299,7 @@ struct LightShowEditorView: View {
         .clipShape(RoundedRectangle(cornerRadius: 13))
     }
 
-    // MARK: - Настройки
+    // MARK: - Settings
 
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -258,7 +313,7 @@ struct LightShowEditorView: View {
                     .foregroundStyle(.secondary)
 
                 Picker("Скорость", selection: $speed) {
-                    ForEach(LightShowSpeed.allCases) { option in
+                    ForEach(BMWLightEditorSpeed.allCases) { option in
                         Text(option.rawValue).tag(option)
                     }
                 }
@@ -271,11 +326,84 @@ struct LightShowEditorView: View {
                 .disabled(isPlaying)
         }
         .padding(17)
-            .background(Color.white.opacity(0.06))
+        .background(Color.white.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
-    // MARK: - Запуск
+    // MARK: - Saved scenarios
+
+    private var savedScenariosSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("СОХРАНЁННЫЕ СЦЕНАРИИ")
+                    .font(.caption.bold())
+                    .tracking(1.2)
+
+                Spacer()
+
+                Text("\(library.scenarios.count)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if library.scenarios.isEmpty {
+                Text("Сохранённых сценариев пока нет")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                ForEach(library.scenarios) { scenario in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(scenario.name)
+                                .font(.subheadline.bold())
+
+                            Text("\(scenario.steps.count) шагов")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            loadScenario(scenario.id)
+                        } label: {
+                            Label("Загрузить", systemImage: "arrow.down.to.line")
+                                .font(.caption.bold())
+                                .foregroundStyle(.orange)
+                        }
+                        .disabled(isPlaying)
+                    }
+                    .padding(13)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+    }
+
+    // MARK: - Save button
+
+    private var saveButton: some View {
+        Button {
+            scenarioName = ""
+            showSaveAlert = true
+        } label: {
+            Label("СОХРАНИТЬ СЦЕНАРИЙ", systemImage: "square.and.arrow.down")
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Color.orange.opacity(0.2))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .disabled(steps.isEmpty || isPlaying)
+    }
+
+    // MARK: - Playback button
 
     private var playbackButton: some View {
         Button {
@@ -301,22 +429,33 @@ struct LightShowEditorView: View {
         .disabled(steps.isEmpty)
     }
 
-    // MARK: - Управление шагами
+    // MARK: - Step management
 
-    private func addStep(_ element: LightElement) {
+    private func addStep(_ element: BMWLightElement) {
         guard steps.count < 20, !isPlaying else { return }
-        steps.append(LightShowStep(element: element))
+
+        steps.append(
+            BMWLightEditorStep(
+                element: element,
+                durationMilliseconds: speed.durationMilliseconds
+            )
+        )
     }
 
-    private func removeStep(_ step: LightShowStep) {
+    private func removeStep(_ step: BMWLightEditorStep) {
         guard !isPlaying else { return }
         steps.removeAll { $0.id == step.id }
     }
 
-    private func moveStep(_ step: LightShowStep, offset: Int) {
+    private func moveStep(
+        _ step: BMWLightEditorStep,
+        offset: Int
+    ) {
         guard !isPlaying,
               let index = steps.firstIndex(where: { $0.id == step.id })
-        else { return }
+        else {
+            return
+        }
 
         let newIndex = index + offset
 
@@ -325,7 +464,46 @@ struct LightShowEditorView: View {
         steps.swapAt(index, newIndex)
     }
 
-    // MARK: - Движок сценария
+    // MARK: - Save and load
+
+    private func saveScenario() {
+        do {
+            let savedSteps = steps.map { step in
+                step.makeStep()
+            }
+
+            try library.save(
+                name: scenarioName,
+                steps: savedSteps
+            )
+
+            scenarioName = ""
+        } catch {
+            errorMessage = error.localizedDescription
+            showError = true
+        }
+    }
+
+    private func loadScenario(_ id: UUID) {
+        guard let preset = library.loadScenario(id: id) else {
+            errorMessage = "Не удалось загрузить сценарий."
+            showError = true
+            return
+        }
+
+        stopPlayback()
+
+        steps = preset.steps.map {
+            BMWLightEditorStep(from: $0)
+        }
+
+        if steps.isEmpty {
+            errorMessage = "В сохранённом сценарии нет шагов."
+            showError = true
+        }
+    }
+
+    // MARK: - Playback engine
 
     private func startPlayback() {
         guard !steps.isEmpty, !isPlaying else { return }
@@ -333,25 +511,25 @@ struct LightShowEditorView: View {
         isPlaying = true
 
         let sequence = steps
-        let delay = speed.duration
+        let delay = speed.durationNanoseconds
         let shouldRepeat = repeats
 
-        playbackTask = Task {
+        playbackTask = Task { @MainActor in
             repeat {
                 for step in sequence {
                     if Task.isCancelled { return }
 
-                    await MainActor.run {
-                        activeStepID = step.id
+                    activeStepID = step.id
+
+                    do {
+                        try await Task.sleep(nanoseconds: delay)
+                    } catch {
+                        return
                     }
-
-                    try? await Task.sleep(nanoseconds: delay)
-
-                    if Task.isCancelled { return }
                 }
             } while shouldRepeat && !Task.isCancelled
 
-            await MainActor.run {
+            if !Task.isCancelled {
                 isPlaying = false
                 activeStepID = nil
                 playbackTask = nil
@@ -365,43 +543,21 @@ struct LightShowEditorView: View {
         isPlaying = false
         activeStepID = nil
     }
-}
-// MARK: - Сохранение сценария
 
-private func saveScenario() {
-    let scenario = SavedLightShow(
-        steps: steps,
-        speed: speed,
-        repeats: repeats
-    )
+    // MARK: - Light symbols
 
-    do {
-        let data = try JSONEncoder().encode(scenario)
-        UserDefaults.standard.set(data, forKey: saveKey)
-        saveStatus = "Сценарий сохранён"
-    } catch {
-        saveStatus = "Ошибка сохранения"
-    }
-}
-
-private func loadScenario() {
-    guard let data = UserDefaults.standard.data(forKey: saveKey) else {
-        saveScenario()
-        return
-    }
-
-    do {
-        let scenario = try JSONDecoder().decode(
-            SavedLightShow.self,
-            from: data
-        )
-
-        steps = scenario.steps
-        speed = scenario.speed
-        repeats = scenario.repeats
-
-        saveStatus = "Сценарий загружен"
-    } catch {
-        saveStatus = "Не удалось загрузить сценарий"
+    private func symbol(for element: BMWLightElement) -> String {
+        switch element {
+        case .angelEyes:
+            return "circle.circle"
+        case .lowBeam:
+            return "light.lowbeam"
+        case .highBeam:
+            return "light.highbeam"
+        case .fogLights:
+            return "light.fog"
+        case .leftTurnSignal, .rightTurnSignal:
+            return "arrow.left.arrow.right"
+        }
     }
 }
