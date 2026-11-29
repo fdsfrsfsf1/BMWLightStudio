@@ -306,6 +306,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     private var testTask: Task<Void, Never>?
     private let elmManager = ELM327Manager()
     private var pendingWriteContinuation: CheckedContinuation<Void, Error>?
+    private var pendingWriteID: UUID?
+    private var pendingWriteTimeout: DispatchWorkItem?
 
     override init() {
         super.init()
@@ -787,11 +789,48 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             do {
                 try await withCheckedThrowingContinuation {
                     (continuation: CheckedContinuation<Void, Error>) in
+
+                    let writeID = UUID()
+                    pendingWriteID = writeID
                     pendingWriteContinuation = continuation
-                    peripheral.writeValue(data, for: characteristic, type: writeType)
+
+                    // CoreBluetooth normally completes a write quickly, but a
+                    // missing delegate callback must not leave the diagnostic
+                    // task suspended forever.
+                    let timeoutWorkItem = DispatchWorkItem { [weak self] in
+                        guard let self,
+                              self.pendingWriteID == writeID else {
+                            return
+                        }
+
+                        let pending = self.pendingWriteContinuation
+                        self.pendingWriteContinuation = nil
+                        self.pendingWriteID = nil
+                        self.pendingWriteTimeout = nil
+                        self.log("BLE WRITE TIMEOUT: \(command)")
+                        pending?.resume(
+                            throwing: BMWKLineTransportError.timeout
+                        )
+                    }
+
+                    pendingWriteTimeout?.cancel()
+                    pendingWriteTimeout = timeoutWorkItem
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + .seconds(5),
+                        execute: timeoutWorkItem
+                    )
+
+                    peripheral.writeValue(
+                        data,
+                        for: characteristic,
+                        type: writeType
+                    )
                 }
             } catch {
+                pendingWriteTimeout?.cancel()
+                pendingWriteTimeout = nil
                 pendingWriteContinuation = nil
+                pendingWriteID = nil
                 log("BLE WRITE ERROR: \(error.localizedDescription)")
                 return nil
             }
@@ -1410,7 +1449,12 @@ extension BluetoothManager: CBCentralManagerDelegate {
         bmwNativeCharacteristic = nil
 
         elmManager.reset()
-        pendingWriteContinuation?.resume(throwing: BMWKLineTransportError.cancelled)
+        pendingWriteTimeout?.cancel()
+        pendingWriteTimeout = nil
+        pendingWriteID = nil
+        pendingWriteContinuation?.resume(
+            throwing: BMWKLineTransportError.cancelled
+        )
         pendingWriteContinuation = nil
         frmAddressResponded = false
         frmIdentityConfirmed = false
@@ -1616,6 +1660,10 @@ extension BluetoothManager: CBPeripheralDelegate {
               connectedPeripheral?.identifier == peripheral.identifier else {
             return
         }
+
+        pendingWriteTimeout?.cancel()
+        pendingWriteTimeout = nil
+        pendingWriteID = nil
 
         let continuation = pendingWriteContinuation
         pendingWriteContinuation = nil
