@@ -56,7 +56,7 @@ struct BMWProtocolAssessmentView: View {
             )
 
             statusRow(
-                title: "BMW FRM1",
+                title: "FRM-кандидат",
                 level: assessment.frm,
                 details: assessment.frmDetails
             )
