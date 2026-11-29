@@ -82,10 +82,21 @@ enum BMWFRM1Diagnostic {
 
 /// Stores bytes returned by KWP ReadECUIdentification options without
 /// guessing BMW-specific field meanings that have not yet been verified.
-struct BMWECUIdentificationRecord {
-    let service: UInt8
-    let localIdentifier: UInt8
+struct BMWECUIdentificationRecord: Identifiable {
+    let option: UInt8
     let data: [UInt8]
+
+    var id: String { String(format: "%02X", option) }
+
+    var title: String {
+        switch option {
+        case 0x80: return "Таблица идентификации ECU"
+        case 0x87: return "Физический номер оборудования"
+        case 0x89: return "Серийный номер ECU"
+        case 0x91: return "Номер оборудования производителя"
+        default: return "Идентификатор 1A \(id)"
+        }
+    }
 
     var byteCount: Int { data.count }
 
@@ -113,16 +124,18 @@ struct BMWECUIdentificationRecord {
         return false
     }
 
-    static func parse(payload: [UInt8]) -> BMWECUIdentificationRecord? {
+    static func parse(
+        payload: [UInt8],
+        option: UInt8
+    ) -> BMWECUIdentificationRecord? {
         guard payload.count >= 2,
               payload[0] == 0x5A,
-              payload[1] == 0x80 else {
+              payload[1] == option else {
             return nil
         }
 
         return BMWECUIdentificationRecord(
-            service: 0x1A,
-            localIdentifier: 0x80,
+            option: option,
             data: Array(payload.dropFirst(2))
         )
     }
