@@ -24,61 +24,8 @@ struct BMWDiagnosticAnalyzerView: View {
     // Извлекаем только данные из диагностических RX-блоков.
     // Служебные BLE RX и TX-команды сюда не попадают.
     private var liveResponses: [String] {
-        var collectingResponse = false
-        var results: [String] = []
-
-        for entry in manager.obdLog {
-            let message: String
-
-            if let range = entry.range(of: "] ") {
-                message = String(entry[range.upperBound...])
-            } else {
-                message = entry
-            }
-
-            let trimmed = message.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-            if trimmed.hasPrefix("RX [") ||
-                trimmed.hasPrefix("RX:") {
-                collectingResponse = true
-                continue
-            }
-
-            if trimmed.hasPrefix("TX") ||
-                trimmed.hasPrefix("STATUS:") ||
-                trimmed == "Проверка завершена" {
-                collectingResponse = false
-                continue
-            }
-
-            guard collectingResponse else {
-                continue
-            }
-
-            let lines = trimmed.components(separatedBy: .newlines)
-
-            for line in lines {
-                let candidate = line
-                    .uppercased()
-                    .replacingOccurrences(of: " ", with: "")
-                    .replacingOccurrences(of: "\t", with: "")
-                    .replacingOccurrences(of: "\r", with: "")
-                    .replacingOccurrences(of: "\n", with: "")
-                    .replacingOccurrences(of: ">", with: "")
-
-                guard candidate.count >= 4,
-                      candidate.count % 2 == 0,
-                      candidate.allSatisfy({ $0.isHexDigit }) else {
-                    continue
-                }
-
-                results.append(candidate)
-            }
-        }
-
-        return Array(results.suffix(30))
+        guard !manager.frmResponseHex.isEmpty else { return [] }
+        return [manager.frmResponseHex]
     }
 
     private var liveAnalyses: [BMWDiagnosticAnalysis] {
@@ -96,6 +43,10 @@ struct BMWDiagnosticAnalyzerView: View {
             "86F1124100BF9FA89161"
         )
 
+        let frmFixture = BMWDiagnosticResponseAnalyzer.analyze(
+            "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
+        )
+
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(
             "86F11841008018001178"
         )
@@ -110,6 +61,11 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Второй ответ адаптера",
                 second.type == .obd,
                 "86F1124100BF9FA89161"
+            ),
+            (
+                "Реальный ответ KWP 1A 80",
+                frmFixture.type == .kwpFrame,
+                "9F F1 72 ... D6"
             ),
             (
                 "Проверка контрольной суммы",

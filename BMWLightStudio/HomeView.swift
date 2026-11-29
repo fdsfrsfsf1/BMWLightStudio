@@ -197,6 +197,36 @@ struct HomeView: View {
                     .textSelection(.enabled)
             }
 
+            if bluetooth.frmChecksumValidated {
+                Label("Контрольная сумма KWP проверена", systemImage: "checkmark.seal.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.green)
+            }
+
+            if !bluetooth.frmIdentificationDataHex.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("ДАННЫЕ ИДЕНТИФИКАЦИИ · 1A 80")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+
+                    Text("\(bluetooth.frmIdentificationByteCount) байт")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    Text(bluetooth.frmIdentificationDataHex)
+                        .font(.system(size: 10, design: .monospaced))
+                        .textSelection(.enabled)
+
+                    Text("ASCII-представление: \(bluetooth.frmIdentificationASCII)")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+            }
+
             // MARK: Bluetooth Buttons
 
             HStack(spacing: 10) {

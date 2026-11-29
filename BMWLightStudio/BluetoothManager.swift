@@ -267,6 +267,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     @Published private(set) var frmAddressResponded = false
     @Published private(set) var frmIdentityConfirmed = false
     @Published private(set) var frmResponseHex = ""
+    @Published private(set) var frmIdentificationDataHex = ""
+    @Published private(set) var frmIdentificationASCII = ""
+    @Published private(set) var frmIdentificationByteCount = 0
+    @Published private(set) var frmChecksumValidated = false
 
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
@@ -825,6 +829,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         frmAddressResponded = false
         frmIdentityConfirmed = false
         frmResponseHex = ""
+        frmIdentificationDataHex = ""
+        frmIdentificationASCII = ""
+        frmIdentificationByteCount = 0
+        frmChecksumValidated = false
         frmProbeStatus = "Настройка адаптера…"
 
         obdTestRunning = true
@@ -924,29 +932,30 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 let frame = try BMWKWPCodec.parseFrame(responseBytes)
                 self.frmAddressResponded = true
                 self.frmResponseHex = BMWKWPCodec.hex(frame.raw)
+                self.frmChecksumValidated = true
 
                 self.log("FRM RX FRAME: \(self.frmResponseHex)")
                 self.log("KWP PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
+                self.log("KWP CHECKSUM: OK (\(String(format: "%02X", frame.raw.last ?? 0)))")
 
-                if BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw) {
-                    let identificationBytes = Array(frame.payload.dropFirst(2))
-                    let identificationText = String(
-                        bytes: identificationBytes,
-                        encoding: .ascii
-                    )?.trimmingCharacters(in: .controlCharacters) ?? ""
+                if let record = BMWECUIdentificationRecord.parse(payload: frame.payload) {
+                    self.frmIdentificationDataHex = record.hex
+                    self.frmIdentificationASCII = record.printableASCII
+                    self.frmIdentificationByteCount = record.byteCount
 
-                    if identificationText.localizedCaseInsensitiveContains("FRM") {
+                    self.log("IDENTIFICATION DATA BYTES: \(record.byteCount)")
+                    self.log("IDENTIFICATION DATA HEX: \(record.hex)")
+                    self.log("IDENTIFICATION DATA ASCII VIEW: \(record.printableASCII)")
+
+                    if record.containsExplicitFRMMarker {
                         self.frmIdentityConfirmed = true
-                        self.frmProbeStatus = "В ответе найден идентификатор FRM: \(identificationText)"
-                        self.stateText = "Идентификатор FRM получен"
-                        self.log("FRM IDENTITY: \(identificationText)")
+                        self.frmProbeStatus = "В данных ответа найден явный маркер FRM"
+                        self.stateText = "Найден текстовый идентификатор FRM"
+                        self.log("FRM IDENTITY MARKER: FRM")
                     } else {
-                        self.frmProbeStatus = "Адрес 0x72 ответил положительно; тип ECU ещё не подтверждён"
+                        self.frmProbeStatus = "Адрес 0x72 ответил положительно; данные получены, тип ECU не подтверждён"
                         self.stateText = "Получен положительный ответ KWP от адреса 0x72"
-                        self.log("Положительный ответ 5A 80 получен, но название ECU не подтверждено.")
-                        if !identificationText.isEmpty {
-                            self.log("Данные идентификации: \(identificationText)")
-                        }
+                        self.log("Положительный ответ 5A 80 получен. Название ECU по этим байтам пока не расшифровано.")
                     }
                 } else if frame.payload.starts(with: [0x7F, 0x1A]) {
                     self.frmProbeStatus = "Адрес 0x72 ответил отрицательно на сервис 1A 80"
@@ -1239,6 +1248,10 @@ extension BluetoothManager: CBCentralManagerDelegate {
         frmAddressResponded = false
         frmIdentityConfirmed = false
         frmResponseHex = ""
+        frmIdentificationDataHex = ""
+        frmIdentificationASCII = ""
+        frmIdentificationByteCount = 0
+        frmChecksumValidated = false
         frmProbeStatus = "FRM ещё не проверен"
         gattDetails.removeAll()
 

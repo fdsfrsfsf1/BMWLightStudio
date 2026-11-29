@@ -1,7 +1,7 @@
 
 import Foundation
 
-enum BMWEvidenceLevel {
+enum BMWEvidenceLevel: Equatable {
     case unavailable
     case detected
     case confirmed

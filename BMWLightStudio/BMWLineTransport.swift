@@ -77,6 +77,57 @@ enum BMWFRM1Diagnostic {
     }
 }
 
+
+ // MARK: - ECU identification payload
+
+/// Stores the bytes returned by KWP service 1A 80 without guessing
+/// BMW-specific field meanings that have not yet been verified.
+struct BMWECUIdentificationRecord {
+    let service: UInt8
+    let localIdentifier: UInt8
+    let data: [UInt8]
+
+    var byteCount: Int { data.count }
+
+    var hex: String {
+        BMWKWPCodec.hex(data)
+    }
+
+    /// Non-printable bytes are shown as dots; original bytes remain in data.
+    var printableASCII: String {
+        String(data.map { byte in
+            (0x20...0x7E).contains(byte) ? Character(UnicodeScalar(byte)) : "."
+        })
+    }
+
+    /// Only a literal ASCII marker is accepted as explicit textual evidence.
+    var containsExplicitFRMMarker: Bool {
+        let marker: [UInt8] = Array("FRM".utf8)
+        guard data.count >= marker.count else { return false }
+
+        for index in 0...(data.count - marker.count) {
+            if Array(data[index..<(index + marker.count)]) == marker {
+                return true
+            }
+        }
+        return false
+    }
+
+    static func parse(payload: [UInt8]) -> BMWECUIdentificationRecord? {
+        guard payload.count >= 2,
+              payload[0] == 0x5A,
+              payload[1] == 0x80 else {
+            return nil
+        }
+
+        return BMWECUIdentificationRecord(
+            service: 0x1A,
+            localIdentifier: 0x80,
+            data: Array(payload.dropFirst(2))
+        )
+    }
+}
+
 // MARK: - Explicit unavailable transport for offline UI/tests
 
 struct BMWKLineUnavailableTransport: BMWKLineTransport {
