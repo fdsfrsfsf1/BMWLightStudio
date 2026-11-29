@@ -66,6 +66,7 @@ struct BMWProtocolAssessment {
         // целостность KWP и наличие полного кадра в журнале.
         let addressesOK =
             (text.contains("SOURCE: 72") && text.contains("TARGET: F1")) ||
+            text.contains("RESPONSE TARGET: F1 SOURCE: 72") ||
             text.contains("FRM RX FRAME: 9F F1 72") ||
             text.contains("KWP RX FRAME: 9F F1 72")
         let positive =
