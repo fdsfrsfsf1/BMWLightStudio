@@ -1,7 +1,6 @@
 
 import SwiftUI
 
-struct BMWLightShowLibraryView: View {
 
     @StateObject private var library = BMWLightShowLibrary()
     @StateObject private var lightController = BMWVirtualLightController()
