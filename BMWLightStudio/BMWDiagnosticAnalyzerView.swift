@@ -74,6 +74,12 @@ struct BMWDiagnosticAnalyzerView: View {
             isBluetoothConnected: false,
             isAdapterReady: false
         )
+        let addressOnlyEvidence = BMWProtocolAssessment.evaluate(
+            log: [],
+            isBluetoothConnected: false,
+            isAdapterReady: false,
+            frmAddressResponded: true
+        )
 
         let frmFixtureBytes = parseHexFixture(
             "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
@@ -215,6 +221,11 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Отклонение случайного текста с числом 41",
                 invalidOBDEvidence.obd == .unavailable,
                 "Слово из HEX-символов не должно приниматься за байты ответа"
+            ),
+            (
+                "Адресной ответ не выдаётся за положительную идентификацию",
+                addressOnlyEvidence.frmDetails.contains("не гарантирует положительный"),
+                "Сам факт корректного KWP-кадра не доказывает положительный ответ 1A 80"
             )
         ]
     }
