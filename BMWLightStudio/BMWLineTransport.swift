@@ -120,8 +120,7 @@ struct BMWECUIdentificationRecord: Identifiable {
     /// Requiring all groups to match prevents arbitrary binary data from becoming a part number.
     var decodedBMWManufacturerPartNumber: String? {
         guard option == 0x91,
-              data.count >= 6,
-              data.count.isMultiple(of: 6) else {
+              data.count == 18 else {
             return nil
         }
 
