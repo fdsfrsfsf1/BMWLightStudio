@@ -71,9 +71,13 @@ struct BMWProtocolAssessmentView: View {
 
             Divider()
 
-            Text("Важно: ответ ECU по адресу 0x72 и успешная проверка KWP-кадра ещё не доказывают, что это блок FRM. Команды управления светом не отправляются.")
-                .font(.caption)
-                .foregroundColor(.secondary)
+            Text(
+                manager.frmIdentityConfirmed
+                ? "FRM подтверждён по аппаратному номеру BMW 9128184. Точный вариант блока и поддерживаемые функции управления требуют отдельной проверки. Команды управления светом пока не отправляются."
+                : "Ответ ECU по адресу 0x72 и успешная проверка KWP-кадра ещё не доказывают, что это блок FRM. Команды управления светом не отправляются."
+            )
+            .font(.caption)
+            .foregroundColor(.secondary)
         }
         .padding()
         .background(Color(.secondarySystemBackground))
