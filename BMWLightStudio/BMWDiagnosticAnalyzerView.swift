@@ -252,6 +252,13 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Три одинаковые BCD-группы 1A 91 дают номер детали 9128184"
             ),
             (
+                "Сверка номера BMW в 1A 80",
+                captured80?.leadingBMWPartNumberCandidate == "9128184" &&
+                    captured80?.corroboratesKnownBMWFRMPartNumber == true &&
+                    captured91?.confirmsKnownBMWFRMPartNumber == true,
+                "Начальное поле 1A 80 совпадает с независимо подтверждённым номером 1A 91"
+            ),
+            (
                 "Отклонение неизвестного номера детали",
                 unknown91?.confirmsKnownBMWFRMPartNumber == false &&
                     unknown91?.decodedBMWManufacturerPartNumber == "1234567",
