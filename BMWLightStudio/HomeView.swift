@@ -31,13 +31,17 @@ struct HomeView: View {
                                 design: .rounded
                             ))
 
-                        Text("E90 · 2006 · FRM-кандидат")
-                            .font(.system(
-                                size: 14,
-                                weight: .medium,
-                                design: .monospaced
-                            ))
-                            .foregroundStyle(.secondary)
+                        Text(
+                            bluetooth.frmIdentityConfirmed
+                            ? "E90 · 2006 · BMW FRM подтверждён"
+                            : "E90 · 2006 · FRM-кандидат"
+                        )
+                        .font(.system(
+                            size: 14,
+                            weight: .medium,
+                            design: .monospaced
+                        ))
+                        .foregroundStyle(.secondary)
                     }
 
                     // MARK: Connection
