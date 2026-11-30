@@ -479,6 +479,27 @@ struct HomeView: View {
                     }
                     .font(.caption)
 
+                    if let savedReport = bluetooth.savedDiagnosticReport {
+                        HStack(spacing: 10) {
+                            Button {
+                                UIPasteboard.general.string = savedReport
+                            } label: {
+                                Label("Скопировать сохранённый", systemImage: "doc.on.doc")
+                            }
+                            .buttonStyle(.bordered)
+
+                            ShareLink(item: savedReport) {
+                                Label("Отправить сохранённый", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .font(.caption)
+
+                        Text("Последний отчёт сохраняется автоматически, в том числе перед отключением адаптера.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
                     // MARK: Diagnostic Log
 
                     ForEach(
