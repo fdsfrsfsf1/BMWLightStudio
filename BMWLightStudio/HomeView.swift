@@ -135,8 +135,9 @@ struct HomeView: View {
                     // MARK: Footer
 
                     Text(
-                        "BMWLightStudio · FRM-кандидат. " +
-                        "Идентификация блока продолжается; управление светом заблокировано."
+                        bluetooth.frmIdentityConfirmed
+                        ? "BMWLightStudio · BMW FRM подтверждён. Управление светом пока заблокировано."
+                        : "BMWLightStudio · FRM-кандидат. Идентификация блока продолжается; управление светом заблокировано."
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
