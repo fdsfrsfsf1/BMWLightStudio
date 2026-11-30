@@ -1149,7 +1149,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                     log("IDENT ASCII \(String(format: "%02X", option)): \(record.printableASCII)")
 
                     if let partNumber = record.decodedBMWManufacturerPartNumber {
-                        log("BMW MANUFACTURER HARDWARE NUMBER 1A 91: \\(partNumber)")
+                        log("BMW MANUFACTURER HARDWARE NUMBER 1A 91: \(partNumber)")
                     }
 
                     if record.confirmsKnownBMWFRMPartNumber {
@@ -1157,7 +1157,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                         frmProbeStatus = "BMW FRM подтверждён по номеру блока 9128184 (ответ 1A 91)"
                         stateText = "BMW FRM подтверждён"
                         log("FRM IDENTITY CONFIRMED: BMW part number 9128184 via KWP 1A 91")
-                    }                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
+                    }
+                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
                     let nrc = frame.payload.count > 2
                         ? String(format: "%02X", frame.payload[2])
                         : "??"
