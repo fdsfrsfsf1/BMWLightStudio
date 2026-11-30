@@ -77,6 +77,7 @@ extension BluetoothManager {
         Ответ адреса 0x72: \(frmAddressResponded ? "ПОЛУЧЕН" : "НЕ ПОЛУЧЕН")
         Контрольная сумма KWP: \(frmChecksumValidated ? "ПРОВЕРЕНА" : "НЕ ПРОВЕРЕНА")
         Данные ответа 1A 80: \(frmIdentificationDataHex.isEmpty ? "НЕТ" : frmIdentificationDataHex)
+        Номер аппаратной части производителя (1A 91): \(frmIdentificationRecords.first(where: { $0.option == 0x91 })?.decodedBMWManufacturerPartNumber ?? "НЕ РАСПОЗНАН")
         Длина данных идентификации: \(frmIdentificationByteCount) байт
         ASCII-представление: \(frmIdentificationASCII.isEmpty ? "НЕТ" : frmIdentificationASCII)
         Дополнительные идентификаторы:
