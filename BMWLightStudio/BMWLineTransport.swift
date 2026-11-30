@@ -147,6 +147,35 @@ struct BMWECUIdentificationRecord: Identifiable {
         return normalized.isEmpty ? nil : normalized
     }
 
+    /// Option 1A 80 in the captured vehicle response starts with a six-byte
+    /// BMW part-number field. This is a corroborating candidate only: unlike
+    /// option 1A 91, it is not repeated three times and cannot confirm identity alone.
+    var leadingBMWPartNumberCandidate: String? {
+        guard option == 0x80,
+              data.count >= 6 else {
+            return nil
+        }
+
+        let field = Array(data.prefix(6))
+        guard field[0] == 0x00,
+              field[1] == 0x00,
+              field.dropFirst(2).allSatisfy({ byte in
+                  (byte >> 4) <= 9 && (byte & 0x0F) <= 9
+              }) else {
+            return nil
+        }
+
+        let digits = field.dropFirst(2)
+            .map { String(format: "%02X", $0) }
+            .joined()
+        let normalized = String(digits.drop(while: { $0 == "0" }))
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    var corroboratesKnownBMWFRMPartNumber: Bool {
+        leadingBMWPartNumberCandidate == "9128184"
+    }
+
     /// BMW part number 9128184 is catalogued as an E-series footwell / FRM module.
     var confirmsKnownBMWFRMPartNumber: Bool {
         decodedBMWManufacturerPartNumber == "9128184"
