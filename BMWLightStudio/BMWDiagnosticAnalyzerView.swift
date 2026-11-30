@@ -74,6 +74,18 @@ struct BMWDiagnosticAnalyzerView: View {
             ),
             option: 0x91
         )
+        let unknown91 = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x91] + parseHexFixture(
+                "00 00 01 23 45 67 00 00 01 23 45 67 00 00 01 23 45 67"
+            ),
+            option: 0x91
+        )
+        let inconsistent91 = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x91] + parseHexFixture(
+                "00 00 09 12 81 84 00 00 09 12 81 84 00 00 01 23 45 67"
+            ),
+            option: 0x91
+        )
         let captured80 = BMWECUIdentificationRecord.parse(
             payload: [0x5A, 0x80] + parseHexFixture(
                 "00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00"
@@ -231,6 +243,23 @@ struct BMWDiagnosticAnalyzerView: View {
                 captured91?.byteCount == 18 &&
                     captured91?.hex == "00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84",
                 "Сохраняются все три повторяющиеся группы"
+            ),
+            (
+                "Распознавание номера BMW FRM 9128184",
+                captured91?.decodedBMWManufacturerPartNumber == "9128184" &&
+                    captured91?.confirmsKnownBMWFRMPartNumber == true,
+                "Три одинаковые BCD-группы 1A 91 дают номер детали 9128184"
+            ),
+            (
+                "Отклонение неизвестного номера детали",
+                unknown91?.confirmsKnownBMWFRMPartNumber == false &&
+                    unknown91?.decodedBMWManufacturerPartNumber == "1234567",
+                "Другой корректный BCD-номер не должен подтверждать FRM"
+            ),
+            (
+                "Отклонение несовпадающих повторов 1A 91",
+                inconsistent91?.decodedBMWManufacturerPartNumber == nil,
+                "Все повторённые группы аппаратного номера должны совпадать"
             ),
             (
                 "Неизвестный ECU не объявляется FRM по бинарному 1A 80",
