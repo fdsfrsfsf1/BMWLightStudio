@@ -1155,6 +1155,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 } else {
                     log("IDENT 1A \(String(format: "%02X", option)): unexpected payload \(BMWKWPCodec.hex(frame.payload))")
                 }
+                // Save after parsing/logging so the checkpoint includes both
+                // the validated raw frame and its interpreted identification record.
+                persistDiagnosticReportIfAvailable()
             } catch {
                 // A disconnect cancels the active request. Do not record cancellation
                 // as an ECU rejection or continue the remaining identification reads.
@@ -1168,6 +1171,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         if frmIdentificationRecords.count > 1 {
             frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные данные идентификации. Тип ECU требует сопоставления."
         }
+
+        persistDiagnosticReportIfAvailable()
     }
 
     // MARK: - Wait for ELM prompt
