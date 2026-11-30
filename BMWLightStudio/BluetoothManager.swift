@@ -1147,7 +1147,17 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
                     log("IDENT 1A \(String(format: "%02X", option)) DATA HEX: \(record.hex)")
                     log("IDENT ASCII \(String(format: "%02X", option)): \(record.printableASCII)")
-                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
+
+                    if let partNumber = record.decodedBMWManufacturerPartNumber {
+                        log("BMW MANUFACTURER HARDWARE NUMBER 1A 91: \\(partNumber)")
+                    }
+
+                    if record.confirmsKnownBMWFRMPartNumber {
+                        frmIdentityConfirmed = true
+                        frmProbeStatus = "BMW FRM подтверждён по номеру блока 9128184 (ответ 1A 91)"
+                        stateText = "BMW FRM подтверждён"
+                        log("FRM IDENTITY CONFIRMED: BMW part number 9128184 via KWP 1A 91")
+                    }                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
                     let nrc = frame.payload.count > 2
                         ? String(format: "%02X", frame.payload[2])
                         : "??"
@@ -1168,7 +1178,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
         guard !Task.isCancelled else { return }
 
-        if frmIdentificationRecords.count > 1 {
+        if !frmIdentityConfirmed && frmIdentificationRecords.count > 1 {
             frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные данные идентификации. Тип ECU требует сопоставления."
         }
 
