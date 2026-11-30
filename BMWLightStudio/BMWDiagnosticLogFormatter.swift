@@ -178,20 +178,20 @@ enum BMWDiagnosticResponseAnalyzer {
            ) {
             let optionText = String(format: "%02X", identification.option)
             let manufacturerPartNumber = identification.decodedBMWManufacturerPartNumber
-                .map { "Номер аппаратной части производителя: \\($0) (BMW OEM 61359128184)." }
+                .map { "Номер аппаратной части производителя: \($0) (BMW OEM 61359128184)." }
                 ?? "Номер детали производителя не распознан."
             return result(
                 .kwpFrame,
                 compact,
                 """
-                \\(headerDescription)
-                \\(checksumDescription)
-                Положительный ответ KWP на чтение идентификатора 1A \\(optionText).
-                Поле: \\(identification.title).
-                Длина идентификационных данных: \\(identification.byteCount) байт.
-                Данные HEX: \\(identification.hex).
-                ASCII-представление: \\(identification.printableASCII).
-                \\(manufacturerPartNumber)
+                \(headerDescription)
+                \(checksumDescription)
+                Положительный ответ KWP на чтение идентификатора 1A \(optionText).
+                Поле: \(identification.title).
+                Длина идентификационных данных: \(identification.byteCount) байт.
+                Данные HEX: \(identification.hex).
+                ASCII-представление: \(identification.printableASCII).
+                \(manufacturerPartNumber)
                 Значение поля не декодируется без подтверждённой BMW-спецификации; тип ECU не определяется только по адресу.
                 """
             )
