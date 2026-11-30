@@ -64,8 +64,8 @@ extension BluetoothManager {
         \(frmResponseFrames.isEmpty
             ? "Нет сохранённых кадров"
             : frmResponseFrames.enumerated().map { index, frame in
-                "Кадр \\(index + 1): \\(frame)"
-            }.joined(separator: "\\n"))
+                "Кадр \(index + 1): \(frame)"
+            }.joined(separator: "\n"))
 
         """)
 
