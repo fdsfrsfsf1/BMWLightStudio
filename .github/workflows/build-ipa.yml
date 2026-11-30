@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Use the supported Intel macOS 15 pool as a fallback for repeated
+    # ARM macOS runner provisioning failures. Xcode still builds arm64 iOS.
+    runs-on: macos-15-intel
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
