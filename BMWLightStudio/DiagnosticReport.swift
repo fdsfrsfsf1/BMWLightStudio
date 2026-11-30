@@ -78,6 +78,13 @@ extension BluetoothManager {
         Контрольная сумма KWP: \(frmChecksumValidated ? "ПРОВЕРЕНА" : "НЕ ПРОВЕРЕНА")
         Данные ответа 1A 80: \(frmIdentificationDataHex.isEmpty ? "НЕТ" : frmIdentificationDataHex)
         Номер аппаратной части производителя (1A 91): \(frmIdentificationRecords.first(where: { $0.option == 0x91 })?.decodedBMWManufacturerPartNumber ?? "НЕ РАСПОЗНАН")
+        Начальное поле номера BMW (1A 80): \(frmIdentificationRecords.first(where: { $0.option == 0x80 })?.leadingBMWPartNumberCandidate ?? "НЕ РАСПОЗНАНО")
+        Совпадение номера 1A 80 и 1A 91: \(
+            frmIdentificationRecords.first(where: { $0.option == 0x80 })?.corroboratesKnownBMWFRMPartNumber == true &&
+            frmIdentificationRecords.first(where: { $0.option == 0x91 })?.confirmsKnownBMWFRMPartNumber == true
+                ? "ДА"
+                : "НЕТ / НЕДОСТАТОЧНО ДАННЫХ"
+        )
         Длина данных идентификации: \(frmIdentificationByteCount) байт
         ASCII-представление: \(frmIdentificationASCII.isEmpty ? "НЕТ" : frmIdentificationASCII)
         Дополнительные идентификаторы:
