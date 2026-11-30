@@ -91,9 +91,9 @@ struct BMWECUIdentificationRecord: Identifiable {
     var title: String {
         switch option {
         case 0x80: return "Таблица идентификации ECU"
-        case 0x87: return "Запись идентификации ECU · 1A 87"
-        case 0x89: return "Запись идентификации ECU · 1A 89"
-        case 0x91: return "Запись идентификации ECU · 1A 91"
+        case 0x87: return "Аппаратный номер ECU · 1A 87"
+        case 0x89: return "Серийный номер ECU поставщика · 1A 89"
+        case 0x91: return "Аппаратный номер производителя · 1A 91"
         default: return "Идентификатор 1A \(id)"
         }
     }
