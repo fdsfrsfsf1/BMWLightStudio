@@ -115,6 +115,44 @@ struct BMWECUIdentificationRecord: Identifiable {
         printableASCII.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Decodes the BMW manufacturer hardware number returned by option 1A 91.
+    /// The observed BMW response contains the same six-byte BCD group three times.
+    /// Requiring all groups to match prevents arbitrary binary data from becoming a part number.
+    var decodedBMWManufacturerPartNumber: String? {
+        guard option == 0x91,
+              data.count >= 6,
+              data.count.isMultiple(of: 6) else {
+            return nil
+        }
+
+        let group = Array(data.prefix(6))
+        guard group[0] == 0x00,
+              group[1] == 0x00,
+              group.dropFirst(2).allSatisfy({ byte in
+                  (byte >> 4) <= 9 && (byte & 0x0F) <= 9
+              }) else {
+            return nil
+        }
+
+        let groups = stride(from: 0, to: data.count, by: 6).map {
+            Array(data[$0..<($0 + 6)])
+        }
+        guard groups.allSatisfy({ $0 == group }) else {
+            return nil
+        }
+
+        let digits = group.dropFirst(2)
+            .map { String(format: "%02X", $0) }
+            .joined()
+        let normalized = String(digits.drop(while: { $0 == "0" }))
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    /// BMW part number 9128184 is catalogued as an E-series footwell / FRM module.
+    var confirmsKnownBMWFRMPartNumber: Bool {
+        decodedBMWManufacturerPartNumber == "9128184"
+    }
+
     /// Require a leading FRM family token and a numeric BMW part-number field.
     /// A stray "FRM" byte sequence elsewhere in binary data is not enough.
     var containsExplicitFRMMarker: Bool {
