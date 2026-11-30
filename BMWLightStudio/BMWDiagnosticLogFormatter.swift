@@ -195,7 +195,7 @@ enum BMWDiagnosticResponseAnalyzer {
                 Данные HEX: \(identification.hex).
                 ASCII-представление: \(identification.printableASCII).
                 \(manufacturerPartNumber)
-                \\(identificationNote)
+                \(identificationNote)
                 """
             )
         }
