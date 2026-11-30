@@ -180,6 +180,9 @@ enum BMWDiagnosticResponseAnalyzer {
             let manufacturerPartNumber = identification.decodedBMWManufacturerPartNumber
                 .map { "Номер аппаратной части производителя: \($0) (BMW OEM 61359128184)." }
                 ?? "Номер детали производителя не распознан."
+            let identificationNote = identification.confirmsKnownBMWFRMPartNumber
+                ? "Номер 9128184 совпадает с известным номером блока BMW FRM; точная модификация по одному номеру не определяется."
+                : "Номер производителя не подтверждён как FRM; тип ECU не определяется только по адресу."
             return result(
                 .kwpFrame,
                 compact,
@@ -192,7 +195,7 @@ enum BMWDiagnosticResponseAnalyzer {
                 Данные HEX: \(identification.hex).
                 ASCII-представление: \(identification.printableASCII).
                 \(manufacturerPartNumber)
-                Значение поля не декодируется без подтверждённой BMW-спецификации; тип ECU не определяется только по адресу.
+                \\(identificationNote)
                 """
             )
         }
