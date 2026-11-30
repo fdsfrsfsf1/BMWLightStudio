@@ -59,6 +59,17 @@ extension BluetoothManager {
         """)
         
         sections.append("""
+        ================= ПРОВЕРЕННЫЕ KWP-КАДРЫ =================
+
+        \(frmResponseFrames.isEmpty
+            ? "Нет сохранённых кадров"
+            : frmResponseFrames.enumerated().map { index, frame in
+                "Кадр \\(index + 1): \\(frame)"
+            }.joined(separator: "\\n"))
+
+        """)
+
+        sections.append("""
         ================= ИТОГОВЫЙ СТАТУС =================
 
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
