@@ -179,10 +179,15 @@ enum BMWDiagnosticResponseAnalyzer {
             let optionText = String(format: "%02X", identification.option)
             let manufacturerPartNumber = identification.decodedBMWManufacturerPartNumber
                 .map { "Номер аппаратной части производителя: \($0) (BMW OEM 61359128184)." }
+                ?? identification.leadingBMWPartNumberCandidate.map {
+                    "Начальное поле 1A 80 содержит возможный номер BMW: \($0); это дополнительное совпадение, не самостоятельное подтверждение."
+                }
                 ?? "Номер детали производителя не распознан."
             let identificationNote = identification.confirmsKnownBMWFRMPartNumber
-                ? "Номер 9128184 совпадает с известным номером блока BMW FRM; точная модификация по одному номеру не определяется."
-                : "Номер производителя не подтверждён как FRM; тип ECU не определяется только по адресу."
+                ? "Номер 9128184 подтверждён повторяющимися группами 1A 91; точная модификация по одному номеру не определяется."
+                : identification.corroboratesKnownBMWFRMPartNumber
+                    ? "Начальное поле 1A 80 также содержит 9128184. Ожидается независимая проверка по 1A 91."
+                    : "Номер производителя не подтверждён как FRM; тип ECU не определяется только по адресу."
             return result(
                 .kwpFrame,
                 compact,
