@@ -64,7 +64,7 @@ struct BMWProtocolAssessmentView: View {
             )
 
             statusRow(
-                title: "ECU-кандидат (адрес 0x72)",
+                title: manager.frmIdentityConfirmed ? "BMW FRM (адрес 0x72)" : "ECU-кандидат (адрес 0x72)",
                 level: assessment.frm,
                 details: assessment.frmDetails
             )
