@@ -82,6 +82,10 @@ struct BMWECUDiscoveryView: View {
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
+
+                        if let partNumber = record.decodedBMWManufacturerPartNumber {
+                            detail("Номер производителя", "\(partNumber) · BMW OEM 61359128184")
+                        }
                     }
                     .padding(.vertical, 3)
                 }
@@ -116,7 +120,11 @@ struct BMWECUDiscoveryView: View {
             }
 
             Section {
-                Text("Автоматический опрос остальных ECU пока не реализован. Ответ адреса 0x72 сам по себе не доказывает, что это FRM. Управляющие команды, кодирование и запись в блок не выполняются.")
+                Text(
+                    manager.frmIdentityConfirmed
+                    ? "FRM подтверждён по известному номеру аппаратной части BMW 9128184. Автоматический опрос остальных ECU пока не реализован. Управляющие команды, кодирование и запись в блок не выполняются."
+                    : "Автоматический опрос остальных ECU пока не реализован. Ответ адреса 0x72 сам по себе не доказывает, что это FRM. Управляющие команды, кодирование и запись в блок не выполняются."
+                )
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
