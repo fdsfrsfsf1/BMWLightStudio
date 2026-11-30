@@ -56,6 +56,31 @@ struct BMWDiagnosticAnalyzerView: View {
             "94 F1 72 5A 91 00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84 42"
         )
 
+        // Captured vLinker / vehicle fixtures: keep the exact payloads as
+        // regression coverage so later parser changes cannot silently alter them.
+        let captured87 = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x87] + parseHexFixture(
+                "00 00 06 94 53 42 00 00 06 94 53 42 00 00 06 94 53 42"
+            ),
+            option: 0x87
+        )
+        let captured89 = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x89] + Array("000033547".utf8),
+            option: 0x89
+        )
+        let captured91 = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x91] + parseHexFixture(
+                "00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84"
+            ),
+            option: 0x91
+        )
+        let captured80 = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x80] + parseHexFixture(
+                "00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00"
+            ),
+            option: 0x80
+        )
+
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(
             "86F11841008018001178"
         )
@@ -190,6 +215,27 @@ struct BMWDiagnosticAnalyzerView: View {
                 manufacturerNumber91.type == .kwpFrame &&
                     manufacturerNumber91.explanation.contains("1A 91"),
                 "94 F1 72 ... 42"
+            ),
+            (
+                "Разбор реального payload 1A 87",
+                captured87?.hex == "00 00 06 94 53 42 00 00 06 94 53 42 00 00 06 94 53 42",
+                "Сохраняются все 18 байт ответа автомобиля"
+            ),
+            (
+                "Разбор реального payload 1A 89",
+                captured89?.printableASCII == "000033547",
+                "ASCII-значение не теряет ведущие нули"
+            ),
+            (
+                "Разбор реального payload 1A 91",
+                captured91?.byteCount == 18 &&
+                    captured91?.hex == "00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84",
+                "Сохраняются все три повторяющиеся группы"
+            ),
+            (
+                "Неизвестный ECU не объявляется FRM по бинарному 1A 80",
+                captured80?.containsExplicitFRMMarker == false,
+                "Фактический ответ 1A 80 не содержит явного FRM-маркера"
             ),
             (
                 "Проверка контрольной суммы",
