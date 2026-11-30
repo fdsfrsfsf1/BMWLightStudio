@@ -225,7 +225,8 @@ struct BMWDiagnosticAnalyzerView: View {
             (
                 "Ответ на опцию 1A 91",
                 manufacturerNumber91.type == .kwpFrame &&
-                    manufacturerNumber91.explanation.contains("1A 91"),
+                    manufacturerNumber91.explanation.contains("1A 91") &&
+                    manufacturerNumber91.explanation.contains("9128184"),
                 "94 F1 72 ... 42"
             ),
             (
