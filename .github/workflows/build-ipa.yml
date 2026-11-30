@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [ main ]
 
+# Keep only the newest queued build for this branch. Rapid source fixes
+# should not leave a long queue of obsolete IPA builds behind.
+concurrency:
+  group: bmwlightstudio-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-15
