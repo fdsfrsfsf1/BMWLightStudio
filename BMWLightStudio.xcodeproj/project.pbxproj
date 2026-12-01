@@ -94,6 +94,7 @@
       A20000000000000000000017,
       A20000000000000000000018,
       A20000000000000000000019,
+      A2000000000000000000001A,
       ); path = BMWLightStudio; sourceTree = "<group>"; };
     B40000000000000000000003 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000011,); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
