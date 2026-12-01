@@ -305,6 +305,18 @@ struct HomeView: View {
 
             // MARK: Bluetooth Buttons
 
+            if !bluetooth.isConnected,
+               bluetooth.savedDiagnosticReport != nil,
+               !bluetooth.diagnosticShareCompleted {
+                Label(
+                    "Перед новым подключением необходимо экспортировать отчёт предыдущей сессии.",
+                    systemImage: "lock.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
             HStack(spacing: 10) {
                 Button("Найти адаптер") {
                     bluetooth.scan()
@@ -325,7 +337,13 @@ struct HomeView: View {
                 .buttonStyle(.bordered)
                 .disabled(
                     !bluetooth.isConnected &&
-                    bluetooth.discoveredNames.isEmpty
+                    (
+                        bluetooth.discoveredNames.isEmpty ||
+                        (
+                            bluetooth.savedDiagnosticReport != nil &&
+                            !bluetooth.diagnosticShareCompleted
+                        )
+                    )
                 )
             }
 
