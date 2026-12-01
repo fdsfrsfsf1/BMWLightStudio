@@ -717,7 +717,7 @@ private struct DiagnosticReportShareButton: View {
                 Label(title, systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.bordered)
-            .disabled(manager.savedDiagnosticReport == nil)
+            .disabled(manager.savedDiagnosticReport == nil || manager.obdTestRunning)
 
             if manager.diagnosticShareCompleted {
                 Text("Действие в выбранном приложении завершено. Фактическую доставку адресату iOS не подтверждает.")
