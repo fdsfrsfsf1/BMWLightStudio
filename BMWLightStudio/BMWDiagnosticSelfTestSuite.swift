@@ -282,9 +282,11 @@ enum BMWDiagnosticSelfTestSuite {
             ),
             (
                 "Отрицательный ответ на другой service не принимается",
-                !BMWFRM1Diagnostic.isFRMAddressResponse(wrongNegativeServiceResponse) ||
-                    !wrongNegativeServiceResponse.isEmpty,
-                "Проверка гарантирует, что кадр собран как отдельный валидный KWP ответ"
+                BMWFRM1Diagnostic.isFRMAddressResponse(wrongNegativeServiceResponse) &&
+                    !BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                        wrongNegativeServiceResponse, option: 0x80
+                    ),
+                "Ответ 7F 19 31 от адреса ECU не может закрыть запрос идентификации 1A 80"
             ),
             (
                 "Укороченный положительный payload отклоняется",
