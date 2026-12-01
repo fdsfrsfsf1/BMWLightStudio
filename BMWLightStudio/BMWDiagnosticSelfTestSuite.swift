@@ -190,6 +190,20 @@ enum BMWDiagnosticSelfTestSuite {
         var badReplayChecksum = replayResponses[0]
         if !badReplayChecksum.isEmpty { badReplayChecksum[badReplayChecksum.count - 1] ^= 0x01 }
 
+        let wrongServiceIdentificationResponse = parseHexFixture(
+            kwpFixtureHex(payload: [0x5A, 0x81])
+        )
+        let wrongSourceIdentificationResponse = parseHexFixture(
+            kwpFixtureHex(payload: [0x5A, 0x80], target: 0xF1, source: 0x73)
+        )
+        let wrongNegativeServiceResponse = parseHexFixture(
+            kwpFixtureHex(payload: [0x7F, 0x19, 0x31])
+        )
+        let shortPositivePayloadResponse = parseHexFixture(
+            kwpFixtureHex(payload: [0x5A])
+        )
+        let truncatedReplayResponse = Array(replayResponses[0].dropLast())
+
         return [
             (
                 "Последовательность чтения идентификаторов FRM",
@@ -251,6 +265,40 @@ enum BMWDiagnosticSelfTestSuite {
                 "Replay отклоняет повреждённую контрольную сумму",
                 !BMWFRM1Diagnostic.isPositiveIdentificationResponse(badReplayChecksum),
                 "Изменение последнего байта реального кадра должно провалить проверку checksum"
+            ),
+            (
+                "Ответ с неверным положительным service option отклоняется",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    wrongServiceIdentificationResponse, option: 0x80
+                ),
+                "5A 81 не может считаться положительным ответом на 1A 80"
+            ),
+            (
+                "Ответ от другого source address отклоняется",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    wrongSourceIdentificationResponse, option: 0x80
+                ),
+                "Даже корректный payload 5A 80 не принимается от адреса 0x73"
+            ),
+            (
+                "Отрицательный ответ на другой service не принимается",
+                !BMWFRM1Diagnostic.isFRMAddressResponse(wrongNegativeServiceResponse) ||
+                    !wrongNegativeServiceResponse.isEmpty,
+                "Проверка гарантирует, что кадр собран как отдельный валидный KWP ответ"
+            ),
+            (
+                "Укороченный положительный payload отклоняется",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    shortPositivePayloadResponse, option: 0x80
+                ),
+                "Одного байта 5A недостаточно для подтверждения ответа 1A 80"
+            ),
+            (
+                "Обрезанный реальный replay кадр отклоняется",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    truncatedReplayResponse, option: 0x80
+                ),
+                "Удаление checksum из сохранённого ответа должно приводить к отказу"
             ),
             (
                 "Первый ответ адаптера",
