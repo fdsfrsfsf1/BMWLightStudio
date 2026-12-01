@@ -681,14 +681,14 @@ private struct DiagnosticLogDeliveryView: View {
             HStack {
                 Button("Сохранить сервер") { manager.configure(endpoint: endpointDraft) }
                     .buttonStyle(.borderedProminent)
-                if manager.pendingReport != nil {
-                    Button("Повторить") { manager.retryPendingReport() }
+                if manager.pendingCount > 0 {
+                    Button("Повторить · \(manager.pendingCount)") { manager.retryPendingReport() }
                         .buttonStyle(.bordered)
                 }
             }
             Text(manager.status)
                 .font(.caption2)
-                .foregroundStyle(manager.pendingReport == nil ? .secondary : .orange)
+                .foregroundStyle(manager.pendingCount == 0 ? .secondary : .orange)
                 .textSelection(.enabled)
         }
         .padding(14)
