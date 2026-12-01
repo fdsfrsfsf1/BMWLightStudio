@@ -162,7 +162,37 @@ enum BMWDiagnosticSelfTestSuite {
             from: BMWKWPCodec.hex(corruptedFrame)
         )
 
+        let identificationOptions = [0x80] + BMWFRM1Diagnostic.additionalIdentificationOptions
+        let identificationFrames = identificationOptions.compactMap {
+            try? BMWFRM1Diagnostic.makeIdentificationFrame(option: $0)
+        }
+        let parsedIdentificationFrames = identificationFrames.compactMap {
+            try? BMWKWPCodec.parseFrame($0)
+        }
+
         return [
+            (
+                "Последовательность чтения идентификаторов FRM",
+                identificationOptions == [0x80, 0x87, 0x89, 0x91],
+                "Только четыре проверенных read-only опции; без команд записи"
+            ),
+            (
+                "Каждый запрос идентификации адресован ECU 0x72",
+                parsedIdentificationFrames.count == 4 && parsedIdentificationFrames.allSatisfy {
+                    $0.target == BMWFRM1Diagnostic.targetAddress && $0.source == BMWFRM1Diagnostic.testerAddress
+                },
+                "Все кадры используют target 0x72 и tester 0xF1"
+            ),
+            (
+                "Payload запросов соответствует опциям последовательности",
+                parsedIdentificationFrames.map(\.payload) == identificationOptions.map { [0x1A, $0] },
+                "Проверяется полный порядок 1A 80, 1A 87, 1A 89, 1A 91"
+            ),
+            (
+                "Контрольные суммы всех запросов идентификации корректны",
+                identificationFrames.count == 4 && identificationFrames.allSatisfy { (try? BMWKWPCodec.parseFrame($0)) != nil },
+                "Каждый исходящий запрос проходит тот же KWP parser и checksum validation"
+            ),
             (
                 "Первый ответ адаптера",
                 first.type == .obd,
