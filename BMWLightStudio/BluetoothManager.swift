@@ -180,11 +180,16 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         let reportStillMatches = savedDiagnosticReport.map { report in
             (try? String(contentsOf: savedDiagnosticReportFileURL, encoding: .utf8)) == report
         } ?? false
-        let acceptedCompletion = completed && reportStillMatches
+        let updatedCompletion = BMWDiagnosticReportState.shareCompletionAfterActivity(
+            previousCompletion: diagnosticShareCompleted,
+            activityCompleted: completed,
+            reportStillMatches: reportStillMatches
+        )
 
-        diagnosticShareCompleted = acceptedCompletion
+        guard updatedCompletion != diagnosticShareCompleted else { return }
+        diagnosticShareCompleted = updatedCompletion
         UserDefaults.standard.set(
-            acceptedCompletion,
+            updatedCompletion,
             forKey: "BMWLightStudio.diagnosticShareCompleted"
         )
     }
