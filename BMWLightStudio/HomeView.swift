@@ -232,10 +232,7 @@ struct HomeView: View {
                         }
                         .buttonStyle(.bordered)
 
-                        ShareLink(item: bluetooth.savedDiagnosticReportFileURL) {
-                            Label("Экспорт отчёта", systemImage: "square.and.arrow.up")
-                        }
-                        .buttonStyle(.bordered)
+                        DiagnosticReportShareButton(manager: bluetooth, title: "Экспорт отчёта")
                     }
                     .font(.caption)
                 }
@@ -467,10 +464,7 @@ struct HomeView: View {
                             bluetooth.frmIdentificationRecords.isEmpty
                         )
 
-                        ShareLink(item: bluetooth.savedDiagnosticReportFileURL) {
-                            Label("Экспорт", systemImage: "square.and.arrow.up")
-                        }
-                        .buttonStyle(.bordered)
+                        DiagnosticReportShareButton(manager: bluetooth, title: "Экспорт")
                         .disabled(
                             bluetooth.obdLog.isEmpty &&
                             bluetooth.frmIdentificationRecords.isEmpty
@@ -487,10 +481,7 @@ struct HomeView: View {
                             }
                             .buttonStyle(.bordered)
 
-                            ShareLink(item: bluetooth.savedDiagnosticReportFileURL) {
-                                Label("Отправить сохранённый", systemImage: "square.and.arrow.up")
-                            }
-                            .buttonStyle(.bordered)
+                            DiagnosticReportShareButton(manager: bluetooth, title: "Отправить сохранённый")
                         }
                         .font(.caption)
 
@@ -683,4 +674,75 @@ struct PlaceholderView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+
+// MARK: - Diagnostic report sharing
+
+private struct DiagnosticReportShareButton: View {
+    @ObservedObject var manager: BluetoothManager
+    let title: String
+
+    @State private var isPresentingShareSheet = false
+    @State private var shareURL: URL?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button {
+                guard let url = manager.prepareDiagnosticReportForSharing() else {
+                    manager.recordDiagnosticShareCompletion(false)
+                    return
+                }
+                shareURL = url
+                isPresentingShareSheet = true
+            } label: {
+                Label(title, systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.bordered)
+            .disabled(manager.savedDiagnosticReport == nil)
+
+            if manager.diagnosticShareCompleted {
+                Text("Действие в выбранном приложении завершено. Фактическую доставку адресату iOS не подтверждает.")
+                    .font(.caption2)
+                    .foregroundStyle(.green)
+            } else {
+                Text("Отчёт сохранён локально. Для передачи выбери приложение в меню «Поделиться».")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .sheet(isPresented: $isPresentingShareSheet, onDismiss: {
+            shareURL = nil
+        }) {
+            if let shareURL {
+                DiagnosticActivityView(fileURL: shareURL) { completed in
+                    manager.recordDiagnosticShareCompletion(completed)
+                    isPresentingShareSheet = false
+                }
+            }
+        }
+    }
+}
+
+private struct DiagnosticActivityView: UIViewControllerRepresentable {
+    let fileURL: URL
+    let onCompletion: (Bool) -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(
+            activityItems: [fileURL],
+            applicationActivities: nil
+        )
+        controller.completionWithItemsHandler = { _, completed, _, _ in
+            DispatchQueue.main.async {
+                onCompletion(completed)
+            }
+        }
+        return controller
+    }
+
+    func updateUIViewController(
+        _ controller: UIActivityViewController,
+        context: Context
+    ) {}
 }
