@@ -13,4 +13,17 @@ enum BMWDiagnosticReportState {
         }
         return false
     }
+
+    /// A cancelled share sheet must not erase a previously completed export.
+    /// A missing or changed file invalidates completion; a successful activity
+    /// marks the current snapshot as exported.
+    static func shareCompletionAfterActivity(
+        previousCompletion: Bool,
+        activityCompleted: Bool,
+        reportStillMatches: Bool
+    ) -> Bool {
+        guard reportStillMatches else { return false }
+        guard activityCompleted else { return previousCompletion }
+        return true
+    }
 }
