@@ -277,6 +277,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     @Published private(set) var frmChecksumValidated = false
     @Published private(set) var frmIdentificationRecords: [BMWECUIdentificationRecord] = []
     @Published private(set) var savedDiagnosticReport: String? = UserDefaults.standard.string(forKey: "BMWLightStudio.lastDiagnosticReport")
+    @Published private(set) var diagnosticShareCompleted =
+        UserDefaults.standard.bool(forKey: "BMWLightStudio.diagnosticShareCompleted")
 
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
@@ -334,6 +336,33 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         }
     }
 
+    /// Prepare the latest complete report and verify that the shareable file exists.
+    func prepareDiagnosticReportForSharing() -> URL? {
+        persistDiagnosticReportIfAvailable()
+        guard let report = savedDiagnosticReport, !report.isEmpty else {
+            return nil
+        }
+
+        writeDiagnosticReportToDisk(report)
+        let url = savedDiagnosticReportFileURL
+        guard FileManager.default.fileExists(atPath: url.path),
+              let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = attributes[.size] as? NSNumber,
+              size.intValue > 0 else {
+            return nil
+        }
+        return url
+    }
+
+    /// Records completion of the selected iOS share activity, not confirmed delivery.
+    func recordDiagnosticShareCompletion(_ completed: Bool) {
+        diagnosticShareCompleted = completed
+        UserDefaults.standard.set(
+            completed,
+            forKey: "BMWLightStudio.diagnosticShareCompleted"
+        )
+    }
+
     // MARK: - Logging
 
     private func timestamp() -> String {
@@ -358,9 +387,14 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
         let report = fullDiagnosticReport
         savedDiagnosticReport = report
+        diagnosticShareCompleted = false
         UserDefaults.standard.set(
             report,
             forKey: "BMWLightStudio.lastDiagnosticReport"
+        )
+        UserDefaults.standard.set(
+            false,
+            forKey: "BMWLightStudio.diagnosticShareCompleted"
         )
         writeDiagnosticReportToDisk(report)
     }
