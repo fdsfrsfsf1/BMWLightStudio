@@ -6,7 +6,6 @@ struct HomeView: View {
     @StateObject private var bluetooth = BluetoothManager()
     @StateObject private var diagnostic = BMWDiagnosticManager()
     @StateObject private var lightCommands = LightCommandManager()
-    @StateObject private var logDelivery = DiagnosticLogDelivery()
 
     var body: some View {
         NavigationStack {
@@ -48,8 +47,6 @@ struct HomeView: View {
                     // MARK: Connection
 
                     connectionCard
-
-                    DiagnosticLogDeliveryView(manager: logDelivery)
 
                     BMWProtocolAssessmentView(manager: bluetooth)
 
@@ -158,13 +155,6 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
-        .onAppear {
-            // Recover a checkpoint saved before a previous app termination.
-            if let report = bluetooth.savedDiagnosticReport {
-                logDelivery.enqueue(report)
-            }
-        }
-
         // MARK: iOS 16 compatible observers
 
         .onChange(of: bluetooth.isConnected) { connected in
@@ -172,12 +162,6 @@ struct HomeView: View {
 
             if !connected {
                 lightCommands.reset()
-            }
-        }
-        .onChange(of: bluetooth.savedDiagnosticReport) { report in
-            // Queue every newly persisted checkpoint, not only clean disconnects.
-            if let report {
-                logDelivery.enqueue(report)
             }
         }
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
@@ -660,51 +644,6 @@ struct LightListView: View {
     }
 }
 
-
-private struct DiagnosticLogDeliveryView: View {
-    @ObservedObject var manager: DiagnosticLogDelivery
-    @State private var endpointDraft = ""
-    @State private var tokenDraft = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("ОТПРАВКА ДИАГНОСТИЧЕСКИХ ЛОГОВ")
-                .font(.caption.weight(.bold))
-                .tracking(1)
-            Text("Отчёт автоматически отправляется на HTTPS-сервер после завершения сессии. До подтверждения HTTP 2xx он хранится в очереди на iPhone.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField("https://your-server.example/diagnostics", text: $endpointDraft)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
-            SecureField("Секретный токен сервера (минимум 32 символа)", text: $tokenDraft)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
-            HStack {
-                Button("Сохранить сервер") { manager.configure(endpoint: endpointDraft, token: tokenDraft) }
-                    .buttonStyle(.borderedProminent)
-                if manager.pendingCount > 0 {
-                    Button("Повторить · \(manager.pendingCount)") { manager.retryPendingReport() }
-                        .buttonStyle(.bordered)
-                }
-            }
-            Text(manager.status)
-                .font(.caption2)
-                .foregroundStyle(manager.pendingCount == 0 ? Color.gray : Color.orange)
-                .textSelection(.enabled)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
-        .onAppear {
-            endpointDraft = manager.endpoint
-            tokenDraft = manager.accessToken
-        }
-    }
-}
 
 // MARK: - Placeholder
 
