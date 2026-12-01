@@ -155,6 +155,12 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
+        .onAppear {
+            // Recover a checkpoint saved before a previous app termination.
+            if let report = bluetooth.savedDiagnosticReport {
+                logDelivery.enqueue(report)
+            }
+        }
 
         // MARK: iOS 16 compatible observers
 
@@ -163,9 +169,12 @@ struct HomeView: View {
 
             if !connected {
                 lightCommands.reset()
-                if let report = bluetooth.savedDiagnosticReport {
-                    logDelivery.enqueue(report)
-                }
+            }
+        }
+        .onChange(of: bluetooth.savedDiagnosticReport) { report in
+            // Queue every newly persisted checkpoint, not only clean disconnects.
+            if let report {
+                logDelivery.enqueue(report)
             }
         }
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
