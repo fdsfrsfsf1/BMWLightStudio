@@ -232,7 +232,7 @@ struct HomeView: View {
                         }
                         .buttonStyle(.bordered)
 
-                        ShareLink(item: savedReport) {
+                        ShareLink(item: bluetooth.savedDiagnosticReportFileURL) {
                             Label("Экспорт отчёта", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.bordered)
@@ -467,7 +467,7 @@ struct HomeView: View {
                             bluetooth.frmIdentificationRecords.isEmpty
                         )
 
-                        ShareLink(item: bluetooth.fullDiagnosticReport) {
+                        ShareLink(item: bluetooth.savedDiagnosticReportFileURL) {
                             Label("Экспорт", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.bordered)
@@ -487,7 +487,7 @@ struct HomeView: View {
                             }
                             .buttonStyle(.bordered)
 
-                            ShareLink(item: savedReport) {
+                            ShareLink(item: bluetooth.savedDiagnosticReportFileURL) {
                                 Label("Отправить сохранённый", systemImage: "square.and.arrow.up")
                             }
                             .buttonStyle(.bordered)
