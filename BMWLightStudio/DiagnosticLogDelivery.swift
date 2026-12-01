@@ -31,6 +31,12 @@ final class DiagnosticLogDelivery: ObservableObject {
             status = endpoint.isEmpty
                 ? "Отчёт ожидает адрес сервера"
                 : "Отчёт ожидает отправки"
+            if !endpoint.isEmpty {
+                Task { [weak self] in
+                    await Task.yield()
+                    self?.sendPendingReport()
+                }
+            }
         }
     }
 
