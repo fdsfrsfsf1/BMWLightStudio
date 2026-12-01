@@ -163,6 +163,9 @@ struct HomeView: View {
 
             if !connected {
                 lightCommands.reset()
+                if let report = bluetooth.savedDiagnosticReport {
+                    logDelivery.enqueue(report)
+                }
             }
         }
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
