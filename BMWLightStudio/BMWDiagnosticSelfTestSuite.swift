@@ -354,7 +354,35 @@ enum BMWDiagnosticSelfTestSuite {
                 "Отклонение нечислового номера детали FRM",
                 invalidFRMPartNumber?.containsExplicitFRMMarker == false,
                 "Нечисловое поле номера детали не подтверждает семейство блока"
+            ),
+            (
+                "Повторное подключение сохраняет экспорт прежнего отчёта",
+                BMWDiagnosticReportState.exportCompletionAfterUpdate(
+                    previousReport: "same report",
+                    newReport: "same report",
+                    previousCompletion: true
+                ),
+                "Если содержимое TXT не изменилось, повторный экспорт не требуется"
+            ),
+            (
+                "Новый отчёт требует повторного экспорта",
+                !BMWDiagnosticReportState.exportCompletionAfterUpdate(
+                    previousReport: "old report",
+                    newReport: "new report",
+                    previousCompletion: true
+                ),
+                "После изменения содержимого прежняя отметка экспорта сбрасывается"
+            ),
+            (
+                "Неэкспортированный отчёт остаётся неэкспортированным",
+                !BMWDiagnosticReportState.exportCompletionAfterUpdate(
+                    previousReport: "old report",
+                    newReport: "new report",
+                    previousCompletion: false
+                ),
+                "Обновление отчёта не может самовольно отметить его экспортированным"
             )
+
         ]
     }
 
