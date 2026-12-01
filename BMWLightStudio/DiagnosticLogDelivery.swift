@@ -1,12 +1,14 @@
 import Foundation
 import Combine
 import CryptoKit
+import Security
 
 /// Persistent FIFO outbox for diagnostic reports.
 /// A report is removed only after the configured HTTPS endpoint returns HTTP 2xx.
 @MainActor
 final class DiagnosticLogDelivery: ObservableObject {
     @Published private(set) var endpoint: String
+    @Published private(set) var accessToken: String
     @Published private(set) var status = "Отправка не настроена"
     @Published private(set) var isSending = false
     @Published private(set) var pendingCount = 0
@@ -15,6 +17,8 @@ final class DiagnosticLogDelivery: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private let endpointKey = "BMWLightStudio.delivery.endpoint"
+    private let keychainService = "BMWLightStudio.DiagnosticLogDelivery"
+    private let keychainAccount = "receiver-token"
     private let queueKey = "BMWLightStudio.delivery.queue"
     private let legacyPendingKey = "BMWLightStudio.delivery.pendingReport"
     private let legacyReportIDKey = "BMWLightStudio.delivery.reportID"
@@ -39,6 +43,7 @@ final class DiagnosticLogDelivery: ObservableObject {
 
     init() {
         endpoint = defaults.string(forKey: endpointKey) ?? ""
+        accessToken = Self.readToken(service: keychainService, account: keychainAccount) ?? ""
 
         if let data = defaults.data(forKey: queueKey),
            let restored = try? JSONDecoder().decode([QueuedReport].self, from: data) {
@@ -66,7 +71,7 @@ final class DiagnosticLogDelivery: ObservableObject {
         }
     }
 
-    func configure(endpoint rawValue: String) {
+    func configure(endpoint rawValue: String, token rawToken: String) {
         let value = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: value),
               url.scheme?.lowercased() == "https",
@@ -75,10 +80,21 @@ final class DiagnosticLogDelivery: ObservableObject {
             return
         }
 
+        let token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard token.count >= 32 else {
+            status = "Токен доступа должен содержать минимум 32 символа"
+            return
+        }
+        guard Self.saveToken(token, service: keychainService, account: keychainAccount) else {
+            status = "Не удалось сохранить токен в iOS Keychain"
+            return
+        }
+
         endpoint = value
+        accessToken = token
         defaults.set(value, forKey: endpointKey)
         status = queue.isEmpty
-            ? "Адрес HTTPS-сервера сохранён"
+            ? "HTTPS-сервер и токен сохранены"
             : "Сервер сохранён. Отправляю очередь: \(queue.count)"
         sendNextReport()
     }
@@ -165,6 +181,7 @@ final class DiagnosticLogDelivery: ObservableObject {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue("application/json", forHTTPHeaderField: "Accept")
                 request.setValue(item.id, forHTTPHeaderField: "Idempotency-Key")
+                request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
                 request.httpBody = try JSONEncoder().encode(payload)
 
                 let (_, response) = try await URLSession.shared.data(for: request)
@@ -211,6 +228,38 @@ final class DiagnosticLogDelivery: ObservableObject {
         }
     }
 
+    private static func readToken(service: String, account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func saveToken(_ token: String, service: String, account: String) -> Bool {
+        let data = Data(token.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecSuccess { return true }
+        guard status == errSecItemNotFound else { return false }
+        var add = query
+        for (key, value) in update { add[key] = value }
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
     private static func fingerprint(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8))
             .map { String(format: "%02x", $0) }
