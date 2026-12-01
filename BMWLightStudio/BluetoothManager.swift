@@ -283,6 +283,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     // Only an active BLE connection may refresh the persisted diagnostic snapshot.
     // Scanning after disconnect must never replace a successful ECU report with an empty one.
     private var diagnosticSessionActive = false
+    // Only a finished diagnostic attempt may replace the report awaiting export.
+    // A reconnect or a partial/cancelled probe must preserve the previous TXT.
+    private var diagnosticReportCommitAllowed = false
 
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
@@ -383,9 +386,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     }
 
     private func persistDiagnosticReportIfAvailable() {
-        // Freeze the last session snapshot after disconnect. BLE discovery and
-        // background state changes are not a new diagnostic session.
-        guard diagnosticSessionActive else { return }
+        // Do not let connection setup, scanning, or a partial/cancelled probe
+        // replace the last completed diagnostic report awaiting manual export.
+        guard diagnosticSessionActive, diagnosticReportCommitAllowed else { return }
         guard !obdLog.isEmpty ||
               frmAddressResponded ||
               !frmIdentificationRecords.isEmpty else {
@@ -393,11 +396,23 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         }
 
         let report = fullDiagnosticReport
+        guard savedDiagnosticReport != report else { return }
+
         savedDiagnosticReport = report
         UserDefaults.standard.set(
             report,
             forKey: "BMWLightStudio.lastDiagnosticReport"
         )
+
+        // Any changed report must be exported again. Completion of a previous
+        // Share Sheet action does not apply to a newer TXT snapshot.
+        if diagnosticShareCompleted {
+            diagnosticShareCompleted = false
+            UserDefaults.standard.set(
+                false,
+                forKey: "BMWLightStudio.diagnosticShareCompleted"
+            )
+        }
         // Logging and BLE scanning may refresh the report snapshot, but must
         // never invalidate an export that the user has already completed.
         writeDiagnosticReportToDisk(report)
@@ -1002,6 +1017,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         frmChecksumValidated = false
         frmIdentificationRecords.removeAll()
         frmProbeStatus = "Настройка адаптера…"
+        diagnosticReportCommitAllowed = false
 
         obdTestRunning = true
         stateText = "Настройка адаптера и проверка FRM…"
@@ -1019,9 +1035,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 self.obdTestRunning = false
                 self.testTask = nil
 
-                // A disconnect callback saves the final snapshot before transient
-                // ECU fields are cleared. Do not overwrite it from a cancelled task.
+                // Commit only after this diagnostic attempt has finished. A
+                // cancelled task must leave the previous exportable report intact.
                 if !Task.isCancelled {
+                    self.diagnosticReportCommitAllowed = true
                     self.persistDiagnosticReportIfAvailable()
                 }
             }
@@ -1369,6 +1386,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     // MARK: - Diagnostic controls
 
     func clearDiagnosticLog() {
+        // Clearing the live log must not erase the last completed report.
+        diagnosticReportCommitAllowed = false
         obdLog.removeAll()
         log("Журнал очищен")
     }
@@ -1460,6 +1479,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         isConnected = true
         connectedPeripheral = peripheral
         diagnosticSessionActive = true
+        diagnosticReportCommitAllowed = false
         writeChannelNeedsReconnect = false
 
         // A successful connection starts a fresh diagnostic session.
