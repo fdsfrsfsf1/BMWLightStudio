@@ -22,6 +22,18 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Run offline diagnostic regression tests
+        run: |
+          swiftc -o /tmp/bmw-diagnostic-self-tests \
+            BMWLightStudio/BMWKWPCodec.swift \
+            BMWLightStudio/BMWLineTransport.swift \
+            BMWLightStudio/ELM327Manager.swift \
+            BMWLightStudio/BMWDiagnosticLogFormatter.swift \
+            BMWLightStudio/BMWProtocolAssessment.swift \
+            BMWLightStudio/BMWDiagnosticSelfTestSuite.swift \
+            Tests/DiagnosticSelfTestsMain.swift
+          /tmp/bmw-diagnostic-self-tests
+
       - name: Build app
         run: |
           xcodebuild \
