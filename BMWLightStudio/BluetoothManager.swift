@@ -387,15 +387,12 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
         let report = fullDiagnosticReport
         savedDiagnosticReport = report
-        diagnosticShareCompleted = false
         UserDefaults.standard.set(
             report,
             forKey: "BMWLightStudio.lastDiagnosticReport"
         )
-        UserDefaults.standard.set(
-            false,
-            forKey: "BMWLightStudio.diagnosticShareCompleted"
-        )
+        // Logging and BLE scanning may refresh the report snapshot, but must
+        // never invalidate an export that the user has already completed.
         writeDiagnosticReportToDisk(report)
     }
 
@@ -776,6 +773,14 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     }
 
     func connectFirstVLinker() {
+        // Enforce the export requirement in the transport layer as well as UI.
+        // Scanning is allowed; a new connection is not.
+        if savedDiagnosticReport != nil && !diagnosticShareCompleted {
+            stateText = "Сначала экспортируй диагностический отчёт"
+            log("ПОДКЛЮЧЕНИЕ ЗАБЛОКИРОВАНО: отчёт предыдущей сессии не экспортирован")
+            return
+        }
+
         guard let match = peripherals.values.first(where: {
             let name = $0.name ?? ""
 
@@ -1448,6 +1453,14 @@ extension BluetoothManager: CBCentralManagerDelegate {
         isConnected = true
         connectedPeripheral = peripheral
         writeChannelNeedsReconnect = false
+
+        // A successful connection starts a fresh diagnostic session.
+        // Its first report snapshot must require export before the next session.
+        diagnosticShareCompleted = false
+        UserDefaults.standard.set(
+            false,
+            forKey: "BMWLightStudio.diagnosticShareCompleted"
+        )
 
         adapterName = peripheral.name ?? "vLinker"
         peripheral.delegate = self
