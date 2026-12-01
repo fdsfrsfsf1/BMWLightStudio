@@ -335,37 +335,51 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             .appendingPathComponent("BMWLightStudio-Diagnostic-Report.txt")
     }
 
-    private func writeDiagnosticReportToDisk(_ report: String) {
+    /// Atomically writes the report and verifies the exact UTF-8 snapshot on disk.
+    @discardableResult
+    private func writeDiagnosticReportToDisk(_ report: String) -> Bool {
+        let url = savedDiagnosticReportFileURL
+
         do {
-            try Data(report.utf8).write(to: savedDiagnosticReportFileURL, options: .atomic)
+            try Data(report.utf8).write(to: url, options: .atomic)
+            let written = try String(contentsOf: url, encoding: .utf8)
+            return written == report
         } catch {
-            // Keep the UserDefaults checkpoint even if disk export is temporarily unavailable.
+            // Keep the UserDefaults checkpoint if disk export is temporarily unavailable.
+            return false
         }
     }
 
-    /// Prepare the latest complete report and verify that the shareable file exists.
+    /// Prepare the latest complete report and verify its exact contents before sharing.
     func prepareDiagnosticReportForSharing() -> URL? {
         persistDiagnosticReportIfAvailable()
-        guard let report = savedDiagnosticReport, !report.isEmpty else {
+        guard let report = savedDiagnosticReport, !report.isEmpty,
+              writeDiagnosticReportToDisk(report) else {
             return nil
         }
 
-        writeDiagnosticReportToDisk(report)
         let url = savedDiagnosticReportFileURL
         guard FileManager.default.fileExists(atPath: url.path),
               let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               let size = attributes[.size] as? NSNumber,
-              size.intValue > 0 else {
+              size.intValue == Data(report.utf8).count else {
             return nil
         }
         return url
     }
 
     /// Records completion of the selected iOS share activity, not confirmed delivery.
+    /// A successful callback is accepted only while the local TXT still matches the
+    /// exact latest report snapshot that was prepared for sharing.
     func recordDiagnosticShareCompletion(_ completed: Bool) {
-        diagnosticShareCompleted = completed
+        let reportStillMatches = savedDiagnosticReport.map { report in
+            (try? String(contentsOf: savedDiagnosticReportFileURL, encoding: .utf8)) == report
+        } ?? false
+        let acceptedCompletion = completed && reportStillMatches
+
+        diagnosticShareCompleted = acceptedCompletion
         UserDefaults.standard.set(
-            completed,
+            acceptedCompletion,
             forKey: "BMWLightStudio.diagnosticShareCompleted"
         )
     }
