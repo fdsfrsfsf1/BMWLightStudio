@@ -157,7 +157,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
     /// Prepare the latest complete report and verify its exact contents before sharing.
     func prepareDiagnosticReportForSharing() -> URL? {
-        persistDiagnosticReportIfAvailable()
+        // The completed diagnostic snapshot is committed when the diagnostic
+        // task finishes or the BLE session closes. Do not regenerate it here:
+        // fullDiagnosticReport includes a timestamp, so doing so would turn
+        // every repeated share attempt into a seemingly new report.
         guard let report = savedDiagnosticReport, !report.isEmpty,
               writeDiagnosticReportToDisk(report) else {
             return nil
