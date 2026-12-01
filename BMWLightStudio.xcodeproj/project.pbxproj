@@ -31,6 +31,7 @@
     A10000000000000000000016 /* BMWProtocolAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017; };
     A10000000000000000000017 /* BMWProtocolAssessmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018; };
     A10000000000000000000018 /* DiagnosticReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019; };
+    A10000000000000000000019 /* DiagnosticLogDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001A; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -59,6 +60,7 @@
     A20000000000000000000017 /* BMWProtocolAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWProtocolAssessment.swift; sourceTree = "<group>"; };
     A20000000000000000000018 /* BMWProtocolAssessmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWProtocolAssessmentView.swift; sourceTree = "<group>"; };
     A20000000000000000000019 /* DiagnosticReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticReport.swift; sourceTree = "<group>"; };
+    A2000000000000000000001A /* DiagnosticLogDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticLogDelivery.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
