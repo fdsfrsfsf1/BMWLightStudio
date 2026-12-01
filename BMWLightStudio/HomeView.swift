@@ -46,7 +46,7 @@ struct HomeView: View {
 
                     // MARK: Connection
 
-                    connectionCard
+                    connectionCard\n\n                    DiagnosticLogDeliveryView(manager: logDelivery)
 
                     BMWProtocolAssessmentView(manager: bluetooth)
 
