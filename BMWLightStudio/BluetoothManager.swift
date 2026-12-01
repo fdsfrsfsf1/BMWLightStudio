@@ -313,6 +313,25 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
+
+        // Restore a shareable TXT file from the last persisted report.
+        if let savedDiagnosticReport {
+            writeDiagnosticReportToDisk(savedDiagnosticReport)
+        }
+    }
+
+    /// Stable local file used by the iOS share sheet.
+    var savedDiagnosticReportFileURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("BMWLightStudio-Diagnostic-Report.txt")
+    }
+
+    private func writeDiagnosticReportToDisk(_ report: String) {
+        do {
+            try Data(report.utf8).write(to: savedDiagnosticReportFileURL, options: .atomic)
+        } catch {
+            // Keep the UserDefaults checkpoint even if disk export is temporarily unavailable.
+        }
     }
 
     // MARK: - Logging
@@ -327,6 +346,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     private func log(_ message: String) {
         obdLog.append("[\(timestamp())] \(message)")
         trimDiagnosticLog()
+        persistDiagnosticReportIfAvailable()
     }
 
     private func persistDiagnosticReportIfAvailable() {
@@ -342,6 +362,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             report,
             forKey: "BMWLightStudio.lastDiagnosticReport"
         )
+        writeDiagnosticReportToDisk(report)
     }
 
     private func logBLE(
