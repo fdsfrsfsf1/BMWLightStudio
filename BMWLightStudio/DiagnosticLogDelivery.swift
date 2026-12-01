@@ -158,8 +158,6 @@ final class DiagnosticLogDelivery: ObservableObject {
         )
 
         Task {
-            defer { isSending = false }
-
             do {
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
@@ -189,6 +187,7 @@ final class DiagnosticLogDelivery: ObservableObject {
                     status = "Все диагностические отчёты доставлены · HTTP \(http.statusCode)"
                 }
             } catch {
+                isSending = false
                 status = "Ошибка отправки: \(error.localizedDescription). В очереди: \(queue.count)"
                 scheduleRetry()
             }
