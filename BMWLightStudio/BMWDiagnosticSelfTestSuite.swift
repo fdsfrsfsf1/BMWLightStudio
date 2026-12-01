@@ -170,6 +170,26 @@ enum BMWDiagnosticSelfTestSuite {
             try? BMWKWPCodec.parseFrame($0)
         }
 
+        // Exact captured responses from the user's BMW session, replayed offline.
+        let replayOptions: [UInt8] = [0x80, 0x87, 0x89, 0x91]
+        let replayResponseHex = [
+            "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6",
+            "94 F1 72 5A 87 00 00 06 94 53 42 00 00 06 94 53 42 00 00 06 94 53 42 65",
+            "8B F1 72 5A 89 30 30 30 30 33 33 35 34 37 97",
+            "94 F1 72 5A 91 00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84 42"
+        ]
+        let replayResponses = replayResponseHex.map(parseHexFixture)
+        let replayFrames = replayResponses.compactMap { try? BMWKWPCodec.parseFrame($0) }
+        let replayRecords = zip(replayOptions, replayFrames).compactMap { option, frame in
+            BMWECUIdentificationRecord.parse(payload: frame.payload, option: option)
+        }
+        let negativeIdentificationResponse = (try? BMWKWPCodec.makeRequest(
+            payload: [0x7F, 0x1A, 0x31], target: 0xF1, tester: 0x72
+        )) ?? []
+        let mismatchedIdentificationResponse = replayResponses[1]
+        var badReplayChecksum = replayResponses[0]
+        if !badReplayChecksum.isEmpty { badReplayChecksum[badReplayChecksum.count - 1] ^= 0x01 }
+
         return [
             (
                 "Последовательность чтения идентификаторов FRM",
@@ -198,6 +218,39 @@ enum BMWDiagnosticSelfTestSuite {
                 BMWFRM1Diagnostic.primaryIdentificationTimeoutNanoseconds == 5_000_000_000 &&
                     BMWFRM1Diagnostic.additionalIdentificationTimeoutNanoseconds == 4_000_000_000,
                 "Основной запрос 1A 80 — 5 с; дополнительные read-only запросы — 4 с"
+            ),
+            (
+                "Полное воспроизведение четырёх ответов FRM",
+                replayResponses.count == 4 && replayFrames.count == 4 && replayRecords.count == 4 &&
+                    zip(replayOptions, replayResponses).allSatisfy { option, bytes in
+                        BMWFRM1Diagnostic.isPositiveIdentificationResponse(bytes, option: option)
+                    },
+                "Точные сохранённые ответы 1A 80, 1A 87, 1A 89 и 1A 91 проходят адресацию, длину и checksum"
+            ),
+            (
+                "Replay сохраняет данные идентификации без потерь",
+                replayRecords.map(\\.option) == replayOptions &&
+                    replayRecords[2].printableASCII == "000033547" &&
+                    replayRecords[3].decodedBMWManufacturerPartNumber == "9128184",
+                "Проверяются серийный номер и повторяющиеся группы номера детали из реального отчёта"
+            ),
+            (
+                "Ответ на другую опцию не засчитывается как ответ на запрос",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    mismatchedIdentificationResponse, option: 0x89
+                ),
+                "Ответ 5A 87 не может закрыть запрос 1A 89"
+            ),
+            (
+                "Отрицательный ответ распознаётся как ответ ECU, но не как идентификация",
+                BMWFRM1Diagnostic.isFRMAddressResponse(negativeIdentificationResponse) &&
+                    !BMWFRM1Diagnostic.isPositiveIdentificationResponse(negativeIdentificationResponse),
+                "7F 1A 31 подтверждает ответ адреса, но не успешное чтение идентификатора"
+            ),
+            (
+                "Replay отклоняет повреждённую контрольную сумму",
+                !BMWFRM1Diagnostic.isPositiveIdentificationResponse(badReplayChecksum),
+                "Изменение последнего байта реального кадра должно провалить проверку checksum"
             ),
             (
                 "Первый ответ адаптера",

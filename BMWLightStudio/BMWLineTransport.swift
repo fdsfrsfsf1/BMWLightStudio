@@ -77,13 +77,16 @@ enum BMWFRM1Diagnostic {
             frame.source == targetAddress
     }
 
-    static func isPositiveIdentificationResponse(_ bytes: [UInt8]) -> Bool {
+    static func isPositiveIdentificationResponse(
+        _ bytes: [UInt8],
+        option: UInt8 = 0x80
+    ) -> Bool {
         guard isFRMAddressResponse(bytes),
               let frame = try? BMWKWPCodec.parseFrame(bytes) else {
             return false
         }
 
-        return frame.payload.starts(with: [0x5A, 0x80])
+        return frame.payload.starts(with: [0x5A, option])
     }
 }
 
