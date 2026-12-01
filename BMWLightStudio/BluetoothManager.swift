@@ -215,6 +215,11 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         }
 
         let report = fullDiagnosticReport
+        let updatedShareCompletion = BMWDiagnosticReportState.exportCompletionAfterUpdate(
+            previousReport: savedDiagnosticReport,
+            newReport: report,
+            previousCompletion: diagnosticShareCompleted
+        )
         guard savedDiagnosticReport != report else { return }
 
         savedDiagnosticReport = report
@@ -223,12 +228,11 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             forKey: "BMWLightStudio.lastDiagnosticReport"
         )
 
-        // Any changed report must be exported again. Completion of a previous
-        // Share Sheet action does not apply to a newer TXT snapshot.
-        if diagnosticShareCompleted {
-            diagnosticShareCompleted = false
+        // A changed report invalidates the previous share completion.
+        if diagnosticShareCompleted != updatedShareCompletion {
+            diagnosticShareCompleted = updatedShareCompletion
             UserDefaults.standard.set(
-                false,
+                updatedShareCompletion,
                 forKey: "BMWLightStudio.diagnosticShareCompleted"
             )
         }
@@ -1300,14 +1304,6 @@ extension BluetoothManager: CBCentralManagerDelegate {
         diagnosticSessionActive = true
         diagnosticReportCommitAllowed = false
         writeChannelNeedsReconnect = false
-
-        // A successful connection starts a fresh diagnostic session.
-        // Its first report snapshot must require export before the next session.
-        diagnosticShareCompleted = false
-        UserDefaults.standard.set(
-            false,
-            forKey: "BMWLightStudio.diagnosticShareCompleted"
-        )
 
         adapterName = peripheral.name ?? "vLinker"
         peripheral.delegate = self
