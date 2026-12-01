@@ -45,3 +45,21 @@ A live read-only session was captured on a 2006 BMW E90 using a vLinker BM+ adap
 - The completed diagnostic report is saved locally on the iPhone when the probe finishes and again when the BLE session disconnects. The last report remains available after disconnect/relaunch for copying or sharing.
 
 This proves that the candidate KWP address responds to these read-only identification requests. It does **not** by itself prove that the responding ECU is the FRM. Lighting output, coding, adaptation, and memory-write commands remain disabled.
+
+
+## Automatic diagnostic report delivery
+
+Completed sessions are queued locally and submitted with HTTPS POST after the BLE session disconnects. The app keeps the report until the receiving server returns HTTP 2xx, uses a stable report ID in the `Idempotency-Key` header, retries transient failures with bounded backoff, and resumes a pending upload after relaunch.
+
+Configure the receiving endpoint in the app's **ОТПРАВКА ДИАГНОСТИЧЕСКИХ ЛОГОВ** panel. The endpoint must be an HTTPS URL controlled by the app owner. The request body is JSON:
+
+```json
+{
+  "reportID": "stable UUID",
+  "generatedAt": "ISO-8601 timestamp",
+  "application": "BMW Light Studio",
+  "report": "complete diagnostic report text"
+}
+```
+
+The server should treat `Idempotency-Key` as an idempotency key and return a 2xx response only after the report has been durably accepted. Until an endpoint is configured, reports remain in the on-device outbox; no external recipient is assumed or hard-coded.
