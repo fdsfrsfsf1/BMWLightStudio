@@ -280,6 +280,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     @Published private(set) var diagnosticShareCompleted =
         UserDefaults.standard.bool(forKey: "BMWLightStudio.diagnosticShareCompleted")
 
+    // Only an active BLE connection may refresh the persisted diagnostic snapshot.
+    // Scanning after disconnect must never replace a successful ECU report with an empty one.
+    private var diagnosticSessionActive = false
+
     private var selectedProfile: BMWKLineProfile?
     private var lastBMWResponse: BMWKLineResponse?
     private var bmwProtocolInitialized = false
@@ -379,6 +383,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     }
 
     private func persistDiagnosticReportIfAvailable() {
+        // Freeze the last session snapshot after disconnect. BLE discovery and
+        // background state changes are not a new diagnostic session.
+        guard diagnosticSessionActive else { return }
         guard !obdLog.isEmpty ||
               frmAddressResponded ||
               !frmIdentificationRecords.isEmpty else {
@@ -1452,6 +1459,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
     ) {
         isConnected = true
         connectedPeripheral = peripheral
+        diagnosticSessionActive = true
         writeChannelNeedsReconnect = false
 
         // A successful connection starts a fresh diagnostic session.
@@ -1527,9 +1535,10 @@ extension BluetoothManager: CBCentralManagerDelegate {
             log("BLE СОЕДИНЕНИЕ ЗАКРЫТО")
         }
 
-        // Save while the ECU response fields and GATT details are still intact.
-        // They are cleared only after the report has been persisted.
+        // Save the final snapshot while ECU response fields and GATT details
+        // are intact, then freeze it before clearing transient connection state.
         persistDiagnosticReportIfAvailable()
+        diagnosticSessionActive = false
 
         bmwGT1ProfileReady = false
         bmwProtocolInitialized = false
