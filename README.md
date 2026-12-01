@@ -63,3 +63,11 @@ Configure the receiving endpoint in the app's **ОТПРАВКА ДИАГНОС�
 ```
 
 The server should treat `Idempotency-Key` as an idempotency key and return a 2xx response only after the report has been durably accepted. Until an endpoint is configured, reports remain in the on-device outbox and cannot leave the phone. No external recipient is assumed or hard-coded. The receiving service must store the complete request before returning HTTP 2xx; a 2xx response is treated as delivery confirmation.
+
+## Deploying the authenticated log receiver
+
+A ready-to-deploy Cloudflare Worker receiver is included in `server/cloudflare-worker/`. It validates the report and idempotency key, requires a bearer token, stores the full report in Cloudflare KV, and only then returns HTTP 201 (or HTTP 200 for a duplicate).
+
+Follow `server/cloudflare-worker/README.md` to create the KV namespace, set the `LOG_TOKEN` Worker secret, and deploy. The iPhone app stores the token in iOS Keychain and sends it in the `Authorization: Bearer` header. The app requires a token of at least 32 characters.
+
+**A receiver is not live merely because its source is in this repository.** The Cloudflare Worker must be deployed in an account and its generated HTTPS URL entered in the app. Until that is done, reports remain safely queued on the device and cannot be delivered to a recipient.
