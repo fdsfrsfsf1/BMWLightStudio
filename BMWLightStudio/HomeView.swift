@@ -648,6 +648,44 @@ struct LightListView: View {
     }
 }
 
+
+private struct DiagnosticLogDeliveryView: View {
+    @ObservedObject var manager: DiagnosticLogDelivery
+    @State private var endpointDraft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("ОТПРАВКА ДИАГНОСТИЧЕСКИХ ЛОГОВ")
+                .font(.caption.weight(.bold))
+                .tracking(1)
+            Text("Отчёт автоматически отправляется на HTTPS-сервер после завершения сессии. До подтверждения HTTP 2xx он хранится в очереди на iPhone.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField("https://your-server.example/diagnostics", text: $endpointDraft)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Button("Сохранить сервер") { manager.configure(endpoint: endpointDraft) }
+                    .buttonStyle(.borderedProminent)
+                if manager.pendingReport != nil {
+                    Button("Повторить") { manager.retryPendingReport() }
+                        .buttonStyle(.bordered)
+                }
+            }
+            Text(manager.status)
+                .font(.caption2)
+                .foregroundStyle(manager.pendingReport == nil ? .secondary : .orange)
+                .textSelection(.enabled)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+        .onAppear { endpointDraft = manager.endpoint }
+    }
+}
+
 // MARK: - Placeholder
 
 struct PlaceholderView: View {
