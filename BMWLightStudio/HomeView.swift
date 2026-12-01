@@ -5,7 +5,8 @@ import UIKit
 struct HomeView: View {
     @StateObject private var bluetooth = BluetoothManager()
     @StateObject private var diagnostic = BMWDiagnosticManager()
-    @StateObject private var lightCommands = LightCommandManager()\n    @StateObject private var logDelivery = DiagnosticLogDelivery()
+    @StateObject private var lightCommands = LightCommandManager()
+    @StateObject private var logDelivery = DiagnosticLogDelivery()
 
     var body: some View {
         NavigationStack {
@@ -46,7 +47,9 @@ struct HomeView: View {
 
                     // MARK: Connection
 
-                    connectionCard\n\n                    DiagnosticLogDeliveryView(manager: logDelivery)
+                    connectionCard
+
+                    DiagnosticLogDeliveryView(manager: logDelivery)
 
                     BMWProtocolAssessmentView(manager: bluetooth)
 
