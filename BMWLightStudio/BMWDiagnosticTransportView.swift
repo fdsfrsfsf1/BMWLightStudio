@@ -12,9 +12,9 @@ struct BMWDiagnosticTransportView: View {
 
                     DiagnosticTransportRow(
                         title: "vLinker BLE",
-                        subtitle: "Подключение через CoreBluetooth. Фактическое состояние отображается на главном экране.",
-                        status: "Проверяется при подключении",
-                        statusColor: .orange,
+                        subtitle: "CoreBluetooth обнаружил vLinker BM-IOS; характеристики 2AF0 (Notify) и 2AF1 (Write) успешно использованы в реальном обмене.",
+                        status: "Проверено на автомобиле",
+                        statusColor: .green,
                         symbol: "dot.radiowaves.left.and.right"
                     )
 
@@ -28,9 +28,9 @@ struct BMWDiagnosticTransportView: View {
 
                     DiagnosticTransportRow(
                         title: "KWP Fast Init",
-                        subtitle: "Профиль ATSP5 проверяется по ответам ATSP5, ATST40, ATDP и ATDPN. Это не доказывает доступ к BMW ECU.",
-                        status: "Профиль требует проверки",
-                        statusColor: .orange,
+                        subtitle: "На автомобиле подтверждён профиль ATSP5: ATDP вернул ISO 14230-4 (KWP FAST), ATDPN — 5.",
+                        status: "Проверено на BMW E90",
+                        statusColor: .green,
                         symbol: "arrow.left.arrow.right"
                     )
                 }
@@ -41,33 +41,61 @@ struct BMWDiagnosticTransportView: View {
                     sectionTitle("BMW ДИАГНОСТИКА")
 
                     DiagnosticTransportRow(
-                        title: "KWP адрес FRM-кандидата",
-                        subtitle: "0x72 → tester 0xF1. Это проверяемая конфигурация, а не гарантированный адрес конкретного автомобиля.",
-                        status: "Не подтверждён автомобилем",
-                        statusColor: .orange,
-                        symbol: "questionmark.circle"
+                        title: "Адрес блока FRM",
+                        subtitle: "0x72 → tester 0xF1. Получены корректные ответы ECU с совпадающими адресами и проверенной контрольной суммой.",
+                        status: "Подтверждён на BMW E90",
+                        statusColor: .green,
+                        symbol: "checkmark.circle.fill"
                     )
 
                     DiagnosticTransportRow(
-                        title: "Сервис идентификации",
-                        subtitle: "1A 80, запрос только на чтение. Ответ проверяется по длине кадра, контрольной сумме и адресам.",
-                        status: "Read-only probe",
-                        statusColor: .blue,
+                        title: "Идентификация ECU",
+                        subtitle: "1A 80, 1A 87, 1A 89 и 1A 91. Номер 9128184 совпал в 1A 80 и 1A 91; 1A 91 содержит три одинаковые группы.",
+                        status: "FRM 9128184 подтверждён",
+                        statusColor: .green,
                         symbol: "doc.text.magnifyingglass"
                     )
 
                     DiagnosticTransportRow(
-                        title: "FRM1",
-                        subtitle: "Идентификация считается подтверждённой только при положительном ответе и явном идентификаторе FRM в данных ответа.",
-                        status: "Ожидает проверки",
-                        statusColor: .orange,
+                        title: "BMW FRM",
+                        subtitle: "Аппаратный номер BMW 9128184 (OEM 61359128184) подтверждён ответом 1A 91 и дополнительно совпал с начальным полем 1A 80. Точный программный вариант ещё не установлен.",
+                        status: "Идентификация подтверждена",
+                        statusColor: .green,
                         symbol: "cpu"
+                    )
+                }
+
+                        VStack(alignment: .leading, spacing: 14) {
+                    sectionTitle("СЛЕДУЮЩИЕ ЭТАПЫ")
+
+                    DiagnosticTransportRow(
+                        title: "Память ошибок FRM",
+                        subtitle: "Нужно подтвердить поддерживаемую блоком процедуру чтения и формат записей. Запросы чтения пока не отправляются.",
+                        status: "Не реализовано",
+                        statusColor: .orange,
+                        symbol: "doc.text"
+                    )
+
+                    DiagnosticTransportRow(
+                        title: "Параметры и состояния",
+                        subtitle: "Нужны проверенные диагностические идентификаторы для выключателей, выходов и контроля коротких замыканий.",
+                        status: "Не реализовано",
+                        statusColor: .orange,
+                        symbol: "waveform.path"
+                    )
+
+                    DiagnosticTransportRow(
+                        title: "Активация и кодирование",
+                        subtitle: "Остаются заблокированными до подтверждения точной версии FRM, адресации, условий безопасности и процедур восстановления.",
+                        status: "Заблокировано",
+                        statusColor: .red,
+                        symbol: "lock.fill"
                     )
                 }
 
                 warningCard
 
-                Text("Экран описывает реализованный диагностический путь. Он не является отчётом о текущем соединении и не заменяет проверку на автомобиле.")
+                Text("Экран показывает результаты последней подтверждённой проверки на BMW E90. Он не отображает текущее состояние BLE-соединения и не заменяет новый диагностический отчёт.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
@@ -88,7 +116,7 @@ struct BMWDiagnosticTransportView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Text("BMW E90 · 05/2006 · профиль FRM-кандидата")
+            Text("BMW E90 · 05/2006 · FRM 9128184 · проверено на автомобиле")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)
@@ -101,9 +129,9 @@ struct BMWDiagnosticTransportView: View {
                 .font(.headline)
                 .foregroundStyle(.orange)
 
-            Text("Ответ адаптера и успешная настройка ATSP5 не означают, что блок FRM доступен.")
+            Text("На тестовой BMW E90 связь с адресом 0x72 и идентификация аппаратного номера FRM 9128184 подтверждены реальными KWP-ответами.")
 
-            Text("Даже ответ от адреса 0x72 не доказывает тип ECU без идентификационных данных. Команды управления светом остаются заблокированными.")
+            Text("Это подтверждает идентификацию аппаратной части, но не точную программную модификацию, память ошибок или поддержку отдельных функций. Чтение ошибок и параметров ещё не реализовано; команды управления светом остаются заблокированными.")
         }
         .font(.subheadline)
         .padding(15)
