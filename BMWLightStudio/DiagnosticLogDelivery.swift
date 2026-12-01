@@ -1,21 +1,34 @@
 import Foundation
 import Combine
+import CryptoKit
 
-/// Sends a completed diagnostic report to a user-configured HTTPS webhook.
-/// Reports remain in a persistent outbox until the server confirms a 2xx response.
+/// Persistent FIFO outbox for diagnostic reports.
+/// A report is removed only after the configured HTTPS endpoint returns HTTP 2xx.
 @MainActor
 final class DiagnosticLogDelivery: ObservableObject {
     @Published private(set) var endpoint: String
     @Published private(set) var status = "Отправка не настроена"
     @Published private(set) var isSending = false
-    @Published private(set) var pendingReport: String?
+    @Published private(set) var pendingCount = 0
+
+    var pendingReport: String? { queue.first?.report }
 
     private let defaults = UserDefaults.standard
     private let endpointKey = "BMWLightStudio.delivery.endpoint"
-    private let pendingKey = "BMWLightStudio.delivery.pendingReport"
-    private let reportIDKey = "BMWLightStudio.delivery.reportID"
+    private let queueKey = "BMWLightStudio.delivery.queue"
+    private let legacyPendingKey = "BMWLightStudio.delivery.pendingReport"
+    private let legacyReportIDKey = "BMWLightStudio.delivery.reportID"
+    private let lastEnqueuedFingerprintKey = "BMWLightStudio.delivery.lastEnqueuedFingerprint"
+
+    private var queue: [QueuedReport] = []
     private var retryTask: Task<Void, Never>?
     private var retryCount = 0
+
+    private struct QueuedReport: Codable, Identifiable {
+        let id: String
+        let report: String
+        let createdAt: Date
+    }
 
     private struct Payload: Encodable {
         let reportID: String
@@ -26,15 +39,28 @@ final class DiagnosticLogDelivery: ObservableObject {
 
     init() {
         endpoint = defaults.string(forKey: endpointKey) ?? ""
-        pendingReport = defaults.string(forKey: pendingKey)
-        if pendingReport != nil {
+
+        if let data = defaults.data(forKey: queueKey),
+           let restored = try? JSONDecoder().decode([QueuedReport].self, from: data) {
+            queue = restored
+        } else if let legacyReport = defaults.string(forKey: legacyPendingKey) {
+            let legacyID = defaults.string(forKey: legacyReportIDKey) ?? UUID().uuidString
+            queue = [
+                QueuedReport(id: legacyID, report: legacyReport, createdAt: Date())
+            ]
+        }
+
+        pendingCount = queue.count
+        persistQueue()
+
+        if !queue.isEmpty {
             status = endpoint.isEmpty
-                ? "Отчёт ожидает адрес сервера"
-                : "Отчёт ожидает отправки"
+                ? "В очереди \(queue.count) отчёт(а). Нужен HTTPS-сервер"
+                : "В очереди \(queue.count) отчёт(а). Возобновляю отправку"
             if !endpoint.isEmpty {
                 Task { [weak self] in
                     await Task.yield()
-                    self?.sendPendingReport()
+                    self?.sendNextReport()
                 }
             }
         }
@@ -48,12 +74,13 @@ final class DiagnosticLogDelivery: ObservableObject {
             status = "Нужен корректный HTTPS URL сервера"
             return
         }
+
         endpoint = value
         defaults.set(value, forKey: endpointKey)
-        status = pendingReport == nil
-            ? "Адрес сервера сохранён"
-            : "Отчёт ожидает отправки"
-        if pendingReport != nil { sendPendingReport() }
+        status = queue.isEmpty
+            ? "Адрес HTTPS-сервера сохранён"
+            : "Сервер сохранён. Отправляю очередь: \(queue.count)"
+        sendNextReport()
     }
 
     func enqueue(_ report: String) {
@@ -61,62 +88,85 @@ final class DiagnosticLogDelivery: ObservableObject {
         guard value.count >= 100,
               value.contains("BMW LIGHT STUDIO"),
               value.contains("КОНЕЦ ОТЧЁТА") else {
-            status = "Отчёт неполный: отправка заблокирована"
+            status = "Отчёт не прошёл проверку целостности и не поставлен в очередь"
             return
         }
 
-        // Do not replace an unconfirmed report with a later checkpoint.
-        guard pendingReport == nil else {
-            status = "В очереди уже есть неподтверждённый отчёт"
-            sendPendingReport()
+        let fingerprint = Self.fingerprint(value)
+        guard defaults.string(forKey: lastEnqueuedFingerprintKey) != fingerprint else {
+            if !queue.isEmpty { sendNextReport() }
             return
         }
 
-        pendingReport = value
-        defaults.set(value, forKey: pendingKey)
-        defaults.set(UUID().uuidString, forKey: reportIDKey)
-        retryCount = 0
+        let item = QueuedReport(
+            id: UUID().uuidString,
+            report: value,
+            createdAt: Date()
+        )
+        queue.append(item)
+        defaults.set(fingerprint, forKey: lastEnqueuedFingerprintKey)
+        persistQueue()
         status = endpoint.isEmpty
-            ? "Отчёт сохранён. Укажи HTTPS-сервер для отправки"
-            : "Отчёт поставлен в очередь"
-        sendPendingReport()
+            ? "Отчёт сохранён в очереди (\(queue.count)). Укажи HTTPS-сервер"
+            : "Отчёт добавлен в очередь (\(queue.count))"
+        sendNextReport()
     }
 
     func retryPendingReport() {
         retryCount = 0
         retryTask?.cancel()
-        sendPendingReport()
+        sendNextReport()
     }
 
-    private func sendPendingReport() {
-        guard !isSending, let report = pendingReport else { return }
+    private func persistQueue() {
+        pendingCount = queue.count
+        if let data = try? JSONEncoder().encode(queue) {
+            defaults.set(data, forKey: queueKey)
+        }
+        if let first = queue.first {
+            defaults.set(first.report, forKey: legacyPendingKey)
+            defaults.set(first.id, forKey: legacyReportIDKey)
+        } else {
+            defaults.removeObject(forKey: legacyPendingKey)
+            defaults.removeObject(forKey: legacyReportIDKey)
+        }
+    }
+
+    private func sendNextReport() {
+        guard !isSending, let item = queue.first else {
+            if queue.isEmpty && !isSending {
+                status = "Все диагностические отчёты доставлены"
+            }
+            return
+        }
+
         guard let url = URL(string: endpoint),
               url.scheme?.lowercased() == "https",
               url.host != nil else {
-            status = "Отчёт сохранён локально. Настрой HTTPS-сервер"
+            status = "В очереди \(queue.count) отчёт(а). Настрой HTTPS-сервер"
             return
         }
 
         isSending = true
-        status = "Отправка диагностического отчёта…"
-        let reportID = defaults.string(forKey: reportIDKey) ?? UUID().uuidString
-        defaults.set(reportID, forKey: reportIDKey)
+        status = "Отправка отчёта 1 из \(queue.count)…"
+
         let payload = Payload(
-            reportID: reportID,
-            generatedAt: ISO8601DateFormatter().string(from: Date()),
+            reportID: item.id,
+            generatedAt: ISO8601DateFormatter().string(from: item.createdAt),
             application: "BMW Light Studio",
-            report: report
+            report: item.report
         )
 
         Task {
             defer { isSending = false }
+
             do {
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 request.timeoutInterval = 30
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue("application/json", forHTTPHeaderField: "Accept")
-                request.setValue(reportID, forHTTPHeaderField: "Idempotency-Key")
+                request.setValue(item.id, forHTTPHeaderField: "Idempotency-Key")
                 request.httpBody = try JSONEncoder().encode(payload)
 
                 let (_, response) = try await URLSession.shared.data(for: request)
@@ -127,28 +177,44 @@ final class DiagnosticLogDelivery: ObservableObject {
                     throw DeliveryError.httpStatus(http.statusCode)
                 }
 
-                pendingReport = nil
-                defaults.removeObject(forKey: pendingKey)
-                defaults.removeObject(forKey: reportIDKey)
+                // Remove only the exact report acknowledged by the server.
+                queue.removeAll { $0.id == item.id }
+                persistQueue()
                 retryCount = 0
-                status = "Отчёт доставлен · HTTP \(http.statusCode)"
+                status = "Отчёт подтверждён сервером · HTTP \(http.statusCode). Осталось: \(queue.count)"
+                if !queue.isEmpty {
+                    sendNextReport()
+                } else {
+                    status = "Все диагностические отчёты доставлены · HTTP \(http.statusCode)"
+                }
             } catch {
-                status = "Ошибка отправки: \(error.localizedDescription). Отчёт сохранён"
+                status = "Ошибка отправки: \(error.localizedDescription). В очереди: \(queue.count)"
                 scheduleRetry()
             }
         }
     }
 
+    /// Retry indefinitely with capped exponential backoff; the queue survives app restarts.
     private func scheduleRetry() {
-        guard retryCount < 5, !endpoint.isEmpty else { return }
-        retryCount += 1
-        let delay = UInt64(min(300, 5 * (1 << (retryCount - 1))))
+        guard !endpoint.isEmpty, !queue.isEmpty else { return }
+        retryCount = min(retryCount + 1, 7)
+        let delaySeconds = min(300, 5 * (1 << (retryCount - 1)))
         retryTask?.cancel()
         retryTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+            do {
+                try await Task.sleep(nanoseconds: UInt64(delaySeconds) * 1_000_000_000)
+            } catch {
+                return
+            }
             guard !Task.isCancelled, let self else { return }
-            self.sendPendingReport()
+            self.sendNextReport()
         }
+    }
+
+    private static func fingerprint(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
     }
 
     private enum DeliveryError: LocalizedError {
