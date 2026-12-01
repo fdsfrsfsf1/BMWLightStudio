@@ -688,7 +688,7 @@ private struct DiagnosticLogDeliveryView: View {
             }
             Text(manager.status)
                 .font(.caption2)
-                .foregroundStyle(manager.pendingCount == 0 ? .secondary : .orange)
+                .foregroundStyle(manager.pendingCount == 0 ? Color.gray : Color.orange)
                 .textSelection(.enabled)
         }
         .padding(14)
