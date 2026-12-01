@@ -751,9 +751,14 @@ private struct DiagnosticActivityView: UIViewControllerRepresentable {
             activityItems: [fileURL],
             applicationActivities: nil
         )
-        controller.completionWithItemsHandler = { _, completed, _, _ in
+        controller.completionWithItemsHandler = { activityType, completed, _, error in
+            // A completed callback alone is not enough if iOS reports an error
+            // or does not identify a selected activity.
+            let activitySucceeded =
+                completed && activityType != nil && error == nil
+
             DispatchQueue.main.async {
-                onCompletion(completed)
+                onCompletion(activitySucceeded)
             }
         }
         return controller
