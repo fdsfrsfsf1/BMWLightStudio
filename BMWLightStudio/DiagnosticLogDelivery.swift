@@ -182,6 +182,7 @@ final class DiagnosticLogDelivery: ObservableObject {
                 persistQueue()
                 retryCount = 0
                 status = "Отчёт подтверждён сервером · HTTP \(http.statusCode). Осталось: \(queue.count)"
+                isSending = false
                 if !queue.isEmpty {
                     sendNextReport()
                 } else {
