@@ -664,6 +664,7 @@ struct LightListView: View {
 private struct DiagnosticLogDeliveryView: View {
     @ObservedObject var manager: DiagnosticLogDelivery
     @State private var endpointDraft = ""
+    @State private var tokenDraft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -678,8 +679,12 @@ private struct DiagnosticLogDeliveryView: View {
                 .keyboardType(.URL)
                 .autocorrectionDisabled()
                 .textFieldStyle(.roundedBorder)
+            SecureField("Секретный токен сервера (минимум 32 символа)", text: $tokenDraft)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .textFieldStyle(.roundedBorder)
             HStack {
-                Button("Сохранить сервер") { manager.configure(endpoint: endpointDraft) }
+                Button("Сохранить сервер") { manager.configure(endpoint: endpointDraft, token: tokenDraft) }
                     .buttonStyle(.borderedProminent)
                 if manager.pendingCount > 0 {
                     Button("Повторить · \(manager.pendingCount)") { manager.retryPendingReport() }
@@ -694,7 +699,10 @@ private struct DiagnosticLogDeliveryView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
-        .onAppear { endpointDraft = manager.endpoint }
+        .onAppear {
+            endpointDraft = manager.endpoint
+            tokenDraft = manager.accessToken
+        }
     }
 }
 
