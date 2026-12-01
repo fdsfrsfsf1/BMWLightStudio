@@ -229,7 +229,7 @@ enum BMWDiagnosticSelfTestSuite {
             ),
             (
                 "Replay сохраняет данные идентификации без потерь",
-                replayRecords.map(\\.option) == replayOptions &&
+                replayRecords.map(\.option) == replayOptions &&
                     replayRecords[2].printableASCII == "000033547" &&
                     replayRecords[3].decodedBMWManufacturerPartNumber == "9128184",
                 "Проверяются серийный номер и повторяющиеся группы номера детали из реального отчёта"
