@@ -50,9 +50,19 @@ enum BMWFRM1Diagnostic {
 
     static let identificationPayload: [UInt8] = [0x1A, 0x80]
 
+    /// Read-only identification options observed in the vehicle session.
+    /// Keep the order explicit so the offline replay tests can verify the exact sequence.
+    static let additionalIdentificationOptions: [UInt8] = [0x87, 0x89, 0x91]
+    static let primaryIdentificationTimeoutNanoseconds: UInt64 = 5_000_000_000
+    static let additionalIdentificationTimeoutNanoseconds: UInt64 = 4_000_000_000
+
     static func makeIdentificationFrame() throws -> [UInt8] {
+        try makeIdentificationFrame(option: 0x80)
+    }
+
+    static func makeIdentificationFrame(option: UInt8) throws -> [UInt8] {
         try BMWKWPCodec.makeRequest(
-            payload: identificationPayload,
+            payload: [0x1A, option],
             target: targetAddress,
             tester: testerAddress
         )
