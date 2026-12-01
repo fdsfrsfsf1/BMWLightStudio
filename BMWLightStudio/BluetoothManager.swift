@@ -387,10 +387,9 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     }
 
     private func trimDiagnosticLog() {
-        if obdLog.count > 300 {
-            obdLog.removeFirst(obdLog.count - 300)
-        }
-
+        // Keep the complete diagnostic exchange for the mandatory manual TXT export.
+        // GATT discovery details are bounded separately because they are metadata,
+        // not the chronological ECU/adapter communication log.
         if gattDetails.count > 300 {
             gattDetails.removeFirst(gattDetails.count - 300)
         }
