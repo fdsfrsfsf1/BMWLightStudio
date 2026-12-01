@@ -413,8 +413,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                 forKey: "BMWLightStudio.diagnosticShareCompleted"
             )
         }
-        // Logging and BLE scanning may refresh the report snapshot, but must
-        // never invalidate an export that the user has already completed.
+        // Keep the on-disk TXT in sync with the newest committed snapshot.
+        // If it changed after sharing, the export flag above is reset.
         writeDiagnosticReportToDisk(report)
     }
 
