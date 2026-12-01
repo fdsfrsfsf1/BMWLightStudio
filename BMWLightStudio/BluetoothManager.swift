@@ -953,7 +953,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
                 let responseBytes = try await self.exchange(
                     frame: request,
-                    timeoutNanoseconds: 5_000_000_000
+                    timeoutNanoseconds: BMWFRM1Diagnostic.primaryIdentificationTimeoutNanoseconds
                 )
 
                 let frame = try BMWKWPCodec.parseFrame(responseBytes)
@@ -1022,23 +1022,19 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     /// Unsupported options are logged and do not abort the successful 1A 80 result.
     private func readAdditionalFRMIdentification() async {
         // Keep option meanings neutral until matched to a verified BMW specification.
-        let options: [UInt8] = [0x87, 0x89, 0x91]
+        let options = BMWFRM1Diagnostic.additionalIdentificationOptions
 
         for option in options {
             guard !Task.isCancelled else { return }
 
             do {
-                let request = try BMWKWPCodec.makeRequest(
-                    payload: [0x1A, option],
-                    target: BMWFRM1Diagnostic.targetAddress,
-                    tester: BMWFRM1Diagnostic.testerAddress
-                )
+                let request = try BMWFRM1Diagnostic.makeIdentificationFrame(option: option)
 
                 log("IDENT TX 1A \(String(format: "%02X", option)): \(BMWKWPCodec.hex(request))")
 
                 let response = try await exchange(
                     frame: request,
-                    timeoutNanoseconds: 4_000_000_000
+                    timeoutNanoseconds: BMWFRM1Diagnostic.additionalIdentificationTimeoutNanoseconds
                 )
 
                 let frame = try BMWKWPCodec.parseFrame(response)
