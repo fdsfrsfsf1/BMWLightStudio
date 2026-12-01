@@ -31,6 +31,7 @@ jobs:
             BMWLightStudio/BMWDiagnosticLogFormatter.swift \
             BMWLightStudio/BMWProtocolAssessment.swift \
             BMWLightStudio/BMWDiagnosticSelfTestSuite.swift \
+            BMWLightStudio/BMWDiagnosticReportState.swift \
             Tests/DiagnosticSelfTestsMain.swift
           /tmp/bmw-diagnostic-self-tests
 
