@@ -194,6 +194,12 @@ enum BMWDiagnosticSelfTestSuite {
                 "Каждый исходящий запрос проходит тот же KWP parser и checksum validation"
             ),
             (
+                "Тайм-ауты профиля идентификации заданы явно",
+                BMWFRM1Diagnostic.primaryIdentificationTimeoutNanoseconds == 5_000_000_000 &&
+                    BMWFRM1Diagnostic.additionalIdentificationTimeoutNanoseconds == 4_000_000_000,
+                "Основной запрос 1A 80 — 5 с; дополнительные read-only запросы — 4 с"
+            ),
+            (
                 "Первый ответ адаптера",
                 first.type == .obd,
                 "86F11841008018001179"
