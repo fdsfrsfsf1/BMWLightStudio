@@ -381,6 +381,33 @@ enum BMWDiagnosticSelfTestSuite {
                     previousCompletion: false
                 ),
                 "Обновление отчёта не может самовольно отметить его экспортированным"
+            ),
+            (
+                "Отмена меню Поделиться сохраняет прежний экспорт",
+                BMWDiagnosticReportState.shareCompletionAfterActivity(
+                    previousCompletion: true,
+                    activityCompleted: false,
+                    reportStillMatches: true
+                ),
+                "Закрытие Share Sheet без выбора действия не должно требовать повторной отправки"
+            ),
+            (
+                "Отмена меню Поделиться не отмечает новый отчёт экспортированным",
+                !BMWDiagnosticReportState.shareCompletionAfterActivity(
+                    previousCompletion: false,
+                    activityCompleted: false,
+                    reportStillMatches: true
+                ),
+                "Новый отчёт остаётся ожидающим экспорта после отмены"
+            ),
+            (
+                "Несовпадающий TXT сбрасывает отметку экспорта",
+                !BMWDiagnosticReportState.shareCompletionAfterActivity(
+                    previousCompletion: true,
+                    activityCompleted: false,
+                    reportStillMatches: false
+                ),
+                "Если файл отсутствует или отличается от сохранённого отчёта, экспорт больше не считается актуальным"
             )
 
         ]
