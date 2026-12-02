@@ -352,7 +352,7 @@ struct BMWFRMIdentificationSession {
         guard primaryRecord?.hasRecognizedPayloadStructure == true else {
             return BMWFRMIdentificationSessionResult(
                 primaryFrame: primaryFrame,
-                primaryRecord: nil,
+                primaryRecord: primaryRecord,
                 primaryIsNegativeResponse: primaryNegative,
                 additionalExchanges: [],
                 additionalFailures: []
