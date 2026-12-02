@@ -900,6 +900,28 @@ enum BMWDiagnosticSelfTestSuite {
             expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
         )
 
+        let unknownOption87 = (try? BMWKWPCodec.makeRequest(
+            payload: [0x5A, 0x87, 0xDE, 0xAD], target: 0xF1, tester: 0x72
+        )) ?? []
+        let unknownAdditionalTransport = BMWFRMReplayMockTransport(
+            steps: [
+                .response(primary),
+                .response(unknownOption87),
+                .response(option89),
+                .response(option91)
+            ]
+        )
+        let unknownAdditional = try? await BMWFRMIdentificationSession().run(using: unknownAdditionalTransport)
+        let unknownAdditionalCanCommit = BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+            primaryIdentificationReceived: unknownAdditional?.primaryRecord?.hasRecognizedPayloadStructure == true,
+            additionalResponsesReceived: unknownAdditional?.additionalExchanges.count ?? 0,
+            additionalFailures: unknownAdditional?.additionalFailures.count ?? 0,
+            additionalResponsesRecognized: unknownAdditional?.additionalExchanges.allSatisfy {
+                $0.record?.hasRecognizedPayloadStructure == true || $0.isNegativeResponse
+            } ?? false,
+            expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
+        )
+
         var badChecksum = primary
         if !badChecksum.isEmpty { badChecksum[badChecksum.count - 1] ^= 0x01 }
         let checksumTransport = BMWFRMReplayMockTransport(steps: [.response(badChecksum)])
@@ -979,6 +1001,14 @@ enum BMWDiagnosticSelfTestSuite {
                     negativeAdditional?.additionalExchanges.first?.isNegativeResponse == true &&
                     negativeAdditionalCanCommit,
                 "ECU может штатно отказать в конкретном read-only поле; все три ответа при этом должны быть валидными"
+            ),
+            (
+                "Неизвестный положительный дополнительный ответ сохраняется, но блокирует отчёт",
+                unknownAdditional?.additionalExchanges.count == 3 &&
+                    unknownAdditional?.additionalExchanges.first?.record?.hasRecognizedPayloadStructure == false &&
+                    unknownAdditionalCanCommit == false &&
+                    unknownAdditionalTransport.requests.count == 4,
+                "5A 87 с неизвестным payload остаётся в raw-обмене, но не проходит критерий полной идентификации"
             ),
             (
                 "Mock session отклоняет неверную checksum",
