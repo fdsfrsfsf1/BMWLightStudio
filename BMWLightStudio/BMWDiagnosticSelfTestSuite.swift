@@ -183,6 +183,21 @@ enum BMWDiagnosticSelfTestSuite {
         let replayRecords = zip(replayOptions, replayFrames).compactMap { option, frame in
             BMWECUIdentificationRecord.parse(payload: frame.payload, option: option)
         }
+        let malformedHardwareRecord = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x87, 0x00, 0x00, 0xFA, 0x53, 0x42],
+            option: 0x87
+        )
+        let malformedSerialRecord = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x89, 0x00, 0x31, 0x32],
+            option: 0x89
+        )
+        let malformedManufacturerRecord = BMWECUIdentificationRecord.parse(
+            payload: [0x5A, 0x91] +
+                [0x00, 0x00, 0x09, 0x12, 0x81, 0x84] +
+                [0x00, 0x00, 0x09, 0x12, 0x81, 0x85] +
+                [0x00, 0x00, 0x09, 0x12, 0x81, 0x84],
+            option: 0x91
+        )
         let negativeIdentificationResponse = (try? BMWKWPCodec.makeRequest(
             payload: [0x7F, 0x1A, 0x31], target: 0xF1, tester: 0x72
         )) ?? []
@@ -311,6 +326,21 @@ enum BMWDiagnosticSelfTestSuite {
                 "Неизвестный payload не считается распознанной идентификацией",
                 !(BMWECUIdentificationRecord.parse(payload: [0x5A, 0x80, 0xDE, 0xAD], option: 0x80)?.hasRecognizedPayloadStructure ?? true),
                 "Сам префикс 5A 80 не подтверждает корректность полей идентификации"
+            ),
+            (
+                "Повреждённая BCD-группа аппаратного номера отклоняется",
+                malformedHardwareRecord?.hasRecognizedPayloadStructure == false,
+                "Недопустимая BCD-цифра в 1A 87 не проходит проверку структуры"
+            ),
+            (
+                "Непечатный серийный номер отклоняется",
+                malformedSerialRecord?.hasRecognizedPayloadStructure == false,
+                "Управляющий байт в 1A 89 не считается корректным ASCII-серийником"
+            ),
+            (
+                "Несовпадающие группы номера производителя отклоняются",
+                malformedManufacturerRecord?.hasRecognizedPayloadStructure == false,
+                "Все три группы 1A 91 должны совпадать, иначе номер не декодируется"
             ),
             (
                 "Replay сохраняет данные идентификации без потерь",
