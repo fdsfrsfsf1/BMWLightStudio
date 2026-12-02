@@ -605,6 +605,7 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: false,
                     additionalResponsesReceived: 0,
                     additionalFailures: 0,
+                    additionalResponsesRecognized: false,
                     expectedAdditionalResponses: 3
                 ),
                 "Без подтверждённого профиля KWP отчёт не обновляется"
