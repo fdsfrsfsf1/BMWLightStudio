@@ -835,6 +835,31 @@ enum BMWDiagnosticSelfTestSuite {
         let negativeTransport = BMWFRMReplayMockTransport(steps: [.response(negativePrimary)])
         let negative = try? await BMWFRMIdentificationSession().run(using: negativeTransport)
 
+        let unknownPrimary = (try? BMWKWPCodec.makeRequest(
+            payload: [0x5A, 0x80, 0xDE, 0xAD], target: 0xF1, tester: 0x72
+        )) ?? []
+        let unknownPrimaryTransport = BMWFRMReplayMockTransport(steps: [.response(unknownPrimary)])
+        let unknownPrimaryResult = try? await BMWFRMIdentificationSession().run(using: unknownPrimaryTransport)
+
+        let negativeAdditionalTransport = BMWFRMReplayMockTransport(
+            steps: [
+                .response(primary),
+                .response(negativePrimary),
+                .response(option89),
+                .response(option91)
+            ]
+        )
+        let negativeAdditional = try? await BMWFRMIdentificationSession().run(using: negativeAdditionalTransport)
+        let negativeAdditionalCanCommit = BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+            primaryIdentificationReceived: negativeAdditional?.primaryRecord != nil,
+            additionalResponsesReceived: negativeAdditional?.additionalExchanges.count ?? 0,
+            additionalFailures: negativeAdditional?.additionalFailures.count ?? 0,
+            additionalResponsesRecognized: negativeAdditional?.additionalExchanges.allSatisfy {
+                $0.record != nil || $0.isNegativeResponse
+            } ?? false,
+            expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
+        )
+
         var badChecksum = primary
         if !badChecksum.isEmpty { badChecksum[badChecksum.count - 1] ^= 0x01 }
         let checksumTransport = BMWFRMReplayMockTransport(steps: [.response(badChecksum)])
@@ -900,6 +925,20 @@ enum BMWDiagnosticSelfTestSuite {
                     negativeTransport.requests.count == 1 &&
                     negative?.additionalExchanges.isEmpty == true,
                 "7F 1A 31 сохраняется как NRC; дополнительные запросы не отправляются"
+            ),
+            (
+                "Неизвестный положительный основной ответ не запускает дополнительные чтения",
+                unknownPrimaryResult?.primaryRecord == nil &&
+                    unknownPrimaryTransport.requests.count == 1 &&
+                    unknownPrimaryResult?.additionalExchanges.isEmpty == true,
+                "5A 80 с нераспознанным payload не считается идентификацией FRM"
+            ),
+            (
+                "Корректный NRC дополнительной опции допускает завершение полной сессии",
+                negativeAdditional?.additionalExchanges.count == 3 &&
+                    negativeAdditional?.additionalExchanges.first?.isNegativeResponse == true &&
+                    negativeAdditionalCanCommit,
+                "ECU может штатно отказать в конкретном read-only поле; все три ответа при этом должны быть валидными"
             ),
             (
                 "Mock session отклоняет неверную checksum",
