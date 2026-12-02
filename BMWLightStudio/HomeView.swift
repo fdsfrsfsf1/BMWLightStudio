@@ -719,12 +719,13 @@ private struct DiagnosticReportShareButton: View {
             .buttonStyle(.bordered)
             .disabled(manager.savedDiagnosticReport == nil || manager.obdTestRunning)
 
-            if manager.diagnosticShareCompleted {
+            if manager.savedDiagnosticReport != nil &&
+                manager.canStartNewDiagnosticConnection {
                 Text("Действие в выбранном приложении завершено. Фактическую доставку адресату iOS не подтверждает.")
                     .font(.caption2)
                     .foregroundStyle(.green)
             } else {
-                Text("Отчёт сохранён локально. Для передачи выбери приложение в меню «Поделиться».")
+                Text("Отчёт сохранён локально или требует повторного экспорта. Для передачи выбери приложение в меню «Поделиться».")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
