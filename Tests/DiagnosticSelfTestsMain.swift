@@ -2,8 +2,9 @@ import Foundation
 
 @main
 struct DiagnosticSelfTestsMain {
-    static func main() {
-        let results = BMWDiagnosticSelfTestSuite.results
+    static func main() async {
+        let results = BMWDiagnosticSelfTestSuite.results +
+            await BMWDiagnosticSelfTestSuite.sessionResults()
         for result in results {
             print("\(result.passed ? "PASS" : "FAIL"): \(result.title) — \(result.detail)")
         }

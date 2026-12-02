@@ -274,3 +274,136 @@ enum BMWKLineOfflineTest {
         """
     }
 }
+
+
+// MARK: - Replayable FRM identification session
+
+struct BMWFRMIdentificationExchange {
+    let option: UInt8
+    let frame: BMWKWPFrame
+    let record: BMWECUIdentificationRecord?
+    let isNegativeResponse: Bool
+}
+
+struct BMWFRMIdentificationSessionResult {
+    let primaryFrame: BMWKWPFrame
+    let primaryRecord: BMWECUIdentificationRecord?
+    let primaryIsNegativeResponse: Bool
+    let additionalExchanges: [BMWFRMIdentificationExchange]
+    let additionalFailures: [(option: UInt8, message: String)]
+
+    var responseFrames: [BMWKWPFrame] {
+        [primaryFrame] + additionalExchanges.map(\.frame)
+    }
+
+    var identificationRecords: [BMWECUIdentificationRecord] {
+        [primaryRecord].compactMap { $0 } +
+            additionalExchanges.compactMap(\.record)
+    }
+}
+
+/// The exact production request sequence is shared by the BLE manager and offline
+/// replay tests. Only read-only 1A identification options are sent.
+struct BMWFRMIdentificationSession {
+
+    func run(using transport: BMWKLineTransport) async throws -> BMWFRMIdentificationSessionResult {
+        try Task.checkCancellation()
+
+        let primaryOption: UInt8 = 0x80
+        let primaryRequest = try BMWFRM1Diagnostic.makeIdentificationFrame(option: primaryOption)
+        let primaryBytes = try await transport.exchange(
+            frame: primaryRequest,
+            timeoutNanoseconds: BMWFRM1Diagnostic.primaryIdentificationTimeoutNanoseconds
+        )
+        let primaryFrame = try validatedResponse(primaryBytes, option: primaryOption)
+
+        let primaryRecord = BMWECUIdentificationRecord.parse(
+            payload: primaryFrame.payload,
+            option: primaryOption
+        )
+        let primaryNegative = isNegativeIdentificationResponse(primaryFrame.payload)
+
+        // A negative or unknown primary response must not trigger follow-up reads.
+        guard primaryRecord != nil else {
+            return BMWFRMIdentificationSessionResult(
+                primaryFrame: primaryFrame,
+                primaryRecord: nil,
+                primaryIsNegativeResponse: primaryNegative,
+                additionalExchanges: [],
+                additionalFailures: []
+            )
+        }
+
+        var exchanges: [BMWFRMIdentificationExchange] = []
+        var failures: [(option: UInt8, message: String)] = []
+
+        for option in BMWFRM1Diagnostic.additionalIdentificationOptions {
+            try Task.checkCancellation()
+
+            do {
+                let request = try BMWFRM1Diagnostic.makeIdentificationFrame(option: option)
+                let bytes = try await transport.exchange(
+                    frame: request,
+                    timeoutNanoseconds: BMWFRM1Diagnostic.additionalIdentificationTimeoutNanoseconds
+                )
+                let frame = try validatedResponse(bytes, option: option)
+                let record = BMWECUIdentificationRecord.parse(
+                    payload: frame.payload,
+                    option: option
+                )
+
+                exchanges.append(
+                    BMWFRMIdentificationExchange(
+                        option: option,
+                        frame: frame,
+                        record: record,
+                        isNegativeResponse: isNegativeIdentificationResponse(frame.payload)
+                    )
+                )
+            } catch {
+                if Task.isCancelled || isCancellation(error) {
+                    throw BMWKLineTransportError.cancelled
+                }
+                failures.append((option: option, message: error.localizedDescription))
+            }
+        }
+
+        try Task.checkCancellation()
+
+        return BMWFRMIdentificationSessionResult(
+            primaryFrame: primaryFrame,
+            primaryRecord: primaryRecord,
+            primaryIsNegativeResponse: primaryNegative,
+            additionalExchanges: exchanges,
+            additionalFailures: failures
+        )
+    }
+
+    private func validatedResponse(_ bytes: [UInt8], option: UInt8) throws -> BMWKWPFrame {
+        let frame = try BMWKWPCodec.parseFrame(bytes)
+        guard frame.target == BMWFRM1Diagnostic.testerAddress,
+              frame.source == BMWFRM1Diagnostic.targetAddress else {
+            throw BMWKLineTransportError.noResponse
+        }
+
+        let isExpectedPositive = frame.payload.starts(with: [0x5A, option])
+        let isExpectedNegative = isNegativeIdentificationResponse(frame.payload)
+        guard isExpectedPositive || isExpectedNegative else {
+            throw BMWKLineTransportError.noResponse
+        }
+        return frame
+    }
+
+    private func isNegativeIdentificationResponse(_ payload: [UInt8]) -> Bool {
+        payload.starts(with: [0x7F, 0x1A]) && payload.count >= 3
+    }
+
+    private func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let transportError = error as? BMWKLineTransportError,
+           case .cancelled = transportError {
+            return true
+        }
+        return false
+    }
+}

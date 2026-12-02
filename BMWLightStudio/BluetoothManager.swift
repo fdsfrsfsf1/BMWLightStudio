@@ -954,34 +954,25 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             guard !Task.isCancelled else { return }
 
             do {
-                let request = try BMWFRM1Diagnostic.makeIdentificationFrame()
-                self.log("FRM TX FRAME: \(BMWKWPCodec.hex(request))")
-                self.log("Проверяемый адрес ECU: 0x72 (адрес профиля, требует подтверждения)")
-                self.log("Адрес тестера: 0xF1")
-                self.log("Сервис чтения: 1A 80")
+                let session = try await BMWFRMIdentificationSession().run(using: self)
+                let primaryFrame = session.primaryFrame
+                let primaryHex = BMWKWPCodec.hex(primaryFrame.raw)
 
-                let responseBytes = try await self.exchange(
-                    frame: request,
-                    timeoutNanoseconds: BMWFRM1Diagnostic.primaryIdentificationTimeoutNanoseconds
-                )
-
-                let frame = try BMWKWPCodec.parseFrame(responseBytes)
                 self.frmAddressResponded = true
-                self.frmResponseHex = BMWKWPCodec.hex(frame.raw)
-                self.frmResponseFrames = [self.frmResponseHex]
+                self.frmResponseHex = primaryHex
+                self.frmResponseFrames = session.responseFrames.map { BMWKWPCodec.hex($0.raw) }
                 self.frmChecksumValidated = true
 
-                self.log("FRM RX FRAME: \(self.frmResponseHex)")
-                self.log("KWP PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
-                self.log("KWP CHECKSUM: OK (\(String(format: "%02X", frame.raw.last ?? 0)))")
+                self.log("FRM TX/RX SESSION: primary request 1A 80 validated")
+                self.log("FRM RX FRAME: \(primaryHex)")
+                self.log("KWP PAYLOAD: \(BMWKWPCodec.hex(primaryFrame.payload))")
+                self.log("KWP CHECKSUM: OK (\(String(format: "%02X", primaryFrame.raw.last ?? 0)))")
 
-                // Persist the raw ECU response before any later parsing can fail.
-                self.persistDiagnosticReportIfAvailable()
-
-                if let record = BMWECUIdentificationRecord.parse(payload: frame.payload, option: 0x80) {
+                if let record = session.primaryRecord {
                     self.frmIdentificationDataHex = record.hex
                     self.frmIdentificationASCII = record.printableASCII
                     self.frmIdentificationByteCount = record.byteCount
+                    self.frmIdentificationRecords = [record]
 
                     self.log("IDENTIFICATION DATA BYTES: \(record.byteCount)")
                     self.log("IDENTIFICATION DATA HEX: \(record.hex)")
@@ -998,9 +989,39 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                         self.log("Положительный ответ 5A 80 получен. Название ECU по этим байтам пока не расшифровано.")
                     }
 
-                    self.frmIdentificationRecords = [record]
-                    await self.readAdditionalFRMIdentification()
-                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
+                    for exchange in session.additionalExchanges {
+                        let optionText = String(format: "%02X", exchange.option)
+                        let frameHex = BMWKWPCodec.hex(exchange.frame.raw)
+                        self.log("IDENT RX 1A \(optionText): \(frameHex)")
+
+                        if let record = exchange.record {
+                            if !self.frmIdentificationRecords.contains(where: { $0.option == record.option }) {
+                                self.frmIdentificationRecords.append(record)
+                            }
+                            self.log("IDENT 1A \(optionText) DATA HEX: \(record.hex)")
+                            self.log("IDENT ASCII \(optionText): \(record.printableASCII)")
+
+                            if let partNumber = record.decodedBMWManufacturerPartNumber {
+                                self.log("BMW MANUFACTURER HARDWARE NUMBER 1A 91: \(partNumber)")
+                            }
+                            if record.confirmsKnownBMWFRMPartNumber {
+                                self.frmIdentityConfirmed = true
+                                self.frmProbeStatus = "BMW FRM подтверждён по номеру блока 9128184 (ответ 1A 91)"
+                                self.stateText = "BMW FRM подтверждён"
+                                self.log("FRM IDENTITY CONFIRMED: BMW part number 9128184 via KWP 1A 91")
+                            }
+                        } else if exchange.isNegativeResponse {
+                            let nrc = exchange.frame.payload.count > 2
+                                ? String(format: "%02X", exchange.frame.payload[2])
+                                : "??"
+                            self.log("IDENT 1A \(optionText) not supported by ECU (NRC \(nrc))")
+                        }
+                    }
+
+                    if !self.frmIdentityConfirmed && self.frmIdentificationRecords.count > 1 {
+                        self.frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные данные идентификации. Тип ECU требует сопоставления."
+                    }
+                } else if session.primaryIsNegativeResponse {
                     self.frmProbeStatus = "Адрес 0x72 ответил отрицательно на сервис 1A 80"
                     self.stateText = "Ответ ECU получен, запрос отклонён"
                     self.log("Отрицательный ответ 7F 1A: адрес отвечает, идентификация не выполнена.")
@@ -1009,6 +1030,11 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                     self.stateText = "Получен KWP-ответ от адреса 0x72"
                     self.log("Получен корректный кадр от ожидаемого адреса, но сервисный ответ не подтверждён.")
                 }
+
+                for failure in session.additionalFailures {
+                    self.log("IDENT 1A \(String(format: "%02X", failure.option)) failed: \(failure.message)")
+                }
+                self.persistDiagnosticReportIfAvailable()
 
             } catch {
                 // A disconnect cancels the probe and is handled by the BLE delegate.
@@ -1023,86 +1049,6 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
             self.log("========== DIAGNOSTIC TEST FINISHED ==========")
         }
-    }
-
-    // MARK: - Additional read-only ECU identification
-
-    /// These KWP 1A options are read-only identification records.
-    /// Unsupported options are logged and do not abort the successful 1A 80 result.
-    private func readAdditionalFRMIdentification() async {
-        // Keep option meanings neutral until matched to a verified BMW specification.
-        let options = BMWFRM1Diagnostic.additionalIdentificationOptions
-
-        for option in options {
-            guard !Task.isCancelled else { return }
-
-            do {
-                let request = try BMWFRM1Diagnostic.makeIdentificationFrame(option: option)
-
-                log("IDENT TX 1A \(String(format: "%02X", option)): \(BMWKWPCodec.hex(request))")
-
-                let response = try await exchange(
-                    frame: request,
-                    timeoutNanoseconds: BMWFRM1Diagnostic.additionalIdentificationTimeoutNanoseconds
-                )
-
-                let frame = try BMWKWPCodec.parseFrame(response)
-                let frameHex = BMWKWPCodec.hex(frame.raw)
-                if !frmResponseFrames.contains(frameHex) {
-                    frmResponseFrames.append(frameHex)
-                }
-
-                // Preserve every validated response, including unsupported
-                // identification options, for the eventual diagnostic handoff.
-                persistDiagnosticReportIfAvailable()
-
-                if let record = BMWECUIdentificationRecord.parse(
-                    payload: frame.payload,
-                    option: option
-                ) {
-                    if !frmIdentificationRecords.contains(where: { $0.option == option }) {
-                        frmIdentificationRecords.append(record)
-                    }
-
-                    log("IDENT 1A \(String(format: "%02X", option)) DATA HEX: \(record.hex)")
-                    log("IDENT ASCII \(String(format: "%02X", option)): \(record.printableASCII)")
-
-                    if let partNumber = record.decodedBMWManufacturerPartNumber {
-                        log("BMW MANUFACTURER HARDWARE NUMBER 1A 91: \(partNumber)")
-                    }
-
-                    if record.confirmsKnownBMWFRMPartNumber {
-                        frmIdentityConfirmed = true
-                        frmProbeStatus = "BMW FRM подтверждён по номеру блока 9128184 (ответ 1A 91)"
-                        stateText = "BMW FRM подтверждён"
-                        log("FRM IDENTITY CONFIRMED: BMW part number 9128184 via KWP 1A 91")
-                    }
-                } else if frame.payload.starts(with: [0x7F, 0x1A]) {
-                    let nrc = frame.payload.count > 2
-                        ? String(format: "%02X", frame.payload[2])
-                        : "??"
-                    log("IDENT 1A \(String(format: "%02X", option)) not supported by ECU (NRC \(nrc))")
-                } else {
-                    log("IDENT 1A \(String(format: "%02X", option)): unexpected payload \(BMWKWPCodec.hex(frame.payload))")
-                }
-                // Save after parsing/logging so the checkpoint includes both
-                // the validated raw frame and its interpreted identification record.
-                persistDiagnosticReportIfAvailable()
-            } catch {
-                // A disconnect cancels the active request. Do not record cancellation
-                // as an ECU rejection or continue the remaining identification reads.
-                if Task.isCancelled { return }
-                log("IDENT 1A \(String(format: "%02X", option)) failed: \(error.localizedDescription)")
-            }
-        }
-
-        guard !Task.isCancelled else { return }
-
-        if !frmIdentityConfirmed && frmIdentificationRecords.count > 1 {
-            frmProbeStatus = "Адрес 0x72 ответил; получены дополнительные данные идентификации. Тип ECU требует сопоставления."
-        }
-
-        persistDiagnosticReportIfAvailable()
     }
 
     // MARK: - Wait for ELM prompt

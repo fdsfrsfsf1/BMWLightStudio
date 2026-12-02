@@ -614,6 +614,127 @@ enum BMWDiagnosticSelfTestSuite {
     }
 
 
+
+    static func sessionResults() async -> [(title: String, passed: Bool, detail: String)] {
+        let primary = parseHexFixture(
+            "9F F1 72 5A 80 00 00 09 12 81 84 10 12 05 C0 47 58 20 06 04 04 09 00 0C 04 07 00 00 03 03 00 00 00 00 D6"
+        )
+        let option87 = parseHexFixture(
+            "94 F1 72 5A 87 00 00 06 94 53 42 00 00 06 94 53 42 00 00 06 94 53 42 65"
+        )
+        let option89 = parseHexFixture(
+            "8B F1 72 5A 89 30 30 30 30 33 33 35 34 37 97"
+        )
+        let option91 = parseHexFixture(
+            "94 F1 72 5A 91 00 00 09 12 81 84 00 00 09 12 81 84 00 00 09 12 81 84 42"
+        )
+        let expectedOptions: [UInt8] = [0x80, 0x87, 0x89, 0x91]
+
+        let successTransport = BMWFRMReplayMockTransport(
+            steps: [.response(primary), .response(option87), .response(option89), .response(option91)]
+        )
+        let success = try? await BMWFRMIdentificationSession().run(using: successTransport)
+        let sentOptions = successTransport.requests.compactMap {
+            try? BMWKWPCodec.parseFrame($0).payload.last
+        }
+
+        let negativePrimary = (try? BMWKWPCodec.makeRequest(
+            payload: [0x7F, 0x1A, 0x31], target: 0xF1, tester: 0x72
+        )) ?? []
+        let negativeTransport = BMWFRMReplayMockTransport(steps: [.response(negativePrimary)])
+        let negative = try? await BMWFRMIdentificationSession().run(using: negativeTransport)
+
+        var badChecksum = primary
+        if !badChecksum.isEmpty { badChecksum[badChecksum.count - 1] ^= 0x01 }
+        let checksumTransport = BMWFRMReplayMockTransport(steps: [.response(badChecksum)])
+        var checksumRejected = false
+        do {
+            _ = try await BMWFRMIdentificationSession().run(using: checksumTransport)
+        } catch BMWKWPCodecError.invalidChecksum {
+            checksumRejected = true
+        } catch {
+            checksumRejected = false
+        }
+
+        let wrongAddress = (try? BMWKWPCodec.makeRequest(
+            payload: [0x5A, 0x80, 0x00], target: 0xF1, tester: 0x73
+        )) ?? []
+        let addressTransport = BMWFRMReplayMockTransport(steps: [.response(wrongAddress)])
+        var addressRejected = false
+        do {
+            _ = try await BMWFRMIdentificationSession().run(using: addressTransport)
+        } catch BMWKLineTransportError.noResponse {
+            addressRejected = true
+        } catch {
+            addressRejected = false
+        }
+
+        let timeoutTransport = BMWFRMReplayMockTransport(
+            steps: [
+                .response(primary),
+                .failure(.timeout),
+                .response(option89),
+                .response(option91)
+            ]
+        )
+        let afterTimeout = try? await BMWFRMIdentificationSession().run(using: timeoutTransport)
+
+        let cancellationTransport = BMWFRMReplayMockTransport(
+            steps: [.response(primary), .failure(.cancelled)]
+        )
+        var cancellationPropagated = false
+        do {
+            _ = try await BMWFRMIdentificationSession().run(using: cancellationTransport)
+        } catch BMWKLineTransportError.cancelled {
+            cancellationPropagated = true
+        } catch {
+            cancellationPropagated = false
+        }
+
+        return [
+            (
+                "Mock session отправляет запросы в правильном порядке",
+                sentOptions == expectedOptions && success?.responseFrames.count == 4,
+                "Production runner отправляет 1A 80, 1A 87, 1A 89, 1A 91"
+            ),
+            (
+                "Mock session декодирует реальные идентификаторы",
+                success?.identificationRecords.map(\.option) == expectedOptions &&
+                    success?.identificationRecords.last?.decodedBMWManufacturerPartNumber == "9128184",
+                "Ответы replay дают серийный номер и номер детали 9128184"
+            ),
+            (
+                "Отрицательный ответ на основной запрос завершает сессию",
+                negative?.primaryIsNegativeResponse == true &&
+                    negativeTransport.requests.count == 1 &&
+                    negative?.additionalExchanges.isEmpty == true,
+                "7F 1A 31 сохраняется как NRC; дополнительные запросы не отправляются"
+            ),
+            (
+                "Mock session отклоняет неверную checksum",
+                checksumRejected,
+                "Повреждённый первичный кадр не проходит production parser"
+            ),
+            (
+                "Mock session отклоняет неверный адрес ECU",
+                addressRejected,
+                "Ответ от source 0x73 не принимается вместо 0x72"
+            ),
+            (
+                "Тайм-аут дополнительной опции не прерывает оставшиеся чтения",
+                afterTimeout?.additionalFailures.map(\.option) == [0x87] &&
+                    afterTimeout?.identificationRecords.map(\.option) == [0x80, 0x89, 0x91] &&
+                    timeoutTransport.requests.count == 4,
+                "После тайм-аута 1A 87 runner продолжает 1A 89 и 1A 91"
+            ),
+            (
+                "Отмена BLE-транспорта прерывает сессию",
+                cancellationPropagated && cancellationTransport.requests.count == 2,
+                "Отмена не превращается в обычный тайм-аут и не запускает следующие опции"
+            )
+        ]
+    }
+
     private static func kwpFixtureHex(
         payload: [UInt8],
         target: UInt8 = 0xF1,
@@ -645,4 +766,36 @@ enum BMWDiagnosticSelfTestSuite {
         return bytes
     }
 
+}
+
+
+private final class BMWFRMReplayMockTransport: BMWKLineTransport {
+    enum Step {
+        case response([UInt8])
+        case failure(BMWKLineTransportError)
+    }
+
+    private var steps: [Step]
+    private(set) var requests: [[UInt8]] = []
+
+    init(steps: [Step]) {
+        self.steps = steps
+    }
+
+    func exchange(
+        frame: [UInt8],
+        timeoutNanoseconds: UInt64
+    ) async throws -> [UInt8] {
+        try Task.checkCancellation()
+        requests.append(frame)
+        guard !steps.isEmpty else {
+            throw BMWKLineTransportError.noResponse
+        }
+        switch steps.removeFirst() {
+        case .response(let bytes):
+            return bytes
+        case .failure(let error):
+            throw error
+        }
+    }
 }
