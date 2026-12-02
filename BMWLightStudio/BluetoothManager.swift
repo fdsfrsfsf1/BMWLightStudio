@@ -128,10 +128,12 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
 
-        // Restore a shareable TXT file from the last persisted report.
-        if let savedDiagnosticReport {
-            writeDiagnosticReportToDisk(savedDiagnosticReport)
-        }
+        // Restore the shareable TXT from the durable snapshot after app restart.
+        // The helper rejects nil/empty snapshots and verifies the written bytes.
+        BMWDiagnosticReportState.restoreReportFile(
+            savedDiagnosticReport,
+            to: savedDiagnosticReportFileURL
+        )
     }
 
     /// Stable local file used by the iOS share sheet.
