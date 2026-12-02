@@ -205,7 +205,7 @@ enum BMWDiagnosticSelfTestSuite {
         let truncatedReplayResponse = Array(replayResponses[0].dropLast())
 
         // Exercise real filesystem writes on an isolated temporary directory.
-        let reportFileChecks: (roundTrip: Bool, overwrite: Bool, missing: Bool) = {
+        let reportFileChecks: (roundTrip: Bool, overwrite: Bool, missing: Bool, restored: Bool, emptyRestoreRejected: Bool) = {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("BMWLightStudio-ReportTests-\(UUID().uuidString)", isDirectory: true)
             let file = directory.appendingPathComponent("diagnostic.txt")
@@ -231,7 +231,19 @@ enum BMWDiagnosticSelfTestSuite {
                 directory.appendingPathComponent("missing.txt"),
                 report: firstReport
             )
-            return (roundTrip, overwrite, missing)
+            // Simulate app relaunch: the TXT is missing/corrupt, but UserDefaults
+            // still contains the last complete report snapshot.
+            let restored = BMWDiagnosticReportState.restoreReportFile(
+                firstReport,
+                to: file
+            ) && BMWDiagnosticReportState.fileMatches(file, report: firstReport)
+            let emptyRestoreRejected = !BMWDiagnosticReportState.restoreReportFile(
+                nil,
+                to: directory.appendingPathComponent("empty.txt")
+            ) && !FileManager.default.fileExists(
+                atPath: directory.appendingPathComponent("empty.txt").path
+            )
+            return (roundTrip, overwrite, missing, restored, emptyRestoreRejected)
         }()
 
         return [
@@ -648,6 +660,16 @@ enum BMWDiagnosticSelfTestSuite {
                 "Отсутствующий TXT не считается сохранённым",
                 reportFileChecks.missing,
                 "Отсутствующий файл не может подтвердить актуальность экспорта"
+            ),
+            (
+                "Восстановление TXT из сохранённого снимка после перезапуска",
+                reportFileChecks.restored,
+                "Если локальный файл пропал или повреждён, приложение восстанавливает его из UserDefaults"
+            ),
+            (
+                "Пустой снимок не создаёт пустой TXT",
+                reportFileChecks.emptyRestoreRejected,
+                "Без сохранённого отчёта восстановление не создаёт фиктивный файл"
             )
 
         ]
