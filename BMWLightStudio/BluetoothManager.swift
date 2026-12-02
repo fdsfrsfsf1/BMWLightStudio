@@ -656,6 +656,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     func disconnect() {
         testTask?.cancel()
         testTask = nil
+        cancelPendingBLEWrite()
 
         guard let peripheral = connectedPeripheral else {
             log("Отключение: активного соединения нет")
@@ -664,6 +665,22 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
         log("Запрошено отключение BLE")
         central.cancelPeripheralConnection(peripheral)
+    }
+
+    /// Resume an outstanding CoreBluetooth write immediately when the session
+    /// is cancelled. The later disconnect delegate callback is safe to repeat.
+    private func cancelPendingBLEWrite() {
+        pendingWriteTimeout?.cancel()
+        pendingWriteTimeout = nil
+        pendingWriteID = nil
+
+        guard let continuation = pendingWriteContinuation else {
+            return
+        }
+
+        pendingWriteContinuation = nil
+        continuation.resume(throwing: BMWKLineTransportError.cancelled)
+        log("BLE WRITE CANCELLED: ожидающая запись остановлена вместе с диагностикой")
     }
 
     // MARK: - Generic ELM command
@@ -1390,13 +1407,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
         bmwNativeCharacteristic = nil
 
         elmManager.reset()
-        pendingWriteTimeout?.cancel()
-        pendingWriteTimeout = nil
-        pendingWriteID = nil
-        pendingWriteContinuation?.resume(
-            throwing: BMWKLineTransportError.cancelled
-        )
-        pendingWriteContinuation = nil
+        cancelPendingBLEWrite()
         frmAddressResponded = false
         frmIdentityConfirmed = false
         frmResponseHex = ""
