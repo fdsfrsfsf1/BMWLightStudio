@@ -623,6 +623,24 @@ enum BMWDiagnosticSelfTestSuite {
                 "Обновление отчёта не может самовольно отметить его экспортированным"
             ),
             (
+                "Успешное действие Share Sheet подтверждает экспорт актуального отчёта",
+                BMWDiagnosticReportState.shareCompletionAfterActivity(
+                    previousCompletion: false,
+                    activityCompleted: true,
+                    reportStillMatches: true
+                ),
+                "Выбранное действие считается завершённым только для неизменённого локального TXT"
+            ),
+            (
+                "Успешное действие Share Sheet не принимает изменённый TXT",
+                !BMWDiagnosticReportState.shareCompletionAfterActivity(
+                    previousCompletion: false,
+                    activityCompleted: true,
+                    reportStillMatches: false
+                ),
+                "Изменённый файл не должен получить отметку экспорта даже при успешном callback"
+            ),
+            (
                 "Отмена меню Поделиться сохраняет прежний экспорт",
                 BMWDiagnosticReportState.shareCompletionAfterActivity(
                     previousCompletion: true,
