@@ -981,11 +981,11 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
             do {
                 let session = try await BMWFRMIdentificationSession().run(using: self)
                 diagnosticAttemptComplete = BMWDiagnosticReportState.shouldCommitDiagnosticReport(
-                    primaryIdentificationReceived: session.primaryRecord != nil,
+                    primaryIdentificationReceived: session.primaryRecord?.hasRecognizedPayloadStructure == true,
                     additionalResponsesReceived: session.additionalExchanges.count,
                     additionalFailures: session.additionalFailures.count,
                     additionalResponsesRecognized: session.additionalExchanges.allSatisfy {
-                        $0.record != nil || $0.isNegativeResponse
+                        $0.record?.hasRecognizedPayloadStructure == true || $0.isNegativeResponse
                     },
                     expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
                 )

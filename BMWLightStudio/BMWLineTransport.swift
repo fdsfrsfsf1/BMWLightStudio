@@ -113,6 +113,31 @@ struct BMWECUIdentificationRecord: Identifiable {
 
     var byteCount: Int { data.count }
 
+    /// The parser preserves raw 1A records, but only known payload layouts
+    /// count as recognized evidence for a complete diagnostic snapshot.
+    var hasRecognizedPayloadStructure: Bool {
+        switch option {
+        case 0x80:
+            return leadingBMWPartNumberCandidate != nil
+        case 0x87:
+            guard data.count >= 6, data.count.isMultiple(of: 6) else { return false }
+            return stride(from: 0, to: data.count, by: 6).allSatisfy { offset in
+                let group = data[offset..<(offset + 6)]
+                return group[0] == 0x00 &&
+                    group[1] == 0x00 &&
+                    group.dropFirst(2).allSatisfy { byte in
+                        (byte >> 4) <= 9 && (byte & 0x0F) <= 9
+                    }
+            }
+        case 0x89:
+            return !data.isEmpty && data.allSatisfy { (0x20...0x7E).contains($0) }
+        case 0x91:
+            return decodedBMWManufacturerPartNumber != nil
+        default:
+            return false
+        }
+    }
+
     var hex: String {
         BMWKWPCodec.hex(data)
     }
@@ -323,8 +348,8 @@ struct BMWFRMIdentificationSession {
         )
         let primaryNegative = isNegativeIdentificationResponse(primaryFrame.payload)
 
-        // A negative or unknown primary response must not trigger follow-up reads.
-        guard primaryRecord != nil else {
+        // A negative or structurally unknown primary response must not trigger follow-up reads.
+        guard primaryRecord?.hasRecognizedPayloadStructure == true else {
             return BMWFRMIdentificationSessionResult(
                 primaryFrame: primaryFrame,
                 primaryRecord: nil,

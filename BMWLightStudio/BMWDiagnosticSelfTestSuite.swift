@@ -303,6 +303,16 @@ enum BMWDiagnosticSelfTestSuite {
                 "Точные сохранённые ответы 1A 80, 1A 87, 1A 89 и 1A 91 проходят адресацию, длину и checksum"
             ),
             (
+                "Реальные ответы FRM имеют распознаваемую структуру всех четырёх опций",
+                replayRecords.count == 4 && replayRecords.allSatisfy(\.hasRecognizedPayloadStructure),
+                "Проверяются структуры 1A 80, 1A 87, 1A 89 и 1A 91 по сохранённому обмену"
+            ),
+            (
+                "Неизвестный payload не считается распознанной идентификацией",
+                !(BMWECUIdentificationRecord.parse(payload: [0x5A, 0x80, 0xDE, 0xAD], option: 0x80)?.hasRecognizedPayloadStructure ?? true),
+                "Сам префикс 5A 80 не подтверждает корректность полей идентификации"
+            ),
+            (
                 "Replay сохраняет данные идентификации без потерь",
                 replayRecords.map(\.option) == replayOptions &&
                     replayRecords[2].printableASCII == "000033547" &&
@@ -851,11 +861,11 @@ enum BMWDiagnosticSelfTestSuite {
         )
         let negativeAdditional = try? await BMWFRMIdentificationSession().run(using: negativeAdditionalTransport)
         let negativeAdditionalCanCommit = BMWDiagnosticReportState.shouldCommitDiagnosticReport(
-            primaryIdentificationReceived: negativeAdditional?.primaryRecord != nil,
+            primaryIdentificationReceived: negativeAdditional?.primaryRecord?.hasRecognizedPayloadStructure == true,
             additionalResponsesReceived: negativeAdditional?.additionalExchanges.count ?? 0,
             additionalFailures: negativeAdditional?.additionalFailures.count ?? 0,
             additionalResponsesRecognized: negativeAdditional?.additionalExchanges.allSatisfy {
-                $0.record != nil || $0.isNegativeResponse
+                $0.record?.hasRecognizedPayloadStructure == true || $0.isNegativeResponse
             } ?? false,
             expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
         )
@@ -928,7 +938,7 @@ enum BMWDiagnosticSelfTestSuite {
             ),
             (
                 "Неизвестный положительный основной ответ не запускает дополнительные чтения",
-                unknownPrimaryResult?.primaryRecord == nil &&
+                unknownPrimaryResult?.primaryRecord?.hasRecognizedPayloadStructure == false &&
                     unknownPrimaryTransport.requests.count == 1 &&
                     unknownPrimaryResult?.additionalExchanges.isEmpty == true,
                 "5A 80 с нераспознанным payload не считается идентификацией FRM"
