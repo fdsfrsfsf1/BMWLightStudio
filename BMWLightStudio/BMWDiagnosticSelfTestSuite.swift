@@ -207,7 +207,7 @@ enum BMWDiagnosticSelfTestSuite {
         // Exercise real filesystem writes on an isolated temporary directory.
         let reportFileChecks: (roundTrip: Bool, overwrite: Bool, missing: Bool) = {
             let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("BMWLightStudio-ReportTests-\\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("BMWLightStudio-ReportTests-\(UUID().uuidString)", isDirectory: true)
             let file = directory.appendingPathComponent("diagnostic.txt")
             defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -220,8 +220,8 @@ enum BMWDiagnosticSelfTestSuite {
                 return (false, false, false)
             }
 
-            let firstReport = "BMW FRM: 9128184\\nПроверка UTF-8: успешно"
-            let secondReport = "BMW FRM: 9128184\\nНовый диагностический снимок"
+            let firstReport = "BMW FRM: 9128184\nПроверка UTF-8: успешно"
+            let secondReport = "BMW FRM: 9128184\nНовый диагностический снимок"
             let roundTrip = BMWDiagnosticReportState.writeReport(firstReport, to: file)
                 && BMWDiagnosticReportState.fileMatches(file, report: firstReport)
             let overwrite = BMWDiagnosticReportState.writeReport(secondReport, to: file)
