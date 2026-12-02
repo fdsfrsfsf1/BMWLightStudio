@@ -625,10 +625,21 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
     func connectFirstVLinker() {
         // Enforce the export requirement in the transport layer as well as UI.
-        // Scanning is allowed; a new connection is not.
-        if savedDiagnosticReport != nil && !diagnosticShareCompleted {
-            stateText = "Сначала экспортируй диагностический отчёт"
-            log("ПОДКЛЮЧЕНИЕ ЗАБЛОКИРОВАНО: отчёт предыдущей сессии не экспортирован")
+        // A stale completion flag is insufficient if the TXT was later removed
+        // or modified: the current durable snapshot must still match on disk.
+        let reportFileMatches = savedDiagnosticReport.map { report in
+            BMWDiagnosticReportState.fileMatches(
+                savedDiagnosticReportFileURL,
+                report: report
+            )
+        } ?? false
+        guard BMWDiagnosticReportState.canStartDiagnosticConnection(
+            hasSavedReport: savedDiagnosticReport != nil,
+            shareCompleted: diagnosticShareCompleted,
+            reportFileMatches: reportFileMatches
+        ) else {
+            stateText = "Сначала проверь и экспортируй диагностический отчёт"
+            log("ПОДКЛЮЧЕНИЕ ЗАБЛОКИРОВАНО: TXT не экспортирован или не совпадает с сохранённым отчётом")
             return
         }
 

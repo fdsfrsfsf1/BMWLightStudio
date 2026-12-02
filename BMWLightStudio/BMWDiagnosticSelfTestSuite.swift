@@ -696,6 +696,42 @@ enum BMWDiagnosticSelfTestSuite {
                 "Если каталог Documents недоступен, восстановление возвращает ошибку, а файл не считается экспортированным"
             ),
             (
+                "Подключение разрешено без сохранённого отчёта",
+                BMWDiagnosticReportState.canStartDiagnosticConnection(
+                    hasSavedReport: false,
+                    shareCompleted: false,
+                    reportFileMatches: false
+                ),
+                "Первый запуск не требует фиктивного экспорта"
+            ),
+            (
+                "Подключение разрешено после экспорта актуального TXT",
+                BMWDiagnosticReportState.canStartDiagnosticConnection(
+                    hasSavedReport: true,
+                    shareCompleted: true,
+                    reportFileMatches: true
+                ),
+                "Экспортированная и неизменённая копия позволяет начать новую сессию"
+            ),
+            (
+                "Подключение заблокировано, если TXT пропал после экспорта",
+                !BMWDiagnosticReportState.canStartDiagnosticConnection(
+                    hasSavedReport: true,
+                    shareCompleted: true,
+                    reportFileMatches: false
+                ),
+                "Старая отметка экспорта не действует, если файл отсутствует или повреждён"
+            ),
+            (
+                "Подключение заблокировано до экспорта отчёта",
+                !BMWDiagnosticReportState.canStartDiagnosticConnection(
+                    hasSavedReport: true,
+                    shareCompleted: false,
+                    reportFileMatches: true
+                ),
+                "Наличие файла само по себе не означает, что пользователь поделился им"
+            ),
+            (
                 "Переподключение без новой диагностики сохраняет прошлый отчёт",
                 !BMWDiagnosticReportState.canPersistDiagnosticSnapshot(
                     sessionActive: false,

@@ -64,6 +64,16 @@ enum BMWDiagnosticReportState {
         return false
     }
 
+    /// A new adapter connection is allowed only after the current saved report
+    /// has been exported and its local TXT still matches the durable snapshot.
+    static func canStartDiagnosticConnection(
+        hasSavedReport: Bool,
+        shareCompleted: Bool,
+        reportFileMatches: Bool
+    ) -> Bool {
+        !hasSavedReport || (shareCompleted && reportFileMatches)
+    }
+
     /// A cancelled share sheet must not erase a previously completed export.
     /// A missing or changed file invalidates completion; a successful activity
     /// marks the current snapshot as exported.
