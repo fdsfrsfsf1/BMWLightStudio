@@ -122,7 +122,7 @@ struct BMWECUIdentificationRecord: Identifiable {
         case 0x87:
             guard data.count >= 6, data.count.isMultiple(of: 6) else { return false }
             return stride(from: 0, to: data.count, by: 6).allSatisfy { offset in
-                let group = data[offset..<(offset + 6)]
+                let group = Array(data[offset..<(offset + 6)])
                 return group[0] == 0x00 &&
                     group[1] == 0x00 &&
                     group.dropFirst(2).allSatisfy { byte in
