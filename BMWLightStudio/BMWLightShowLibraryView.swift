@@ -143,21 +143,17 @@ struct BMWLightShowLibraryView: View {
     }
 
     private func play(_ scenario: BMWLightShowSavedScenario) {
-        do {
-            try library.loadScenario(id: scenario.id)
-            statusText = "Сценарий «\(scenario.name)» загружен. Воспроизведение доступно в конструкторе."
-        } catch {
-            statusText = "Не удалось загрузить сценарий: \(error.localizedDescription)"
+        guard let preset = library.loadScenario(id: scenario.id) else {
+            statusText = "Сценарий не найден. Обнови библиотеку."
+            return
         }
+
+        statusText = "Сценарий «\(preset.name)» найден: \(preset.steps.count) шагов. Для воспроизведения открой конструктор."
     }
 
     private func delete(_ scenario: BMWLightShowSavedScenario) {
-        do {
-            try library.delete(id: scenario.id)
-            statusText = "Сценарий удалён"
-            library.reload()
-        } catch {
-            statusText = "Ошибка удаления: \(error.localizedDescription)"
-        }
+        library.delete(id: scenario.id)
+        statusText = "Сценарий удалён"
+        library.reload()
     }
 }
