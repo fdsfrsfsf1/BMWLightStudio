@@ -136,6 +136,21 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         )
     }
 
+    /// Whether a new adapter session may begin without risking loss of an unexported report.
+    var canStartNewDiagnosticConnection: Bool {
+        let reportFileMatches = savedDiagnosticReport.map { report in
+            BMWDiagnosticReportState.fileMatches(
+                savedDiagnosticReportFileURL,
+                report: report
+            )
+        } ?? false
+        return BMWDiagnosticReportState.canStartDiagnosticConnection(
+            hasSavedReport: savedDiagnosticReport != nil,
+            shareCompleted: diagnosticShareCompleted,
+            reportFileMatches: reportFileMatches
+        )
+    }
+
     /// Stable local file used by the iOS share sheet.
     var savedDiagnosticReportFileURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -627,17 +642,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         // Enforce the export requirement in the transport layer as well as UI.
         // A stale completion flag is insufficient if the TXT was later removed
         // or modified: the current durable snapshot must still match on disk.
-        let reportFileMatches = savedDiagnosticReport.map { report in
-            BMWDiagnosticReportState.fileMatches(
-                savedDiagnosticReportFileURL,
-                report: report
-            )
-        } ?? false
-        guard BMWDiagnosticReportState.canStartDiagnosticConnection(
-            hasSavedReport: savedDiagnosticReport != nil,
-            shareCompleted: diagnosticShareCompleted,
-            reportFileMatches: reportFileMatches
-        ) else {
+        guard canStartNewDiagnosticConnection else {
             stateText = "Сначала проверь и экспортируй диагностический отчёт"
             log("ПОДКЛЮЧЕНИЕ ЗАБЛОКИРОВАНО: TXT не экспортирован или не совпадает с сохранённым отчётом")
             return

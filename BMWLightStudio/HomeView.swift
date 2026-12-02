@@ -307,7 +307,7 @@ struct HomeView: View {
 
             if !bluetooth.isConnected,
                bluetooth.savedDiagnosticReport != nil,
-               !bluetooth.diagnosticShareCompleted {
+               !bluetooth.canStartNewDiagnosticConnection {
                 Label(
                     "Перед новым подключением необходимо экспортировать отчёт предыдущей сессии.",
                     systemImage: "lock.fill"
@@ -341,7 +341,7 @@ struct HomeView: View {
                         bluetooth.discoveredNames.isEmpty ||
                         (
                             bluetooth.savedDiagnosticReport != nil &&
-                            !bluetooth.diagnosticShareCompleted
+                            !bluetooth.canStartNewDiagnosticConnection
                         )
                     )
                 )
