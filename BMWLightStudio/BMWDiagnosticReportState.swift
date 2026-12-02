@@ -1,6 +1,11 @@
 import Foundation
 
 enum BMWDiagnosticReportState {
+    /// Compare the exact UTF-8 bytes, not only the file size or decoded text.
+    static func reportDataMatches(_ data: Data, report: String) -> Bool {
+        data == Data(report.utf8)
+    }
+
     /// Preserve export completion when the report is unchanged; invalidate it
     /// only when a genuinely new report snapshot replaces the previous one.
     static func exportCompletionAfterUpdate(

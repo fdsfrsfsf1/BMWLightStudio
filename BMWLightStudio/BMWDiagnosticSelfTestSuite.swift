@@ -547,6 +547,22 @@ enum BMWDiagnosticSelfTestSuite {
                     reportStillMatches: false
                 ),
                 "Если файл отсутствует или отличается от сохранённого отчёта, экспорт больше не считается актуальным"
+            ),
+            (
+                "Точная проверка UTF-8 отчёта",
+                BMWDiagnosticReportState.reportDataMatches(
+                    Data("BMW FRM: 9128184".utf8),
+                    report: "BMW FRM: 9128184"
+                ),
+                "Файл с кириллицей и UTF-8 должен совпадать с сохранённым снимком побайтно"
+            ),
+            (
+                "Отклонение подменённого TXT того же размера",
+                !BMWDiagnosticReportState.reportDataMatches(
+                    Data("BMW FRM: 9128185".utf8),
+                    report: "BMW FRM: 9128184"
+                ),
+                "Совпадение размера файла не должно маскировать изменённое содержимое"
             )
 
         ]

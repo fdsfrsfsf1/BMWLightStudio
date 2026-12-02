@@ -147,8 +147,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
         do {
             try Data(report.utf8).write(to: url, options: .atomic)
-            let written = try String(contentsOf: url, encoding: .utf8)
-            return written == report
+            let written = try Data(contentsOf: url)
+            return BMWDiagnosticReportState.reportDataMatches(written, report: report)
         } catch {
             // Keep the UserDefaults checkpoint if disk export is temporarily unavailable.
             return false
@@ -181,7 +181,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     /// exact latest report snapshot that was prepared for sharing.
     func recordDiagnosticShareCompletion(_ completed: Bool) {
         let reportStillMatches = savedDiagnosticReport.map { report in
-            (try? String(contentsOf: savedDiagnosticReportFileURL, encoding: .utf8)) == report
+            guard let fileData = try? Data(contentsOf: savedDiagnosticReportFileURL) else {
+                return false
+            }
+            return BMWDiagnosticReportState.reportDataMatches(fileData, report: report)
         } ?? false
         let updatedCompletion = BMWDiagnosticReportState.shareCompletionAfterActivity(
             previousCompletion: diagnosticShareCompleted,
