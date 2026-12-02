@@ -22,6 +22,19 @@ enum BMWDiagnosticReportState {
         return reportDataMatches(data, report: report)
     }
 
+    /// A report may replace the last known-good snapshot only after the entire
+    /// read-only identification sequence returned valid ECU frames.
+    static func shouldCommitDiagnosticReport(
+        primaryIdentificationReceived: Bool,
+        additionalResponsesReceived: Int,
+        additionalFailures: Int,
+        expectedAdditionalResponses: Int
+    ) -> Bool {
+        primaryIdentificationReceived &&
+            additionalResponsesReceived == expectedAdditionalResponses &&
+            additionalFailures == 0
+    }
+
     /// Preserve export completion when the report is unchanged; invalidate it
     /// only when a genuinely new report snapshot replaces the previous one.
     static func exportCompletionAfterUpdate(

@@ -871,13 +871,16 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         testTask = Task { @MainActor [weak self] in
             guard let self else { return }
 
+            var diagnosticAttemptComplete = false
+
             defer {
                 self.obdTestRunning = false
                 self.testTask = nil
 
-                // Commit only after this diagnostic attempt has finished. A
-                // cancelled task must leave the previous exportable report intact.
-                if !Task.isCancelled {
+                // Only a complete read-only identification sequence may replace
+                // the last known-good report. Setup failures, timeouts, negative
+                // primary responses and cancellation preserve the previous TXT.
+                if !Task.isCancelled && diagnosticAttemptComplete {
                     self.diagnosticReportCommitAllowed = true
                     self.persistDiagnosticReportIfAvailable()
                 }
@@ -955,6 +958,12 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
 
             do {
                 let session = try await BMWFRMIdentificationSession().run(using: self)
+                diagnosticAttemptComplete = BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                    primaryIdentificationReceived: session.primaryRecord != nil,
+                    additionalResponsesReceived: session.additionalExchanges.count,
+                    additionalFailures: session.additionalFailures.count,
+                    expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
+                )
                 let primaryFrame = session.primaryFrame
                 let primaryHex = BMWKWPCodec.hex(primaryFrame.raw)
 

@@ -525,6 +525,46 @@ enum BMWDiagnosticSelfTestSuite {
                 "Нечисловое поле номера детали не подтверждает семейство блока"
             ),
             (
+                "Полная идентификация разрешает обновить отчёт",
+                BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                    primaryIdentificationReceived: true,
+                    additionalResponsesReceived: 3,
+                    additionalFailures: 0,
+                    expectedAdditionalResponses: 3
+                ),
+                "Основной идентификатор и все три дополнительных ответа получены"
+            ),
+            (
+                "Тайм-аут дополнительной опции сохраняет последний полный отчёт",
+                !BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                    primaryIdentificationReceived: true,
+                    additionalResponsesReceived: 2,
+                    additionalFailures: 1,
+                    expectedAdditionalResponses: 3
+                ),
+                "Неполная сессия не должна заменять ранее сохранённый TXT"
+            ),
+            (
+                "Отрицательный основной ответ не заменяет последний полный отчёт",
+                !BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                    primaryIdentificationReceived: false,
+                    additionalResponsesReceived: 0,
+                    additionalFailures: 0,
+                    expectedAdditionalResponses: 3
+                ),
+                "Ответ 7F 1A не является полной идентификацией"
+            ),
+            (
+                "Отказ настройки адаптера не разрешает фиксацию отчёта",
+                !BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                    primaryIdentificationReceived: false,
+                    additionalResponsesReceived: 0,
+                    additionalFailures: 0,
+                    expectedAdditionalResponses: 3
+                ),
+                "Без подтверждённого профиля KWP отчёт не обновляется"
+            ),
+            (
                 "Повторное подключение сохраняет экспорт прежнего отчёта",
                 BMWDiagnosticReportState.exportCompletionAfterUpdate(
                     previousReport: "same report",
