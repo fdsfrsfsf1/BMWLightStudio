@@ -143,16 +143,8 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     /// Atomically writes the report and verifies the exact UTF-8 snapshot on disk.
     @discardableResult
     private func writeDiagnosticReportToDisk(_ report: String) -> Bool {
-        let url = savedDiagnosticReportFileURL
-
-        do {
-            try Data(report.utf8).write(to: url, options: .atomic)
-            let written = try Data(contentsOf: url)
-            return BMWDiagnosticReportState.reportDataMatches(written, report: report)
-        } catch {
-            // Keep the UserDefaults checkpoint if disk export is temporarily unavailable.
-            return false
-        }
+        // Keep the UserDefaults checkpoint if disk export is temporarily unavailable.
+        BMWDiagnosticReportState.writeReport(report, to: savedDiagnosticReportFileURL)
     }
 
     /// Prepare the latest complete report and verify its exact contents before sharing.
@@ -167,10 +159,7 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
         }
 
         let url = savedDiagnosticReportFileURL
-        guard FileManager.default.fileExists(atPath: url.path),
-              let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let size = attributes[.size] as? NSNumber,
-              size.intValue == Data(report.utf8).count else {
+        guard BMWDiagnosticReportState.fileMatches(url, report: report) else {
             return nil
         }
         return url
@@ -181,10 +170,10 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     /// exact latest report snapshot that was prepared for sharing.
     func recordDiagnosticShareCompletion(_ completed: Bool) {
         let reportStillMatches = savedDiagnosticReport.map { report in
-            guard let fileData = try? Data(contentsOf: savedDiagnosticReportFileURL) else {
-                return false
-            }
-            return BMWDiagnosticReportState.reportDataMatches(fileData, report: report)
+            BMWDiagnosticReportState.fileMatches(
+                savedDiagnosticReportFileURL,
+                report: report
+            )
         } ?? false
         let updatedCompletion = BMWDiagnosticReportState.shareCompletionAfterActivity(
             previousCompletion: diagnosticShareCompleted,

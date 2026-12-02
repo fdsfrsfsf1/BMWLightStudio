@@ -204,6 +204,36 @@ enum BMWDiagnosticSelfTestSuite {
         )
         let truncatedReplayResponse = Array(replayResponses[0].dropLast())
 
+        // Exercise real filesystem writes on an isolated temporary directory.
+        let reportFileChecks: (roundTrip: Bool, overwrite: Bool, missing: Bool) = {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("BMWLightStudio-ReportTests-\\(UUID().uuidString)", isDirectory: true)
+            let file = directory.appendingPathComponent("diagnostic.txt")
+            defer { try? FileManager.default.removeItem(at: directory) }
+
+            do {
+                try FileManager.default.createDirectory(
+                    at: directory,
+                    withIntermediateDirectories: true
+                )
+            } catch {
+                return (false, false, false)
+            }
+
+            let firstReport = "BMW FRM: 9128184\\nПроверка UTF-8: успешно"
+            let secondReport = "BMW FRM: 9128184\\nНовый диагностический снимок"
+            let roundTrip = BMWDiagnosticReportState.writeReport(firstReport, to: file)
+                && BMWDiagnosticReportState.fileMatches(file, report: firstReport)
+            let overwrite = BMWDiagnosticReportState.writeReport(secondReport, to: file)
+                && BMWDiagnosticReportState.fileMatches(file, report: secondReport)
+                && !BMWDiagnosticReportState.fileMatches(file, report: firstReport)
+            let missing = !BMWDiagnosticReportState.fileMatches(
+                directory.appendingPathComponent("missing.txt"),
+                report: firstReport
+            )
+            return (roundTrip, overwrite, missing)
+        }()
+
         return [
             (
                 "Последовательность чтения идентификаторов FRM",
@@ -563,6 +593,21 @@ enum BMWDiagnosticSelfTestSuite {
                     report: "BMW FRM: 9128184"
                 ),
                 "Совпадение размера файла не должно маскировать изменённое содержимое"
+            ),
+            (
+                "Запись TXT и чтение обратно с UTF-8",
+                reportFileChecks.roundTrip,
+                "Файл записывается атомарно и после чтения совпадает побайтно, включая кириллицу"
+            ),
+            (
+                "Атомарная перезапись диагностического TXT",
+                reportFileChecks.overwrite,
+                "Новый снимок заменяет старый; оба содержимого различаются и проверяются точно"
+            ),
+            (
+                "Отсутствующий TXT не считается сохранённым",
+                reportFileChecks.missing,
+                "Отсутствующий файл не может подтвердить актуальность экспорта"
             )
 
         ]

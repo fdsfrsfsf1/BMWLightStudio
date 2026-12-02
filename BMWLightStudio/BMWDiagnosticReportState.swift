@@ -6,6 +6,22 @@ enum BMWDiagnosticReportState {
         data == Data(report.utf8)
     }
 
+    /// Atomically persist a report and verify the bytes read back from disk.
+    static func writeReport(_ report: String, to url: URL) -> Bool {
+        do {
+            try Data(report.utf8).write(to: url, options: .atomic)
+            return fileMatches(url, report: report)
+        } catch {
+            return false
+        }
+    }
+
+    /// Verify that a persisted report still matches the exact saved snapshot.
+    static func fileMatches(_ url: URL, report: String) -> Bool {
+        guard let data = try? Data(contentsOf: url) else { return false }
+        return reportDataMatches(data, report: report)
+    }
+
     /// Preserve export completion when the report is unchanged; invalidate it
     /// only when a genuinely new report snapshot replaces the previous one.
     static func exportCompletionAfterUpdate(
