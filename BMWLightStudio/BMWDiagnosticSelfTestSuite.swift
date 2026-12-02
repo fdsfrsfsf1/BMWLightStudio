@@ -205,7 +205,7 @@ enum BMWDiagnosticSelfTestSuite {
         let truncatedReplayResponse = Array(replayResponses[0].dropLast())
 
         // Exercise real filesystem writes on an isolated temporary directory.
-        let reportFileChecks: (roundTrip: Bool, overwrite: Bool, missing: Bool, restored: Bool, emptyRestoreRejected: Bool) = {
+        let reportFileChecks: (roundTrip: Bool, overwrite: Bool, missing: Bool, restored: Bool, emptyRestoreRejected: Bool, unwritableTargetRejected: Bool) = {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("BMWLightStudio-ReportTests-\(UUID().uuidString)", isDirectory: true)
             let file = directory.appendingPathComponent("diagnostic.txt")
@@ -217,7 +217,7 @@ enum BMWDiagnosticSelfTestSuite {
                     withIntermediateDirectories: true
                 )
             } catch {
-                return (false, false, false, false, false)
+                return (false, false, false, false, false, false)
             }
 
             let firstReport = "BMW FRM: 9128184\nПроверка UTF-8: успешно"
@@ -243,7 +243,26 @@ enum BMWDiagnosticSelfTestSuite {
             ) && !FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent("empty.txt").path
             )
-            return (roundTrip, overwrite, missing, restored, emptyRestoreRejected)
+            // A missing parent directory simulates an unavailable Documents path.
+            // A failed disk write must be reported as failure, not as a valid export.
+            let unavailableTarget = directory
+                .appendingPathComponent("missing-parent", isDirectory: true)
+                .appendingPathComponent("diagnostic.txt")
+            let unwritableTargetRejected = !BMWDiagnosticReportState.restoreReportFile(
+                firstReport,
+                to: unavailableTarget
+            ) && !BMWDiagnosticReportState.fileMatches(
+                unavailableTarget,
+                report: firstReport
+            )
+            return (
+                roundTrip,
+                overwrite,
+                missing,
+                restored,
+                emptyRestoreRejected,
+                unwritableTargetRejected
+            )
         }()
 
         return [
@@ -670,6 +689,11 @@ enum BMWDiagnosticSelfTestSuite {
                 "Пустой снимок не создаёт пустой TXT",
                 reportFileChecks.emptyRestoreRejected,
                 "Без сохранённого отчёта восстановление не создаёт фиктивный файл"
+            ),
+            (
+                "Недоступный путь не выдаётся за сохранённый TXT",
+                reportFileChecks.unwritableTargetRejected,
+                "Если каталог Documents недоступен, восстановление возвращает ошибку, а файл не считается экспортированным"
             ),
             (
                 "Переподключение без новой диагностики сохраняет прошлый отчёт",
