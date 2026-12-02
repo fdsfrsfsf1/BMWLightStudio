@@ -8,6 +8,7 @@ enum BMWDiagnosticReportState {
 
     /// Recreate the shareable TXT from the durable UserDefaults snapshot on app launch.
     /// An absent or empty snapshot must not create an empty report file.
+    @discardableResult
     static func restoreReportFile(_ report: String?, to url: URL) -> Bool {
         guard let report, !report.isEmpty else { return false }
         return writeReport(report, to: url)
