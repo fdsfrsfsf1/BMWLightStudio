@@ -207,10 +207,14 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
     private func persistDiagnosticReportIfAvailable() {
         // Do not let connection setup, scanning, or a partial/cancelled probe
         // replace the last completed diagnostic report awaiting manual export.
-        guard diagnosticSessionActive, diagnosticReportCommitAllowed else { return }
-        guard !obdLog.isEmpty ||
-              frmAddressResponded ||
-              !frmIdentificationRecords.isEmpty else {
+        let hasDiagnosticContent = !obdLog.isEmpty ||
+            frmAddressResponded ||
+            !frmIdentificationRecords.isEmpty
+        guard BMWDiagnosticReportState.canPersistDiagnosticSnapshot(
+            sessionActive: diagnosticSessionActive,
+            commitAllowed: diagnosticReportCommitAllowed,
+            hasDiagnosticContent: hasDiagnosticContent
+        ) else {
             return
         }
 

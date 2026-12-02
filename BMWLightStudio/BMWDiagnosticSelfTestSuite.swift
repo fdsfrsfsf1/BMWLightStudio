@@ -670,6 +670,42 @@ enum BMWDiagnosticSelfTestSuite {
                 "Пустой снимок не создаёт пустой TXT",
                 reportFileChecks.emptyRestoreRejected,
                 "Без сохранённого отчёта восстановление не создаёт фиктивный файл"
+            ),
+            (
+                "Переподключение без новой диагностики сохраняет прошлый отчёт",
+                !BMWDiagnosticReportState.canPersistDiagnosticSnapshot(
+                    sessionActive: false,
+                    commitAllowed: true,
+                    hasDiagnosticContent: true
+                ),
+                "После разрыва BLE сканирование и новое подключение не могут записать пустой снимок"
+            ),
+            (
+                "Неполная или отменённая проверка не сохраняется",
+                !BMWDiagnosticReportState.canPersistDiagnosticSnapshot(
+                    sessionActive: true,
+                    commitAllowed: false,
+                    hasDiagnosticContent: true
+                ),
+                "Пока полный FRM-сеанс не завершён, лог и промежуточные ответы не заменяют последний отчёт"
+            ),
+            (
+                "Завершённая диагностика с данными разрешает сохранение",
+                BMWDiagnosticReportState.canPersistDiagnosticSnapshot(
+                    sessionActive: true,
+                    commitAllowed: true,
+                    hasDiagnosticContent: true
+                ),
+                "Новый снимок разрешён только в активной сессии после полного успешного опроса"
+            ),
+            (
+                "Пустая диагностика не создаёт отчёт",
+                !BMWDiagnosticReportState.canPersistDiagnosticSnapshot(
+                    sessionActive: true,
+                    commitAllowed: true,
+                    hasDiagnosticContent: false
+                ),
+                "Даже при разрешённой сессии пустые поля не заменяют сохранённый TXT"
             )
 
         ]

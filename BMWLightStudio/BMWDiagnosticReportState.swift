@@ -29,6 +29,15 @@ enum BMWDiagnosticReportState {
         return reportDataMatches(data, report: report)
     }
 
+    /// Scanning, reconnecting, and incomplete probes must never persist transient state.
+    static func canPersistDiagnosticSnapshot(
+        sessionActive: Bool,
+        commitAllowed: Bool,
+        hasDiagnosticContent: Bool
+    ) -> Bool {
+        sessionActive && commitAllowed && hasDiagnosticContent
+    }
+
     /// A report may replace the last known-good snapshot only after the entire
     /// read-only identification sequence returned valid ECU frames.
     static func shouldCommitDiagnosticReport(
