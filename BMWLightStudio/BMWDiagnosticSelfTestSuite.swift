@@ -561,9 +561,21 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: true,
                     additionalResponsesReceived: 3,
                     additionalFailures: 0,
+                    additionalResponsesRecognized: true,
                     expectedAdditionalResponses: 3
                 ),
                 "Основной идентификатор и все три дополнительных ответа получены"
+            ),
+            (
+                "Неизвестный положительный ответ дополнительной опции не сохраняется",
+                !BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                    primaryIdentificationReceived: true,
+                    additionalResponsesReceived: 3,
+                    additionalFailures: 0,
+                    additionalResponsesRecognized: false,
+                    expectedAdditionalResponses: 3
+                ),
+                "Ответ с правильным номером опции, но нераспознанным содержимым не считается полной идентификацией"
             ),
             (
                 "Тайм-аут дополнительной опции сохраняет последний полный отчёт",
@@ -571,6 +583,7 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: true,
                     additionalResponsesReceived: 2,
                     additionalFailures: 1,
+                    additionalResponsesRecognized: true,
                     expectedAdditionalResponses: 3
                 ),
                 "Неполная сессия не должна заменять ранее сохранённый TXT"
@@ -581,6 +594,7 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: false,
                     additionalResponsesReceived: 0,
                     additionalFailures: 0,
+                    additionalResponsesRecognized: true,
                     expectedAdditionalResponses: 3
                 ),
                 "Ответ 7F 1A не является полной идентификацией"

@@ -44,11 +44,13 @@ enum BMWDiagnosticReportState {
         primaryIdentificationReceived: Bool,
         additionalResponsesReceived: Int,
         additionalFailures: Int,
+        additionalResponsesRecognized: Bool,
         expectedAdditionalResponses: Int
     ) -> Bool {
         primaryIdentificationReceived &&
             additionalResponsesReceived == expectedAdditionalResponses &&
-            additionalFailures == 0
+            additionalFailures == 0 &&
+            additionalResponsesRecognized
     }
 
     /// Preserve export completion when the report is unchanged; invalidate it
