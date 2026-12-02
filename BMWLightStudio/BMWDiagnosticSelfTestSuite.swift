@@ -217,7 +217,7 @@ enum BMWDiagnosticSelfTestSuite {
                     withIntermediateDirectories: true
                 )
             } catch {
-                return (false, false, false)
+                return (false, false, false, false, false)
             }
 
             let firstReport = "BMW FRM: 9128184\nПроверка UTF-8: успешно"
