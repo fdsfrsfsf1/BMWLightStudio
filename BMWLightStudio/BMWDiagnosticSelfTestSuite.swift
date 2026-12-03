@@ -280,7 +280,22 @@ enum BMWDiagnosticSelfTestSuite {
             )
         }()
 
+        let allLightFunctions = LightCatalog.front + LightCatalog.rear
+        let allLightFunctionIDs = allLightFunctions.map(\\.id)
+
         return [
+            (
+                "Каталог содержит все 11 передних и 9 задних световых функций",
+                LightCatalog.front.count == 11 && LightCatalog.rear.count == 9,
+                "Передняя и задняя оптика не теряют заявленные функции"
+            ),
+            (
+                "Идентификаторы световых функций уникальны",
+                allLightFunctionIDs.count == 20 &&
+                    Set(allLightFunctionIDs).count == allLightFunctionIDs.count &&
+                    allLightFunctions.allSatisfy { !$0.id.isEmpty && !$0.title.isEmpty },
+                "Все 20 элементов каталога имеют уникальные ID и подписи"
+            ),
             (
                 "Последовательность чтения идентификаторов FRM",
                 identificationOptions == [0x80, 0x87, 0x89, 0x91],
