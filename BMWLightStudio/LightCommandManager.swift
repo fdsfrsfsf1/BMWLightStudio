@@ -8,30 +8,34 @@ final class LightCommandManager: ObservableObject {
     @Published private(set) var enabledIDs: Set<String> = []
 
     @Published private(set) var lastMessage =
-        "Ожидается подтверждение связи с FRM1"
+        "Ожидается подтверждение FRM и проверка команд"
 
+    // Both gates remain false until their evidence-based verification is implemented.
     private(set) var frmVerified = false
+    private(set) var commandsVerified = false
 
     func isEnabled(_ id: String) -> Bool {
         enabledIDs.contains(id)
     }
 
     func canControl(_ function: LightFunction) -> Bool {
-        frmVerified
+        frmVerified && commandsVerified
     }
 
     func setEnabled(_ enabled: Bool, for function: LightFunction) {
-        guard frmVerified else {
-            lastMessage = "Управление заблокировано: FRM1 не идентифицирован"
+        guard frmVerified && commandsVerified else {
+            lastMessage = "Управление заблокировано: FRM и команды ещё не проверены"
             return
         }
 
+        // Intentionally no vehicle command is sent until a verified implementation exists.
         lastMessage = "Команда для \(function.title) ещё не реализована"
     }
 
     func reset() {
         enabledIDs.removeAll()
         frmVerified = false
-        lastMessage = "Ожидается подтверждение связи с FRM1"
+        commandsVerified = false
+        lastMessage = "Ожидается подтверждение FRM и проверка команд"
     }
 }
