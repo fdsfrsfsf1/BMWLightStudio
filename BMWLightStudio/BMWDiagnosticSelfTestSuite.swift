@@ -601,21 +601,19 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: true,
                     additionalResponsesReceived: 3,
                     additionalFailures: 0,
-                    additionalResponsesRecognized: true,
-                    expectedAdditionalResponses: 3
+                                        expectedAdditionalResponses: 3
                 ),
                 "Основной идентификатор и все три дополнительных ответа получены"
             ),
             (
-                "Неизвестный положительный ответ дополнительной опции не сохраняется",
-                !BMWDiagnosticReportState.shouldCommitDiagnosticReport(
+                "Полный обмен с неизвестным payload сохраняется как диагностическое доказательство",
+                BMWDiagnosticReportState.shouldCommitDiagnosticReport(
                     primaryIdentificationReceived: true,
                     additionalResponsesReceived: 3,
                     additionalFailures: 0,
-                    additionalResponsesRecognized: false,
                     expectedAdditionalResponses: 3
                 ),
-                "Ответ с правильным номером опции, но нераспознанным содержимым не считается полной идентификацией"
+                "Все четыре KWP-ответа валидны по кадру и адресу; неизвестные данные сохраняются без объявления их распознанными"
             ),
             (
                 "Тайм-аут дополнительной опции сохраняет последний полный отчёт",
@@ -623,8 +621,7 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: true,
                     additionalResponsesReceived: 2,
                     additionalFailures: 1,
-                    additionalResponsesRecognized: true,
-                    expectedAdditionalResponses: 3
+                                        expectedAdditionalResponses: 3
                 ),
                 "Неполная сессия не должна заменять ранее сохранённый TXT"
             ),
@@ -634,8 +631,7 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: false,
                     additionalResponsesReceived: 0,
                     additionalFailures: 0,
-                    additionalResponsesRecognized: true,
-                    expectedAdditionalResponses: 3
+                                        expectedAdditionalResponses: 3
                 ),
                 "Ответ 7F 1A не является полной идентификацией"
             ),
@@ -645,8 +641,7 @@ enum BMWDiagnosticSelfTestSuite {
                     primaryIdentificationReceived: false,
                     additionalResponsesReceived: 0,
                     additionalFailures: 0,
-                    additionalResponsesRecognized: false,
-                    expectedAdditionalResponses: 3
+                                        expectedAdditionalResponses: 3
                 ),
                 "Без подтверждённого профиля KWP отчёт не обновляется"
             ),
@@ -894,10 +889,7 @@ enum BMWDiagnosticSelfTestSuite {
             primaryIdentificationReceived: negativeAdditional?.primaryRecord?.hasRecognizedPayloadStructure == true,
             additionalResponsesReceived: negativeAdditional?.additionalExchanges.count ?? 0,
             additionalFailures: negativeAdditional?.additionalFailures.count ?? 0,
-            additionalResponsesRecognized: negativeAdditional?.additionalExchanges.allSatisfy {
-                $0.record?.hasRecognizedPayloadStructure == true || $0.isNegativeResponse
-            } ?? false,
-            expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
+                        expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
         )
 
         let unknownOption87 = (try? BMWKWPCodec.makeRequest(
@@ -916,10 +908,7 @@ enum BMWDiagnosticSelfTestSuite {
             primaryIdentificationReceived: unknownAdditional?.primaryRecord?.hasRecognizedPayloadStructure == true,
             additionalResponsesReceived: unknownAdditional?.additionalExchanges.count ?? 0,
             additionalFailures: unknownAdditional?.additionalFailures.count ?? 0,
-            additionalResponsesRecognized: unknownAdditional?.additionalExchanges.allSatisfy {
-                $0.record?.hasRecognizedPayloadStructure == true || $0.isNegativeResponse
-            } ?? false,
-            expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
+                        expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
         )
 
         var badChecksum = primary
@@ -1003,12 +992,13 @@ enum BMWDiagnosticSelfTestSuite {
                 "ECU может штатно отказать в конкретном read-only поле; все три ответа при этом должны быть валидными"
             ),
             (
-                "Неизвестный положительный дополнительный ответ сохраняется, но блокирует отчёт",
+                "Неизвестный положительный ответ сохраняется в полном отчёте без ложного распознавания",
                 unknownAdditional?.additionalExchanges.count == 3 &&
                     unknownAdditional?.additionalExchanges.first?.record?.hasRecognizedPayloadStructure == false &&
-                    unknownAdditionalCanCommit == false &&
+                    unknownAdditional?.additionalExchanges.first?.record?.hex == "DE AD" &&
+                    unknownAdditionalCanCommit &&
                     unknownAdditionalTransport.requests.count == 4,
-                "5A 87 с неизвестным payload остаётся в raw-обмене, но не проходит критерий полной идентификации"
+                "5A 87 с неизвестным payload DE AD остаётся доступным как raw HEX; завершённый обмен не теряется"
             ),
             (
                 "Mock session отклоняет неверную checksum",
