@@ -499,7 +499,7 @@ struct HomeView: View {
                             }
                             .buttonStyle(.bordered)
 
-                            DiagnosticReportShareButton(manager: bluetooth, title: "Отправить сохранённый")
+                            DiagnosticReportShareButton(manager: bluetooth, title: "Экспорт сохранённого")
                         }
                         .font(.caption)
 
