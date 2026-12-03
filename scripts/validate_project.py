@@ -11,14 +11,14 @@ manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding
 
 def parse_catalog(section: str):
     match = re.search(
-        rf"static let {section}: \\[LightFunction\\] = \\[(.*?)^    \\]",
+        rf"static let {section}: \[LightFunction\] = \[(.*?)^    \]",
         models,
         re.MULTILINE | re.DOTALL,
     )
     if not match:
         raise AssertionError(f"Catalog section '{section}' was not found")
     return re.findall(
-        r'\\.init\\(id: "([^"]+)", title: "([^"]+)", subtitle:',
+        r'\.init\(id: "([^"]+)", title: "([^"]+)", subtitle:',
         match.group(1),
     )
 
@@ -39,7 +39,7 @@ assert all(titles), "A light function has an empty title"
 assert len(titles) == len(set(titles)), "Light function titles must be globally unique"
 
 assert re.search(
-    r"func canControl\\([^)]*\\) -> Bool \\{\\s*(?:return\\s+)?frmVerified && commandsVerified",
+    r"func canControl\([^)]*\) -> Bool \{\s*(?:return\s+)?frmVerified && commandsVerified",
     manager,
 ), "UI controls must require both FRM and command verification"
 
