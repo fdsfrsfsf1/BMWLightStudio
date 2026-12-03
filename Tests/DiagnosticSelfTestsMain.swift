@@ -4,7 +4,7 @@ import Foundation
 struct DiagnosticSelfTestsMain {
     static func main() async {
         let sessionResults = await BMWDiagnosticSelfTestSuite.sessionResults()
-        let lightSafetyResults = await BMWDiagnosticSelfTestSuite.lightOutputSafetyResults()
+        let lightSafetyResults = BMWDiagnosticSelfTestSuite.lightOutputSafetyResults()
         let results = BMWDiagnosticSelfTestSuite.results + sessionResults + lightSafetyResults
         for result in results {
             print("\(result.passed ? "PASS" : "FAIL"): \(result.title) — \(result.detail)")
