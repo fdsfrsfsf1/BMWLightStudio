@@ -1040,6 +1040,30 @@ enum BMWDiagnosticSelfTestSuite {
         ]
     }
 
+    @MainActor
+    static func lightOutputSafetyResults() -> [(title: String, passed: Bool, detail: String)] {
+        let manager = LightCommandManager()
+        let functions = LightCatalog.front + LightCatalog.rear
+
+        // Even a confirmed FRM must not unlock outputs without verified commands.
+        manager.updateFRMVerification(true)
+        for function in functions {
+            manager.setEnabled(true, for: function)
+        }
+
+        let allOutputsRemainLocked = functions.allSatisfy {
+            !manager.canControl($0) && !manager.isEnabled($0.id)
+        }
+
+        return [
+            (
+                "Подтверждение FRM не разблокирует непроверенные команды света",
+                allOutputsRemainLocked,
+                "Все 20 функций остаются заблокированными даже после попытки включения"
+            )
+        ]
+    }
+
     private static func kwpFixtureHex(
         payload: [UInt8],
         target: UInt8 = 0xF1,
