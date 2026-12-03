@@ -21,7 +21,7 @@ The diagnostic screen currently tests a candidate KWP profile:
 - Tester address: `0xF1`
 - Read-only identification requests: `1A 80`, `1A 87`, `1A 89`, and `1A 91`
 
-The candidate address and protocol are based on a captured session from one 2006 BMW E90. They are not guaranteed for every E-series vehicle or FRM version. The app validates KWP frame length, checksum, response addressing, and known payload structure. Unknown positive responses are retained as raw data but do not count as a confirmed identification.
+The candidate address and protocol are based on a captured session from one 2006 BMW E90. They are not guaranteed for every E-series vehicle or FRM version. The app validates KWP frame length, checksum, response addressing, and the expected service/option. Known payload layouts are decoded conservatively. Unknown positive payloads are retained as raw HEX and may be included in a completed diagnostic report, but they are never presented as recognized identifiers.
 
 ## Safety boundary
 
@@ -50,6 +50,8 @@ A live read-only session was captured on a 2006 BMW E90 using a vLinker BM+ adap
 - ELM protocol selection: `ATSP5`; adapter reported `ISO 14230-4 (KWP FAST)`.
 - Candidate ECU address `0x72` returned a positive response to `1A 80`, addressed to tester `0xF1`; KWP checksum validated.
 - Additional positive responses were captured for `1A 87`, `1A 89` (printable ASCII `000033547`), and `1A 91`.
-- The app retains the raw response bytes. It does not infer an FRM generation or undocumented BMW part-number meaning from those bytes.
+- The `1A 91` payload contains the same six-byte BCD group three times: `00 00 09 12 81 84`. The app decodes this repeated field as BMW part number `9128184`; the leading field in `1A 80` independently matches it.
+- BMW parts catalogues list OEM `61359128184` (`61 35 9 128 184`) as the footwell module / FRM and include E90 applications. References: [BMW Store parts catalogue](https://www.bmwstore.pl/pl/katalog/produkt/9128184-modul-przestrz-przypodlogowej) and [Genuine BMW FRM listing](https://ia-euro.com/products/genuine-bmw-footwell-module-frm-61359128184).
+- This supports identification of the responding hardware part number as an FRM module. It does not establish the exact FRM generation, software version, coding, or support for any particular diagnostic/output function.
 
 The captured exchange is useful regression-test evidence for this specific car and adapter. It must not be treated as a universal E-series diagnostic profile.
