@@ -30,6 +30,7 @@ jobs:
             BMWLightStudio/ELM327Manager.swift \
             BMWLightStudio/BMWDiagnosticLogFormatter.swift \
             BMWLightStudio/BMWProtocolAssessment.swift \
+            BMWLightStudio/LightCatalog.swift \
             BMWLightStudio/BMWDiagnosticSelfTestSuite.swift \
             BMWLightStudio/BMWDiagnosticReportState.swift \
             Tests/DiagnosticSelfTestsMain.swift
