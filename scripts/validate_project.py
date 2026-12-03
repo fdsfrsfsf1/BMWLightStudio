@@ -39,7 +39,7 @@ assert all(titles), "A light function has an empty title"
 assert len(titles) == len(set(titles)), "Light function titles must be globally unique"
 
 assert re.search(
-    r"func canControl\([^)]*\) -> Bool \{\s*return frmVerified && commandsVerified",
+    r"func canControl\([^)]*\) -> Bool \{\s*(?:return\\s+)?frmVerified && commandsVerified",
     manager,
 ), "UI controls must require both FRM and command verification"
 
