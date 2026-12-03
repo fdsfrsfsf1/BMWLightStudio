@@ -28,7 +28,7 @@ enum LightCatalog {
         .init(id: "rear_third_brake", title: "Дополнительный стоп-сигнал", subtitle: "Третий стоп-сигнал"),
         .init(id: "rear_turn_left", title: "Левый задний поворотник", subtitle: "Левый задний указатель поворота"),
         .init(id: "rear_turn_right", title: "Правый задний поворотник", subtitle: "Правый задний указатель поворота"),
-        .init(id: "rear_hazard", title: "Аварийная сигнализация", subtitle: "Задние указатели поворота"),
+        .init(id: "rear_hazard", title: "Задняя аварийная сигнализация", subtitle: "Задние указатели поворота"),
         .init(id: "rear_reverse", title: "Фонари заднего хода", subtitle: "Белый свет заднего хода"),
         .init(id: "rear_fog", title: "Задний противотуманный фонарь", subtitle: "Задняя ПТФ"),
         .init(id: "rear_license_plate", title: "Подсветка номера", subtitle: "Освещение заднего номерного знака")
