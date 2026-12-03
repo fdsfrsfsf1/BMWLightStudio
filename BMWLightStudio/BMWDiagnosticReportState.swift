@@ -39,19 +39,19 @@ enum BMWDiagnosticReportState {
         sessionActive && commitAllowed && hasDiagnosticContent
     }
 
-    /// A report may replace the last known-good snapshot only after the entire
-    /// read-only identification sequence returned valid ECU frames.
+    /// Save a complete read-only exchange even when an ECU returns an unknown
+    /// positive payload. The caller only counts frames that passed KWP checksum,
+    /// addressing, service, and option validation. Raw unknown bytes are evidence,
+    /// not a reason to discard the entire diagnostic report.
     static func shouldCommitDiagnosticReport(
         primaryIdentificationReceived: Bool,
         additionalResponsesReceived: Int,
         additionalFailures: Int,
-        additionalResponsesRecognized: Bool,
         expectedAdditionalResponses: Int
     ) -> Bool {
         primaryIdentificationReceived &&
             additionalResponsesReceived == expectedAdditionalResponses &&
-            additionalFailures == 0 &&
-            additionalResponsesRecognized
+            additionalFailures == 0
     }
 
     /// Preserve export completion when the report is unchanged; invalidate it
