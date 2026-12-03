@@ -984,9 +984,6 @@ final class BluetoothManager: NSObject, ObservableObject, BMWKLineTransport {
                     primaryIdentificationReceived: session.primaryRecord?.hasRecognizedPayloadStructure == true,
                     additionalResponsesReceived: session.additionalExchanges.count,
                     additionalFailures: session.additionalFailures.count,
-                    additionalResponsesRecognized: session.additionalExchanges.allSatisfy {
-                        $0.record?.hasRecognizedPayloadStructure == true || $0.isNegativeResponse
-                    },
                     expectedAdditionalResponses: BMWFRM1Diagnostic.additionalIdentificationOptions.count
                 )
                 let primaryFrame = session.primaryFrame
