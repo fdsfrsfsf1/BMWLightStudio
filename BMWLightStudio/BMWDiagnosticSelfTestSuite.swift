@@ -281,7 +281,7 @@ enum BMWDiagnosticSelfTestSuite {
         }()
 
         let allLightFunctions = LightCatalog.front + LightCatalog.rear
-        let allLightFunctionIDs = allLightFunctions.map(\\.id)
+        let allLightFunctionIDs = allLightFunctions.map(\.id)
 
         return [
             (
