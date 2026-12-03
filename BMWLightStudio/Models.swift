@@ -9,34 +9,28 @@ struct LightFunction: Identifiable, Hashable {
 
 enum LightCatalog {
     static let front: [LightFunction] = [
-        .init(id: "low_beam", title: "Ближний свет", subtitle: "Основной свет"),
-        .init(id: "high_beam", title: "Дальний свет", subtitle: "Основной свет"),
-        .init(id: "angel_eyes", title: "Ангельские глазки", subtitle: "Габаритный свет"),
-        .init(id: "front_position", title: "Передние габариты", subtitle: "Габаритный свет"),
-        .init(id: "left_turn", title: "Передний левый поворотник", subtitle: "Указатели поворота"),
-        .init(id: "right_turn", title: "Передний правый поворотник", subtitle: "Указатели поворота"),
-        .init(id: "hazard", title: "Передняя аварийная сигнализация", subtitle: "Указатели поворота"),
-        .init(id: "front_fog", title: "Передние ПТФ", subtitle: "Дополнительный свет"),
-        .init(id: "cornering", title: "Подсветка поворотов", subtitle: "Дополнительный свет"),
-        .init(id: "welcome", title: "Welcome Light (передняя оптика)", subtitle: "Сценарии освещения"),
-        .init(id: "follow_me", title: "Follow Me Home", subtitle: "Сценарии освещения"),
-        .init(id: "flash", title: "Моргание дальним", subtitle: "Ручное управление"),
-        .init(id: "parking_left", title: "Стояночный свет слева", subtitle: "Стояночный свет"),
-        .init(id: "parking_right", title: "Стояночный свет справа", subtitle: "Стояночный свет")
+        .init(id: "front_low_beam", title: "Ближний свет", subtitle: "Основной ближний свет фар"),
+        .init(id: "front_high_beam", title: "Дальний свет", subtitle: "Основной дальний свет"),
+        .init(id: "front_daytime_running", title: "Дневные ходовые огни", subtitle: "DRL"),
+        .init(id: "front_angel_eyes", title: "Ангельские глазки", subtitle: "Кольца передней оптики"),
+        .init(id: "front_position", title: "Габаритные огни", subtitle: "Передние габариты"),
+        .init(id: "front_turn_left", title: "Левый поворотник", subtitle: "Левый передний указатель поворота"),
+        .init(id: "front_turn_right", title: "Правый поворотник", subtitle: "Правый передний указатель поворота"),
+        .init(id: "front_hazard", title: "Аварийная сигнализация", subtitle: "Одновременная работа поворотников"),
+        .init(id: "front_fog", title: "Передние противотуманные фары", subtitle: "ПТФ"),
+        .init(id: "front_cornering", title: "Подсветка поворотов", subtitle: "Cornering Lights"),
+        .init(id: "front_flash", title: "Моргание дальним", subtitle: "Кратковременная световая сигнализация")
     ]
 
     static let rear: [LightFunction] = [
-        .init(id: "rear_position", title: "Задние габариты", subtitle: "Основной свет"),
-        .init(id: "brake", title: "Стоп-сигналы", subtitle: "Основной свет"),
-        .init(id: "third_brake", title: "Дополнительный стоп-сигнал", subtitle: "Основной свет"),
-        .init(id: "rear_fog", title: "Задний противотуманный", subtitle: "Дополнительный свет"),
-        .init(id: "reverse", title: "Фонари заднего хода", subtitle: "Дополнительный свет"),
-        .init(id: "rear_left_turn", title: "Задний левый поворотник", subtitle: "Указатели поворота"),
-        .init(id: "rear_right_turn", title: "Задний правый поворотник", subtitle: "Указатели поворота"),
-        .init(id: "rear_hazard", title: "Задняя аварийная сигнализация", subtitle: "Указатели поворота"),
-        .init(id: "inner_left", title: "Внутренний левый фонарь", subtitle: "Задняя оптика"),
-        .init(id: "inner_right", title: "Внутренний правый фонарь", subtitle: "Задняя оптика"),
-        .init(id: "license", title: "Подсветка номера", subtitle: "Дополнительный свет"),
-        .init(id: "welcome_rear", title: "Welcome Light (задняя оптика)", subtitle: "Сценарии освещения")
+        .init(id: "rear_position", title: "Задние габариты", subtitle: "Задние стояночные огни"),
+        .init(id: "rear_brake", title: "Стоп-сигналы", subtitle: "Основные стоп-сигналы"),
+        .init(id: "rear_third_brake", title: "Дополнительный стоп-сигнал", subtitle: "Третий стоп-сигнал"),
+        .init(id: "rear_turn_left", title: "Левый задний поворотник", subtitle: "Левый задний указатель поворота"),
+        .init(id: "rear_turn_right", title: "Правый задний поворотник", subtitle: "Правый задний указатель поворота"),
+        .init(id: "rear_hazard", title: "Аварийная сигнализация", subtitle: "Задние указатели поворота"),
+        .init(id: "rear_reverse", title: "Фонари заднего хода", subtitle: "Белый свет заднего хода"),
+        .init(id: "rear_fog", title: "Задний противотуманный фонарь", subtitle: "Задняя ПТФ"),
+        .init(id: "rear_license_plate", title: "Подсветка номера", subtitle: "Освещение заднего номерного знака")
     ]
 }
