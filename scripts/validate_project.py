@@ -56,3 +56,35 @@ print("PASS: 11 front + 9 rear light functions")
 print("PASS: all 20 identifiers and titles are unique")
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: command verification remains locked")
+
+bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
+transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+
+# Keep the vehicle diagnostic path read-only until real light commands are
+# identified and verified against the exact FRM hardware.
+probe_match = re.search(
+    r'let identificationProbes:.*?= \\[(.*?)\\n\\s*\\]',
+    bluetooth,
+    re.DOTALL,
+)
+assert probe_match, "Read-only ECU identification probe list was not found"
+probe_commands = re.findall(r'\\("([0-9A-F]{4})",\\s*0x[0-9A-F]{2}\\)', probe_match.group(1))
+assert probe_commands == ["1A87", "1A89", "1A91"], (
+    f"Unexpected ECU identification requests: {probe_commands}"
+)
+assert 'static let identificationCommand = "1A80"' in bluetooth, (
+    "Initial ECU identification request must remain 1A80"
+)
+assert "BMWKLineUnavailableTransport" in transport
+assert "realTransportNotConfigured" in transport, (
+    "Unverified generic K-Line transport must remain unavailable"
+)
+for forbidden_service in ("2E", "2F", "31", "34", "35", "36", "37"):
+    assert not re.search(
+        rf'"{forbidden_service}[0-9A-F]{{2}}"',
+        bluetooth,
+    ), f"Unverified write/programming service {forbidden_service} found"
+
+print("PASS: ECU identification requests remain read-only")
+print("PASS: generic unverified K-Line transport remains disabled")
+
