@@ -63,12 +63,12 @@ transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding=
 # Keep the vehicle diagnostic path read-only until real light commands are
 # identified and verified against the exact FRM hardware.
 probe_match = re.search(
-    r'let identificationProbes:.*?= \\[(.*?)\\n\\s*\\]',
+    r"let identificationProbes:.*?= \[(.*?)\n\s*\]",
     bluetooth,
     re.DOTALL,
 )
 assert probe_match, "Read-only ECU identification probe list was not found"
-probe_commands = re.findall(r'\\("([0-9A-F]{4})",\\s*0x[0-9A-F]{2}\\)', probe_match.group(1))
+probe_commands = re.findall(r'\("([0-9A-F]{4})",\s*0x[0-9A-F]{2}\)', probe_match.group(1))
 assert probe_commands == ["1A87", "1A89", "1A91"], (
     f"Unexpected ECU identification requests: {probe_commands}"
 )
