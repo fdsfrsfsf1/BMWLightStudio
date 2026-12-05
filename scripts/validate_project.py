@@ -88,3 +88,16 @@ for forbidden_service in ("2E", "2F", "31", "34", "35", "36", "37"):
 print("PASS: ECU identification requests remain read-only")
 print("PASS: generic unverified K-Line transport remains disabled")
 
+assert re.search(
+    r"let addressMode = format & 0xC0\\s*//?[^\\n]*",
+    transport,
+) or "let addressMode = format & 0xC0" in transport, (
+    "FRM response validation must inspect the KWP address mode"
+)
+assert "(addressMode == 0x80 || addressMode == 0xC0)" in transport, (
+    "FRM response validation must reject unsupported KWP address modes"
+)
+
+print("PASS: FRM responses require a valid KWP address mode")
+
+
