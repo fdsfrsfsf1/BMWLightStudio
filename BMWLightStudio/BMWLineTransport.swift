@@ -83,9 +83,13 @@ enum BMWFRM1Diagnostic {
         }
 
         let format = frame[0]
+        let addressMode = format & 0xC0
         let payloadLength = Int(format & 0x3F)
 
-        guard payloadLength > 0,
+        // KWP кадр должен использовать допустимый формат адресации.
+        // Одной совпавшей пары адресов недостаточно для признания ответа FRM.
+        guard (addressMode == 0x80 || addressMode == 0xC0),
+              payloadLength > 0,
               frame.count == 4 + payloadLength else {
             return false
         }
