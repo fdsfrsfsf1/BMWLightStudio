@@ -243,6 +243,13 @@ assert "Ответы статусов доступны только в сыро�
 assert "расшифровка каналов и управление лампами заблокированы" in home
 assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
+editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
+assert "private func toggleElement(" in editor
+assert "steps[index].enabledLights.insert(element)" in editor
+assert "steps[index].enabledLights.remove(element)" in editor
+assert "nanoseconds: step.durationMilliseconds * 1_000_000" in editor
+assert "let delay = speed.durationNanoseconds" not in editor
+
 assert "PlaceholderView(\n                                title: \"Световые шоу\"" not in home
 assert "Конструктор и предпросмотр · офлайн" in home
 assert "Поделиться отчётом" in home
