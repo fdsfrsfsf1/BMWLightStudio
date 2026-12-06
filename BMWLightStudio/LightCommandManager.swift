@@ -46,8 +46,8 @@ final class LightCommandManager: ObservableObject {
             return
         }
 
-        // Intentionally no vehicle command is sent until a verified implementation exists.
-        lastMessage = "Команда для \(function.title) ещё не реализована"
+        // Permanent on/off toggles remain disabled; only the separate guarded pulse test exists.
+        lastMessage = "Постоянное управление для \(function.title) ещё не реализовано"
     }
 
     func reset() {
