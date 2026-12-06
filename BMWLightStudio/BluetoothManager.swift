@@ -867,56 +867,15 @@ final class BluetoothManager: NSObject, ObservableObject {
     }
 
     func lampStatusSummary(for function: LightFunction) -> String? {
-        let channels = function.frm87LampReferenceIDs
-        guard !channels.isEmpty else { return "Канал FRM_87 не сопоставлен" }
-        guard frm87LampSnapshot.digitalStates != nil else {
-            let latestDigitalRead = frm87ServiceRecords.last {
-                $0.localIdentifier == 0x02 && $0.command.hasPrefix("STATUS_")
-            }
-            if latestDigitalRead?.status == .positive {
-                return "Ответ FRM_87 получен · формат каналов не декодирован"
-            }
-            return "Статус FRM_87 ещё не считан"
-        }
-        let states = channels.compactMap {
-            frm87LampSnapshot.digitalState(for: $0)
-        }
-        guard states.count == channels.count,
-              states.allSatisfy({ $0 == 0 || $0 == 1 }) else {
-            return "Статус выхода не распознан"
+        let referenceIDs = function.frm87LampReferenceIDs
+        guard !referenceIDs.isEmpty else {
+            return "Сопоставление с FRM_87 не подтверждено"
         }
 
-        let outputText: String
-        if states.allSatisfy({ $0 == 1 }) {
-            outputText = "Выход: ВКЛ"
-        } else if states.allSatisfy({ $0 == 0 }) {
-            outputText = "Выход: ВЫКЛ"
-        } else {
-            outputText = "Выход: ЧАСТИЧНО"
-        }
-
-        let shortCircuitValues = channels.compactMap {
-            frm87LampSnapshot.shortCircuitFlag(for: $0)
-        }
-        let shortCircuitText: String
-        if shortCircuitValues.count != channels.count {
-            shortCircuitText = "КЗ: не считано"
-        } else if shortCircuitValues.allSatisfy({ $0 == 0 }) {
-            shortCircuitText = "КЗ: НЕТ"
-        } else if shortCircuitValues.contains(1) {
-            shortCircuitText = "КЗ: ДА"
-        } else {
-            shortCircuitText = "КЗ: статус не распознан"
-        }
-
-        let counterValues = channels.compactMap {
-            frm87LampSnapshot.shortCircuitCounter(for: $0)
-        }
-        let counterText = counterValues.count == channels.count
-            ? " · счётчик КЗ: \(counterValues.max() ?? 0)"
-            : ""
-
-        return "\(outputText) · \(shortCircuitText)\(counterText)"
+        let formattedIDs = referenceIDs
+            .map { String(format: "%02X", $0) }
+            .joined(separator: ", ")
+        return "Справочные ID LampNrTexte: \(formattedIDs) · live-каналы не подтверждены"
     }
 
     // MARK: - Logging
