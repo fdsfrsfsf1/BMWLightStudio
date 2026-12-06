@@ -92,6 +92,12 @@ assert "frm87LampReferenceIDs" not in next(
 print("PASS: 11 front + 10 rear light functions")
 print("PASS: all 21 identifiers and titles are unique")
 
+print("PASS: real light controls require both FRM and command verification")
+print("PASS: LampNrTexte identifiers are explicitly reference-only")
+print("PASS: command verification remains locked")
+
+bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
+
 # Reference IDs must never be presented as verified live FRM output states.
 status_summary = bluetooth[bluetooth.index("func lampStatusSummary(for function: LightFunction)"):]
 status_summary = status_summary[:status_summary.index("\n    // MARK: - Logging")]
@@ -103,11 +109,7 @@ assert "frm87LampSnapshot.shortCircuitCounter(for:" not in status_summary
 assert "Показаны справочные ID LampNrTexte." in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 print("PASS: LampNrTexte reference IDs are not displayed as live output states")
 
-print("PASS: real light controls require both FRM and command verification")
-print("PASS: LampNrTexte identifiers are explicitly reference-only")
-print("PASS: command verification remains locked")
 
-bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
 transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
 
 # Keep the vehicle diagnostic path read-only until real light commands are
