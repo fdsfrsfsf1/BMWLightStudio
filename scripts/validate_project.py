@@ -233,6 +233,10 @@ assert "BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw)" in bluetooth
 assert "frame.payload.starts(with: [0x7F, 0x30])" in bluetooth
 assert "@ObservedObject var bluetooth: BluetoothManager" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "Доступны статусы и краткие тесты каналов" not in home
+assert "Ответы статусов доступны только в сыром виде" in home
+assert "расшифровка каналов и управление лампами заблокированы" in home
 assert "updatedSnapshot.update(localIdentifier:" in bluetooth
 assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
