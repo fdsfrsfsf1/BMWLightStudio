@@ -61,9 +61,10 @@ A paid Apple Developer membership and a Mac are not required for a temporary tes
 1. Open **Actions → Build unsigned iOS IPA** and select the latest successful run on `main`.
 2. Download the `BMWLightStudio-unsigned-ipa` artifact and extract the ZIP. Inside it, use `BMWLightStudio-unsigned.ipa`.
 3. On Windows, install the web versions of iTunes and iCloud from Apple (not the Microsoft Store versions), then install Sideloadly from [sideloadly.io](https://sideloadly.io/).
-4. Connect the iPhone by USB, unlock it, and accept **Trust This Computer** if prompted.
-5. Open Sideloadly, drag the IPA into the app, enter the Apple ID used for signing, and start the install.
-6. On iOS 16 or later, enable **Settings → Privacy & Security → Developer Mode**. If iOS asks you to trust the developer, use **Settings → General → VPN & Device Management**.
+4. On iOS 16 or later, enable **Settings → Privacy & Security → Developer Mode** before sideloading.
+5. Connect the iPhone by USB, unlock it, and accept **Trust This Computer** if prompted.
+6. Open Sideloadly, drag the IPA into the app, enter the Apple ID used for signing, and start the install.
+7. If iOS asks you to trust the developer, use **Settings → General → VPN & Device Management**.
 
 **Free Apple ID limits:** the installed app is valid for 7 days and the free developer profile allows up to 3 sideloaded apps at once. Sideloadly's automatic refresh requires its PC daemon to be running and the iPhone to be reachable by USB or configured Wi-Fi sync. If the computer is off or the phone is not detected, refresh the app manually before the 7-day period ends.
 
