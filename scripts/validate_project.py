@@ -295,7 +295,7 @@ assert "case .brakeLights, .thirdBrakeLight, .brakeForceDisplay" in panel
 
 editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
 assert "private func toggleElement(" in editor
-assert content.count("case .brakeLights, .thirdBrakeLight, .brakeForceDisplay") == 2
+assert editor.count("case .brakeLights, .thirdBrakeLight, .brakeForceDisplay") == 2
 assert "private func setDuration(" in editor
 assert "setDuration(duration, for: step)" in editor
 assert "100, 150, 200, 300, 500, 750, 1000, 1500, 2000" in editor
