@@ -134,7 +134,7 @@ struct BMWECUIdentificationPayload {
 
     var title: String {
         switch option {
-        case 0x80: return "Таблица идентификации ECU"
+        case 0x80: return "Данные идентификации ECU · 1A 80"
         case 0x87: return "Аппаратный номер ECU · 1A 87"
         case 0x89: return "Серийный номер ECU поставщика · 1A 89"
         case 0x91: return "Аппаратный номер производителя · 1A 91"
@@ -150,16 +150,6 @@ struct BMWECUIdentificationPayload {
         String(data.map { byte in
             (0x20...0x7E).contains(byte) ? Character(UnicodeScalar(byte)) : "."
         })
-    }
-
-    private var isValidBCDPartNumberField: Bool {
-        guard data.count >= 6 else { return false }
-        let field = Array(data.prefix(6))
-        return field[0] == 0x00 &&
-            field[1] == 0x00 &&
-            field.dropFirst(2).allSatisfy {
-                ($0 >> 4) <= 9 && ($0 & 0x0F) <= 9
-            }
     }
 
     private func partNumber(from field: [UInt8]) -> String? {
