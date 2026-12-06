@@ -24,58 +24,39 @@ struct BMWDiagnosticAnalyzerView: View {
     // Извлекаем только данные из диагностических RX-блоков.
     // Служебные BLE RX и TX-команды сюда не попадают.
     private var liveResponses: [String] {
-        var collectingResponse = false
         var results: [String] = []
 
         for entry in manager.obdLog {
             let message: String
-
-            if let range = entry.range(of: "] ") {
-                message = String(entry[range.upperBound...])
+            if let timestampEnd = entry.range(of: "] ") {
+                message = String(entry[timestampEnd.upperBound...])
             } else {
                 message = entry
             }
 
-            let trimmed = message.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            )
-
-            if trimmed.hasPrefix("RX [") ||
-                trimmed.hasPrefix("RX:") {
-                collectingResponse = true
+            // BluetoothManager writes a normalized analyzer result as:
+            // [Кадр KWP] HEX. Read only those result lines, not TX commands,
+            // BLE packets, timestamps, or explanatory prose.
+            guard let resultEnd = message.range(of: "] "),
+                  message.hasPrefix("[") else {
                 continue
             }
 
-            if trimmed.hasPrefix("TX") ||
-                trimmed.hasPrefix("STATUS:") ||
-                trimmed == "Проверка завершена" {
-                collectingResponse = false
+            let candidate = String(message[resultEnd.upperBound...])
+                .uppercased()
+                .replacingOccurrences(of: " ", with: "")
+                .replacingOccurrences(of: "\t", with: "")
+                .replacingOccurrences(of: "\r", with: "")
+                .replacingOccurrences(of: "\n", with: "")
+                .replacingOccurrences(of: ">", with: "")
+
+            guard candidate.count >= 4,
+                  candidate.count % 2 == 0,
+                  candidate.allSatisfy({ $0.isHexDigit }) else {
                 continue
             }
 
-            guard collectingResponse else {
-                continue
-            }
-
-            let lines = trimmed.components(separatedBy: .newlines)
-
-            for line in lines {
-                let candidate = line
-                    .uppercased()
-                    .replacingOccurrences(of: " ", with: "")
-                    .replacingOccurrences(of: "\t", with: "")
-                    .replacingOccurrences(of: "\r", with: "")
-                    .replacingOccurrences(of: "\n", with: "")
-                    .replacingOccurrences(of: ">", with: "")
-
-                guard candidate.count >= 4,
-                      candidate.count % 2 == 0,
-                      candidate.allSatisfy({ $0.isHexDigit }) else {
-                    continue
-                }
-
-                results.append(candidate)
-            }
+            results.append(candidate)
         }
 
         return Array(results.suffix(30))
@@ -108,6 +89,8 @@ struct BMWDiagnosticAnalyzerView: View {
         let corruptedExtended = BMWDiagnosticResponseAnalyzer.analyze(
             "C0F172035A800001"
         )
+        let frmStatusStructuresValid =
+            BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()
 
         return [
             (
@@ -139,6 +122,11 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Повреждённая контрольная сумма extended KWP",
                 corruptedExtended.type == .checksumError,
                 "C0F172035A800001 · checksum намеренно изменена"
+            ),
+            (
+                "Структуры статусов FRM_87",
+                frmStatusStructuresValid,
+                "0x02: 32 × 2 байта · 0x14: RAW · 0x16: 35 × 1 байт"
             )
         ]
     }

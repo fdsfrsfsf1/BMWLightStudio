@@ -10,9 +10,10 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
   - Transmit characteristic `2AF1`
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
 - Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
-- FRM_87 read-only status requests; raw positive responses are retained, but channel values are not decoded because the captured payload layouts are not yet verified.
+- FRM_87 read-only status requests; raw positive responses are retained, but channel values are not decoded because the captured payload layouts are not yet verified. The connection panel now exposes the raw adapter response, validated KWP frame, payload, ECU addresses, and checksum status for each recent probe.
 - All lamp output activation is hard-disabled. No actuator command is sent until the status record layouts and safe output/restore sequence are verified on the vehicle.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
+- A dedicated response analyzer is reachable from the home screen and displays normalized live ECU identification and FRM_87 status responses, alongside manual HEX-frame analysis.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
 - Live Control displays all 21 front/rear functions; mapped channel IDs are reference-only. Output tests and permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 10 rear functions.
@@ -38,7 +39,7 @@ E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid
 
 ### Read-only FRM_87 lamp status
 
-The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The current E90 capture returned different payload shapes for these identifiers: indexed two-byte records for `0x02`, a short opaque payload for `0x14`, and indexed one-byte pairs for `0x16`. Their semantic meaning and channel alignment have not been independently verified. The app stores the complete raw KWP frames and payloads, marks channel decoding as disabled, and does not infer lamp state, short-circuit state, or counter values from them.
+The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The user's checksum-valid E90 captures show a repeatable structure: `0x02` has one leading byte followed by 32 indexed records containing two raw bytes each (the record at index `0x0D` contains `11 E4`); `0x14` has a five-byte opaque tail; `0x16` has one leading byte followed by 35 indexed records containing one raw byte each. The app now separates and displays these raw record boundaries, but does not assign meanings to the leading byte or record values, map the indices to `LampNrTexte`, or infer lamp state, short-circuit state, or counter values. Complete raw KWP frames and payloads remain available in the diagnostic report.
 
 ### Output control
 

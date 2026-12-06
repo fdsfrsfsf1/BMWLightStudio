@@ -248,6 +248,21 @@ assert status_parser and "return nil" in status_parser.group(1), (
     "Unverified FRM status payloads must remain raw and must not be decoded"
 )
 assert "mutating func clear(localIdentifier: UInt8)" in transport
+assert "enum BMWFRM87RawStatusDecoder" in transport
+assert "tail.count == 32 * 3" in transport
+assert "tail.count == 35 * 2" in transport
+assert "index == 0x0D ? [0x11, 0xE4]" in transport
+assert "capturedFixtureSelfTest()" in bluetooth
+assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
+assert "let rawStatusEvidence: BMWFRM87RawStatusEvidence?" in bluetooth
+assert "rawStatusEvidence: status == .positive ? frame.flatMap" in bluetooth
+assert "guard [0x02, 0x14, 0x16].contains(localIdentifier)" in transport
+assert "BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()" in bluetooth
+assert "Ответ адаптера: \\(record.rawResponse.isEmpty ? \"нет\" : record.rawResponse)" in report
+assert "record.rawStatusEvidence?.indexedRecordsSummary" in report
+assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "private func statusSummary(for record: BMWFRM87ServiceRecord)" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "индексированных записей выделено · значения RAW" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
 assert "Output activation stays hard-disabled" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
@@ -428,6 +443,29 @@ assert "$0.confirmsKnownBMWFRMPartNumber" in home
 assert "commandsVerified = false" in manager
 assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
+assert "BMWDiagnosticAnalyzerView(manager: bluetooth)" in home
+analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
+assert "message.range(of: \"] \")" in analyzer_view
+assert "message.hasPrefix(\"[\")" in analyzer_view
+assert "return Array(results.suffix(30))" in analyzer_view
+assert "BMWDiagnosticResponseAnalyzer.analyze($0)" in analyzer_view
+assert "BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()" in analyzer_view
+assert "Структуры статусов FRM_87" in analyzer_view
+assert "self.appendAnalyzedDiagnosticResponse(raw)" in bluetooth
+assert "appendAnalyzedDiagnosticResponse(raw)" in bluetooth
+assert bluetooth.count("appendAnalyzedDiagnosticResponse(raw)") >= 2
+protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+for raw_evidence_field in (
+    "record.rawResponse",
+    "record.rawFrameHex",
+    "record.payloadHex",
+    "record.checksumValid",
+    "record.targetAddress",
+    "record.sourceAddress",
+):
+    assert raw_evidence_field in protocol_view, (
+        f"FRM status evidence panel is missing {raw_evidence_field}"
+    )
 assert "manager: lightCommands" in home
 
 print("PASS: Live Control lists all 21 front and rear functions behind both safety gates")

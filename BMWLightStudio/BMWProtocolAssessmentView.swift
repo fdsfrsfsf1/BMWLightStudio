@@ -143,9 +143,7 @@ struct BMWProtocolAssessmentView: View {
                                 .font(.caption2.monospaced())
                                 .foregroundColor(.secondary)
                             if record.command.hasPrefix("STATUS_") {
-                                Text(record.parsedValueCount > 0
-                                     ? "\(record.parsedValueCount) значений декодировано · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")"
-                                     : "Ответ получен, формат не декодирован · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                Text(statusSummary(for: record))
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             } else {
@@ -153,10 +151,50 @@ struct BMWProtocolAssessmentView: View {
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             }
-                            if record.parsedValueCount == 0, !record.payloadHex.isEmpty {
-                                Text("RAW: \(record.payloadHex)")
+                            if !record.rawResponse.isEmpty {
+                                Text("RX: \(record.rawResponse)")
                                     .font(.caption2.monospaced())
                                     .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            if !record.rawFrameHex.isEmpty {
+                                Text("KWP: \(record.rawFrameHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            if !record.payloadHex.isEmpty {
+                                Text("PAYLOAD: \(record.payloadHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            if record.checksumValid {
+                                Text("Адреса ECU: \(record.targetAddress.map { String(format: "%02X", $0) } ?? "—") ← \(record.sourceAddress.map { String(format: "%02X", $0) } ?? "—") · checksum OK")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            }
+                            if let evidence = record.rawStatusEvidence {
+                                Text("Структура: \(evidence.structureDescription)")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                if let leadingByte = evidence.leadingByte {
+                                    Text("Дополнительный байт заголовка: \(String(format: "%02X", leadingByte))")
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(.secondary)
+                                }
+                                if !evidence.indexedRecords.isEmpty {
+                                    Text("RAW INDEXED: \(evidence.indexedRecordsSummary)")
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(.secondary)
+                                        .textSelection(.enabled)
+                                }
+                                if !evidence.opaqueBytes.isEmpty {
+                                    Text("RAW OPAQUE: \(evidence.opaqueBytesHex)")
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(.secondary)
+                                        .textSelection(.enabled)
+                                }
                             }
                         }
                     }
@@ -176,6 +214,18 @@ struct BMWProtocolAssessmentView: View {
         .padding()
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func statusSummary(for record: BMWFRM87ServiceRecord) -> String {
+        let duration = record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено"
+        if record.parsedValueCount > 0 {
+            return "\(record.parsedValueCount) значений декодировано · \(duration)"
+        }
+        if let evidence = record.rawStatusEvidence,
+           !evidence.indexedRecords.isEmpty {
+            return "\(evidence.indexedRecords.count) индексированных записей выделено · значения RAW · \(duration)"
+        }
+        return "Ответ получен, значения не декодированы · \(duration)"
     }
 
     @ViewBuilder

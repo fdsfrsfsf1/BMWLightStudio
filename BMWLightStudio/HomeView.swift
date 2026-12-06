@@ -94,6 +94,16 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
+                            BMWDiagnosticAnalyzerView(manager: bluetooth)
+                        } label: {
+                            MenuTile(
+                                title: "Анализатор ответов",
+                                detail: "HEX · KWP · контрольные суммы",
+                                symbol: "waveform.path"
+                            )
+                        }
+
+                        NavigationLink {
                             BMWLightPanelView()
                         } label: {
                             MenuTile(
