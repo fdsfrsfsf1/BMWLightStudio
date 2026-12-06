@@ -193,6 +193,10 @@ print("PASS: FRM hardware number requires three identical valid BCD groups in 1A
 # FRM_87 status queries are ReportCurrentState reads only.
 assert "struct BMWFRM87LampSnapshot" in transport
 assert "payload.count == 34" in transport
+assert "payload.count == 33 || payload.count == 34" in transport
+assert "values.count == 31 || values.count == 32" in transport
+assert "channel != 0x0C" in transport
+assert "channel > 0x0C ? 1 : 0" in transport
 assert "payload[0] == 0x70" in transport
 assert "payload[1] == localIdentifier" in transport
 assert "STATUS_LAMPEN_DIGITAL" in bluetooth
