@@ -118,13 +118,30 @@ enum BMWKWPCodec {
             throw BMWKWPCodecError.invalidLength
         }
 
-        let payloadLength = Int(format & 0x3F)
+        let shortPayloadLength = Int(format & 0x3F)
+        let payloadStart: Int
+        let payloadLength: Int
+        let expectedLength: Int
 
-        guard payloadLength > 0 else {
-            throw BMWKWPCodecError.invalidLength
+        if shortPayloadLength > 0 {
+            // Standard KWP frame: the payload length is stored in the
+            // six low bits of the format byte.
+            payloadStart = 3
+            payloadLength = shortPayloadLength
+            expectedLength = 4 + payloadLength
+        } else {
+            // Extended KWP frame: a zero length in the format byte means
+            // the payload length follows the two address bytes.
+            guard bytes.count >= 6 else {
+                throw BMWKWPCodecError.invalidLength
+            }
+            payloadStart = 4
+            payloadLength = Int(bytes[3])
+            guard payloadLength > 0 else {
+                throw BMWKWPCodecError.invalidLength
+            }
+            expectedLength = 5 + payloadLength
         }
-
-        let expectedLength = 4 + payloadLength
 
         guard bytes.count == expectedLength else {
             throw BMWKWPCodecError.invalidLength
@@ -143,7 +160,7 @@ enum BMWKWPCodec {
             format: format,
             target: bytes[1],
             source: bytes[2],
-            payload: Array(bytes[3..<(3 + payloadLength)]),
+            payload: Array(bytes[payloadStart..<(payloadStart + payloadLength)]),
             raw: bytes
         )
     }
@@ -203,6 +220,93 @@ struct BMWKLineResponse {
     }
 }
 
+// MARK: - Structured ECU identification results
+
+enum BMWECUProbeStatus: String {
+    case positive = "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ"
+    case negative = "ОТРИЦАТЕЛЬНЫЙ ОТВЕТ ECU"
+    case timeout = "ТАЙМ-АУТ / НЕТ ОТВЕТА"
+    case malformed = "НЕКОРРЕКТНЫЙ KWP-КАДР"
+    case addressMismatch = "НЕСОВПАДЕНИЕ АДРЕСОВ"
+    case unexpectedResponse = "НЕОЖИДАННЫЙ ОТВЕТ"
+    case blocked = "ЗАБЛОКИРОВАНО · КОМАНДА НЕ ОТПРАВЛЕНА"
+}
+
+struct BMWECUIdentificationRecord {
+    let command: String
+    let option: UInt8?
+    let status: BMWECUProbeStatus
+    let timestamp: String
+    let durationMilliseconds: Int?
+    let rawResponse: String
+    let rawFrameHex: String
+    let identifierHex: String
+    let identifierASCII: String
+    let identifierBytes: [UInt8]
+    let targetAddress: UInt8?
+    let sourceAddress: UInt8?
+    let checksumValid: Bool
+
+    var identification: BMWECUIdentificationPayload? {
+        guard status == .positive,
+              hasValidAddressedKWPFrame,
+              let option else { return nil }
+        return BMWECUIdentificationPayload.parse(
+            payload: [0x5A, option] + identifierBytes,
+            option: option
+        )
+    }
+
+    var decodedECUHardwareNumber: String? {
+        identification?.decodedECUHardwareNumber
+    }
+
+    var decodedSupplierSerial: String? {
+        identification?.decodedSupplierSerial
+    }
+
+    var decodedBMWManufacturerPartNumber: String? {
+        identification?.decodedBMWManufacturerPartNumber
+    }
+
+    var leadingBMWPartNumberCandidate: String? {
+        identification?.leadingBMWPartNumberCandidate
+    }
+
+    var hasValidAddressedKWPFrame: Bool {
+        checksumValid && targetAddress == 0xF1 && sourceAddress == 0x72
+    }
+
+    var confirmsECUAddressResponse: Bool {
+        command == "1A80" &&
+            option == 0x80 &&
+            status == .positive &&
+            hasValidAddressedKWPFrame
+    }
+
+    var confirmsKnownBMWFRMPartNumber: Bool {
+        identification?.confirmsKnownBMWFRMPartNumber == true
+    }
+}
+
+struct BMWFRM87ServiceRecord {
+    let command: String
+    let requestHex: String
+    let localIdentifier: UInt8
+    let status: BMWECUProbeStatus
+    let timestamp: String
+    let durationMilliseconds: Int?
+    let rawResponse: String
+    let rawFrameHex: String
+    let payloadHex: String
+    let values: [UInt8]
+    let targetAddress: UInt8?
+    let sourceAddress: UInt8?
+    let checksumValid: Bool
+
+    var parsedValueCount: Int { values.count }
+}
+
 // MARK: - Bluetooth Manager
 
 final class BluetoothManager: NSObject, ObservableObject {
@@ -216,6 +320,16 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var obdReady = false
     @Published private(set) var obdLog: [String] = []
     @Published private(set) var obdTestRunning = false
+    @Published private(set) var ecuIdentificationRecords: [BMWECUIdentificationRecord] = []
+    @Published private(set) var frm87ServiceRecords: [BMWFRM87ServiceRecord] = []
+    @Published private(set) var frm87LampSnapshot: BMWFRM87LampSnapshot = .empty
+    @Published private(set) var lightTestRunning = false
+    @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
+    // Output activation stays hard-disabled until status layouts and the exact
+    // FRM_87 control/restore sequence are independently verified on the vehicle.
+    private let frm87OutputControlVerified = false
+    private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
+    @Published private(set) var frm87OutputSafetyLockout = UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")
 
     @Published private(set) var selectedBMWProtocol =
         "BMW GT1 / KWP Fast Init"
@@ -253,6 +367,545 @@ final class BluetoothManager: NSObject, ObservableObject {
     override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    @discardableResult
+    private func recordECUProbe(
+        command: String,
+        option: UInt8? = nil,
+        status: BMWECUProbeStatus,
+        durationMilliseconds: Int? = nil,
+        rawResponse: String = "",
+        frame: BMWKWPFrame? = nil,
+        identifier: [UInt8] = []
+    ) -> BMWECUIdentificationRecord {
+        let record = BMWECUIdentificationRecord(
+            command: command,
+            option: option,
+            status: status,
+            timestamp: timestamp(),
+            durationMilliseconds: durationMilliseconds,
+            rawResponse: rawResponse.trimmingCharacters(in: .whitespacesAndNewlines),
+            rawFrameHex: frame.map { BMWKWPCodec.hex($0.raw) } ?? "",
+            identifierHex: BMWKWPCodec.hex(identifier),
+            identifierASCII: String(identifier.map {
+                (32...126).contains($0) ? Character(UnicodeScalar($0)) : "."
+            }),
+            identifierBytes: identifier,
+            targetAddress: frame?.target,
+            sourceAddress: frame?.source,
+            checksumValid: frame != nil
+        )
+        ecuIdentificationRecords.append(record)
+        if ecuIdentificationRecords.count > 20 {
+            ecuIdentificationRecords.removeFirst(ecuIdentificationRecords.count - 20)
+        }
+        return record
+    }
+
+    private func recordFRM87Service(
+        command: String,
+        requestHex: String = "",
+        localIdentifier: UInt8,
+        status: BMWECUProbeStatus,
+        durationMilliseconds: Int?,
+        rawResponse: String,
+        frame: BMWKWPFrame?,
+        values: [UInt8] = []
+    ) -> BMWFRM87ServiceRecord {
+        let record = BMWFRM87ServiceRecord(
+            command: command,
+            requestHex: requestHex,
+            localIdentifier: localIdentifier,
+            status: status,
+            timestamp: timestamp(),
+            durationMilliseconds: durationMilliseconds,
+            rawResponse: rawResponse.trimmingCharacters(in: .whitespacesAndNewlines),
+            rawFrameHex: frame.map { BMWKWPCodec.hex($0.raw) } ?? "",
+            payloadHex: frame.map { BMWKWPCodec.hex($0.payload) } ?? "",
+            values: values,
+            targetAddress: frame?.target,
+            sourceAddress: frame?.source,
+            checksumValid: frame != nil
+        )
+        frm87ServiceRecords.append(record)
+        if frm87ServiceRecords.count > 12 {
+            frm87ServiceRecords.removeFirst(frm87ServiceRecords.count - 12)
+        }
+        if status == .positive, !values.isEmpty {
+            var updatedSnapshot = frm87LampSnapshot
+            updatedSnapshot.update(localIdentifier: localIdentifier, values: values)
+            frm87LampSnapshot = updatedSnapshot
+        }
+        return record
+    }
+
+    private func readFRM87StatusProbe(
+        name: String,
+        localIdentifier: UInt8
+    ) async -> BMWFRM87ServiceRecord {
+        var clearedSnapshot = frm87LampSnapshot
+        clearedSnapshot.clear(localIdentifier: localIdentifier)
+        frm87LampSnapshot = clearedSnapshot
+
+        let command = String(format: "30%02X01", localIdentifier)
+        let startedAt = DispatchTime.now().uptimeNanoseconds
+
+        guard let raw = await sendELMCommand(
+            command,
+            timeoutNanoseconds: 3_000_000_000
+        ) else {
+            let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .timeout,
+                durationMilliseconds: elapsed,
+                rawResponse: "",
+                frame: nil
+            )
+            log("FRM_87 \(name): TIMEOUT")
+            return record
+        }
+
+        let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
+        guard let frameBytes = extractKWPFrame(from: raw),
+              let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .malformed,
+                durationMilliseconds: elapsed,
+                rawResponse: raw,
+                frame: nil
+            )
+            log("FRM_87 \(name): MALFORMED RESPONSE")
+            return record
+        }
+
+        guard BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw) else {
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .addressMismatch,
+                durationMilliseconds: elapsed,
+                rawResponse: raw,
+                frame: frame
+            )
+            log("FRM_87 \(name): ADDRESS MISMATCH")
+            return record
+        }
+
+        if frame.payload.starts(with: [0x7F, 0x30]) {
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .negative,
+                durationMilliseconds: elapsed,
+                rawResponse: raw,
+                frame: frame
+            )
+            log("FRM_87 \(name): ECU NEGATIVE RESPONSE \(BMWKWPCodec.hex(frame.payload))")
+            return record
+        }
+
+        guard frame.payload.count >= 2,
+              frame.payload[0] == 0x70,
+              frame.payload[1] == localIdentifier else {
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .unexpectedResponse,
+                durationMilliseconds: elapsed,
+                rawResponse: raw,
+                frame: frame
+            )
+            log("FRM_87 \(name): UNEXPECTED RESPONSE \(BMWKWPCodec.hex(frame.payload))")
+            return record
+        }
+
+        let values = BMWFRM87LampSnapshot.parse(
+            payload: frame.payload,
+            localIdentifier: localIdentifier
+        ) ?? []
+        let record = recordFRM87Service(
+            command: name,
+            requestHex: command,
+            localIdentifier: localIdentifier,
+            status: .positive,
+            durationMilliseconds: elapsed,
+            rawResponse: raw,
+            frame: frame,
+            values: values
+        )
+        if values.isEmpty {
+            log("FRM_87 \(name): VALID POSITIVE RESPONSE, CHANNEL LAYOUT NOT DECODED, \(elapsed) ms")
+            log("FRM_87 RAW PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
+        } else {
+            log("FRM_87 \(name): POSITIVE, \(values.count) channel values parsed, \(elapsed) ms")
+        }
+        return record
+    }
+
+    private func sendFRM87ControlRequest(
+        name: String,
+        request: [UInt8],
+        localIdentifier: UInt8,
+        positiveResponsePrefix: [UInt8]
+    ) async -> BMWFRM87ServiceRecord {
+        let command = BMWFRM87OutputControl.hexCommand(request)
+        guard frm87OutputControlVerified else {
+            let message = "ЗАБЛОКИРОВАНО: команда не отправлена. Кандидат HEX: \(command). Протокол управления FRM не подтверждён."
+            log("FRM_87 CONTROL \(name): \(message)")
+            return recordFRM87Service(
+                command: name,
+                requestHex: "",
+                localIdentifier: localIdentifier,
+                status: .blocked,
+                durationMilliseconds: 0,
+                rawResponse: message,
+                frame: nil
+            )
+        }
+        let startedAt = DispatchTime.now().uptimeNanoseconds
+
+        guard let raw = await sendELMCommand(
+            command,
+            timeoutNanoseconds: 3_000_000_000
+        ) else {
+            let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .timeout,
+                durationMilliseconds: elapsed,
+                rawResponse: "",
+                frame: nil
+            )
+            log("FRM_87 CONTROL \(name): TIMEOUT")
+            return record
+        }
+
+        let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
+        guard let frameBytes = extractKWPFrame(from: raw),
+              let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .malformed,
+                durationMilliseconds: elapsed,
+                rawResponse: raw,
+                frame: nil
+            )
+            log("FRM_87 CONTROL \(name): MALFORMED RESPONSE")
+            return record
+        }
+
+        guard BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw) else {
+            let record = recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .addressMismatch,
+                durationMilliseconds: elapsed,
+                rawResponse: raw,
+                frame: frame
+            )
+            log("FRM_87 CONTROL \(name): ADDRESS MISMATCH")
+            return record
+        }
+
+        let status: BMWECUProbeStatus
+        if let service = request.first,
+           let nrc = BMWFRM87OutputControl.negativeResponseCode(frame.payload, service: service) {
+            status = .negative
+            log("FRM_87 CONTROL \(name): NRC 0x\(String(format: "%02X", nrc))")
+        } else if frame.payload.starts(with: positiveResponsePrefix) {
+            status = .positive
+            log("FRM_87 CONTROL \(name): POSITIVE")
+        } else {
+            status = .unexpectedResponse
+            log("FRM_87 CONTROL \(name): UNEXPECTED \(BMWKWPCodec.hex(frame.payload))")
+        }
+
+        return recordFRM87Service(
+            command: name,
+            requestHex: command,
+            localIdentifier: localIdentifier,
+            status: status,
+            durationMilliseconds: elapsed,
+            rawResponse: raw,
+            frame: frame
+        )
+    }
+
+    /// Reads only FRM_87 ReportCurrentState records.
+    private func runFRM87StatusProbes() async {
+        let probes: [(name: String, localIdentifier: UInt8)] = [
+            ("STATUS_LAMPEN_DIGITAL", 0x02),
+            ("STATUS_LAMPEN_KURZSCHLUSS", 0x14),
+            ("STATUS_LAMPEN_KURZSCHLUSS_COUNTER", 0x16)
+        ]
+        for probe in probes {
+            _ = await readFRM87StatusProbe(
+                name: probe.name,
+                localIdentifier: probe.localIdentifier
+            )
+        }
+    }
+
+    private func setFRM87OutputSafetyLockout(_ locked: Bool) {
+        frm87OutputSafetyLockout = locked
+        UserDefaults.standard.set(locked, forKey: frm87SafetyLockoutKey)
+    }
+
+    func clearFRM87OutputSafetyLockoutAfterPowerCycle() {
+        guard !isConnected, !lightTestRunning else {
+            lastLampTestMessage = "Сначала отключи адаптер и дождись завершения теста."
+            return
+        }
+        setFRM87OutputSafetyLockout(false)
+        lastLampTestMessage = "Блокировка снята после подтверждённого отключения зажигания и адаптера."
+    }
+
+    func canRunFRM87Test(for function: LightFunction) -> Bool {
+        // Identification and a positive KWP reply do not verify actuator safety.
+        // This release intentionally exposes no output-control command.
+        guard frm87OutputControlVerified else { return false }
+        let channels = function.frm87LampChannelIDs
+        guard isConnected,
+              !lightTestRunning,
+              !obdTestRunning,
+              !frm87OutputSafetyLockout,
+              !channels.isEmpty,
+              channels.count <= 4,
+              Set(channels).count == channels.count,
+              channels.allSatisfy({ $0 < 32 }),
+              ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }),
+              frm87LampSnapshot.shortCircuitFlags != nil,
+              frm87LampSnapshot.digitalStates != nil else {
+            return false
+        }
+        return channels.allSatisfy { channel in
+            frm87LampSnapshot.shortCircuitFlag(for: channel) == 0 &&
+            (frm87LampSnapshot.digitalState(for: channel) == 0 ||
+             frm87LampSnapshot.digitalState(for: channel) == 1)
+        }
+    }
+
+    func performFRM87LampPulse(for function: LightFunction) async {
+        guard canRunFRM87Test(for: function) else {
+            lastLampTestMessage = "Тест заблокирован: протокол управления и структура статусов FRM_87 ещё не подтверждены."
+            return
+        }
+
+        lightTestRunning = true
+        defer { lightTestRunning = false }
+
+        let channels = function.frm87LampChannelIDs
+        let shortCircuitRecord = await readFRM87StatusProbe(
+            name: "STATUS_LAMPEN_KURZSCHLUSS_PRE_TEST",
+            localIdentifier: 0x14
+        )
+        guard shortCircuitRecord.status == .positive,
+              (shortCircuitRecord.parsedValueCount == 31 || shortCircuitRecord.parsedValueCount == 32),
+              frm87LampSnapshot.shortCircuitFlags != nil else {
+            lastLampTestMessage = "Тест отменён: FRM не вернул проверенный статус короткого замыкания."
+            return
+        }
+
+        let digitalRecord = await readFRM87StatusProbe(
+            name: "STATUS_LAMPEN_DIGITAL_PRE_TEST",
+            localIdentifier: 0x02
+        )
+        guard digitalRecord.status == .positive,
+              (digitalRecord.parsedValueCount == 31 || digitalRecord.parsedValueCount == 32),
+              frm87LampSnapshot.digitalStates != nil else {
+            lastLampTestMessage = "Тест отменён: не удалось проверить исходное состояние ламп."
+            return
+        }
+
+        let originalStates = channels.compactMap {
+            frm87LampSnapshot.digitalState(for: $0)
+        }
+        guard channels.allSatisfy({ frm87LampSnapshot.shortCircuitFlag(for: $0) == 0 }) else {
+            let affected = channels.filter {
+                frm87LampSnapshot.shortCircuitFlag(for: $0) != 0
+            }
+            .map { String(format: "0x%02X", $0) }
+            .joined(separator: ", ")
+            lastLampTestMessage = "Тест заблокирован: FRM сообщает о коротком замыкании на канале(ах) \(affected)."
+            return
+        }
+        guard originalStates.count == channels.count,
+              originalStates.allSatisfy({ $0 == 0 || $0 == 1 }) else {
+            lastLampTestMessage = "Тест отменён: исходное состояние одного из каналов не распознано."
+            return
+        }
+
+        var activationAttempted = false
+        var activationSuccess = true
+        for channel in channels {
+            activationAttempted = true
+            let request = BMWFRM87OutputControl.makeLampDigitalRequest(
+                channelID: channel,
+                enabled: true
+            )
+            let record = await sendFRM87ControlRequest(
+                name: "STEUERN_LAMPEN_DIGITAL_ON_\(String(format: "%02X", channel))",
+                request: request,
+                localIdentifier: 0x01,
+                positiveResponsePrefix: [0x70, 0x01]
+            )
+            if record.status != .positive {
+                activationSuccess = false
+                break
+            }
+        }
+
+        if activationSuccess {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+        }
+
+        var offSuccess = true
+        if activationAttempted {
+            for channel in channels {
+                let request = BMWFRM87OutputControl.makeLampDigitalRequest(
+                    channelID: channel,
+                    enabled: false
+                )
+                let record = await sendFRM87ControlRequest(
+                    name: "STEUERN_LAMPEN_DIGITAL_OFF_\(String(format: "%02X", channel))",
+                    request: request,
+                    localIdentifier: 0x01,
+                    positiveResponsePrefix: [0x70, 0x01]
+                )
+                if record.status != .positive {
+                    offSuccess = false
+                }
+            }
+
+            var releaseRecord = await sendFRM87ControlRequest(
+                name: "RETURN_CONTROL_TO_ECU",
+                request: BMWFRM87OutputControl.returnControlRequest,
+                localIdentifier: 0x01,
+                positiveResponsePrefix: [0x70, 0x01]
+            )
+            var releaseSuccess = releaseRecord.status == .positive
+            var sessionEndedByFallback = false
+
+            if !releaseSuccess {
+                releaseRecord = await sendFRM87ControlRequest(
+                    name: "RETURN_CONTROL_TO_ECU_RETRY",
+                    request: BMWFRM87OutputControl.returnControlRequest,
+                    localIdentifier: 0x01,
+                    positiveResponsePrefix: [0x70, 0x01]
+                )
+                releaseSuccess = releaseRecord.status == .positive
+            }
+
+            if !releaseSuccess {
+                let stopRecord = await sendFRM87ControlRequest(
+                    name: "STOP_DIAGNOSTIC_SESSION_FALLBACK",
+                    request: BMWFRM87OutputControl.stopDiagnosticSessionRequest,
+                    localIdentifier: 0xFF,
+                    positiveResponsePrefix: [0x60]
+                )
+                releaseSuccess = stopRecord.status == .positive
+                sessionEndedByFallback = releaseSuccess
+            }
+
+            guard releaseSuccess else {
+                setFRM87OutputSafetyLockout(true)
+                lastLampTestMessage = "КРИТИЧНО: не подтверждён возврат управления FRM. Новые тесты заблокированы. Выключи зажигание и отсоедини адаптер."
+                return
+            }
+
+            if sessionEndedByFallback {
+                setFRM87OutputSafetyLockout(true)
+                lastLampTestMessage = "Возврат управления не ответил; FRM принял STOP_DIAGNOSTIC_SESSION. Блокировка сохранена до выключения зажигания и отключения адаптера."
+                return
+            }
+
+            let afterRecord = await readFRM87StatusProbe(
+                name: "STATUS_LAMPEN_DIGITAL_AFTER_TEST",
+                localIdentifier: 0x02
+            )
+            let restored = afterRecord.status == .positive &&
+                (afterRecord.parsedValueCount == 31 || afterRecord.parsedValueCount == 32) &&
+                channels.enumerated().allSatisfy { index, channel in
+                    frm87LampSnapshot.digitalState(for: channel) == originalStates[index]
+                }
+
+            if activationSuccess && offSuccess && restored {
+                lastLampTestMessage = "FRM принял тест \(function.title): OFF и возврат управления подтверждены, исходное состояние восстановлено. Проверь лампу визуально."
+            } else if restored {
+                lastLampTestMessage = "Тест \(function.title) завершён и исходное состояние восстановлено, но не все ответы активации/выключения подтверждены."
+            } else {
+                setFRM87OutputSafetyLockout(true)
+                lastLampTestMessage = "ВНИМАНИЕ: состояние каналов после теста отличается от исходного или не считано. Новые тесты заблокированы."
+            }
+        }
+    }
+
+    func lampStatusSummary(for function: LightFunction) -> String? {
+        let channels = function.frm87LampChannelIDs
+        guard !channels.isEmpty else { return "Канал FRM_87 не сопоставлен" }
+        guard frm87LampSnapshot.digitalStates != nil else {
+            let latestDigitalRead = frm87ServiceRecords.last {
+                $0.localIdentifier == 0x02 && $0.command.hasPrefix("STATUS_")
+            }
+            if latestDigitalRead?.status == .positive {
+                return "Ответ FRM_87 получен · формат каналов не декодирован"
+            }
+            return "Статус FRM_87 ещё не считан"
+        }
+        let states = channels.compactMap {
+            frm87LampSnapshot.digitalState(for: $0)
+        }
+        guard states.count == channels.count,
+              states.allSatisfy({ $0 == 0 || $0 == 1 }) else {
+            return "Статус выхода не распознан"
+        }
+
+        let outputText: String
+        if states.allSatisfy({ $0 == 1 }) {
+            outputText = "Выход: ВКЛ"
+        } else if states.allSatisfy({ $0 == 0 }) {
+            outputText = "Выход: ВЫКЛ"
+        } else {
+            outputText = "Выход: ЧАСТИЧНО"
+        }
+
+        let shortCircuitValues = channels.compactMap {
+            frm87LampSnapshot.shortCircuitFlag(for: $0)
+        }
+        let shortCircuitText: String
+        if shortCircuitValues.count != channels.count {
+            shortCircuitText = "КЗ: не считано"
+        } else if shortCircuitValues.allSatisfy({ $0 == 0 }) {
+            shortCircuitText = "КЗ: НЕТ"
+        } else if shortCircuitValues.contains(1) {
+            shortCircuitText = "КЗ: ДА"
+        } else {
+            shortCircuitText = "КЗ: статус не распознан"
+        }
+
+        let counterValues = channels.compactMap {
+            frm87LampSnapshot.shortCircuitCounter(for: $0)
+        }
+        let counterText = counterValues.count == channels.count
+            ? " · счётчик КЗ: \(counterValues.max() ?? 0)"
+            : ""
+
+        return "\(outputText) · \(shortCircuitText)\(counterText)"
     }
 
     // MARK: - Logging
@@ -406,8 +1059,21 @@ final class BluetoothManager: NSObject, ObservableObject {
                 continue
             }
 
-            let expectedLength = 4 + Int(format & 0x3F)
-            guard expectedLength >= 5, bytes.count >= expectedLength else {
+            let shortPayloadLength = Int(format & 0x3F)
+            let expectedLength: Int
+
+            if shortPayloadLength > 0 {
+                expectedLength = 4 + shortPayloadLength
+            } else {
+                // Extended KWP frames carry the payload length after
+                // the two address bytes (byte index 3).
+                guard bytes.count >= 6, bytes[3] > 0 else {
+                    continue
+                }
+                expectedLength = 5 + Int(bytes[3])
+            }
+
+            guard expectedLength >= 6, bytes.count >= expectedLength else {
                 continue
             }
 
@@ -585,6 +1251,74 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             log("KWP CHECKSUM REJECTION TEST: PASSED")
 
+            // Regression fixture for the extended-length format observed
+            // in the E90 FRM_87 30 02 01 / 30 16 01 status responses.
+            let extendedPayload: [UInt8] = [0x70, 0x02] +
+                Array(repeating: 0x00, count: 97)
+            var extendedFrame: [UInt8] = [
+                0x80, 0xF1, 0x72, UInt8(extendedPayload.count)
+            ]
+            extendedFrame.append(contentsOf: extendedPayload)
+            extendedFrame.append(BMWKWPCodec.calculateChecksum(extendedFrame))
+
+            let extendedParsed = try BMWKWPCodec.parseFrame(extendedFrame)
+            guard extendedParsed.raw.count == 104,
+                  extendedParsed.payload.count == 99,
+                  extendedParsed.payload.starts(with: [0x70, 0x02]),
+                  BMWFRM1Diagnostic.isFRMAddressResponse(extendedParsed.raw) else {
+                log("KWP EXTENDED-LENGTH TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP EXTENDED-LENGTH TEST: PASSED")
+
+            // A valid checksum is not enough: the source/target must still
+            // identify the expected FRM at 0x72 and tester at 0xF1.
+            var wrongAddressFrame = extendedFrame
+            wrongAddressFrame[1] = 0x70
+            wrongAddressFrame[wrongAddressFrame.count - 1] =
+                BMWKWPCodec.calculateChecksum(Array(wrongAddressFrame.dropLast()))
+            guard (try? BMWKWPCodec.parseFrame(wrongAddressFrame)) != nil,
+                  !BMWFRM1Diagnostic.isFRMAddressResponse(wrongAddressFrame) else {
+                log("KWP ADDRESS REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP ADDRESS REJECTION TEST: PASSED")
+
+            let truncatedExtendedFrame = Array(extendedFrame.dropLast())
+            guard (try? BMWKWPCodec.parseFrame(truncatedExtendedFrame)) == nil else {
+                log("KWP TRUNCATED FRAME REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP TRUNCATED FRAME REJECTION TEST: PASSED")
+
+            var zeroLengthExtendedFrame: [UInt8] = [0x80, 0xF1, 0x72, 0x00, 0x00]
+            zeroLengthExtendedFrame.append(
+                BMWKWPCodec.calculateChecksum(zeroLengthExtendedFrame)
+            )
+            guard (try? BMWKWPCodec.parseFrame(zeroLengthExtendedFrame)) == nil else {
+                log("KWP ZERO-LENGTH EXTENDED REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP ZERO-LENGTH EXTENDED REJECTION TEST: PASSED")
+
+            var corruptedExtendedFrame = extendedFrame
+            corruptedExtendedFrame[corruptedExtendedFrame.count - 1] ^= 0x01
+            guard (try? BMWKWPCodec.parseFrame(corruptedExtendedFrame)) == nil else {
+                log("KWP EXTENDED CHECKSUM REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidChecksum
+            }
+            log("KWP EXTENDED CHECKSUM REJECTION TEST: PASSED")
+
+            let extendedStreamFixture = "BUS INIT: OK\r\n" +
+                BMWKWPCodec.hex(extendedFrame).replacingOccurrences(of: " ", with: "") +
+                "\r\n>"
+            guard let extractedExtended = extractKWPFrame(from: extendedStreamFixture),
+                  extractedExtended == extendedFrame else {
+                log("KWP EXTENDED STREAM EXTRACTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP EXTENDED STREAM EXTRACTION TEST: PASSED")
+
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
         } catch {
@@ -720,6 +1454,12 @@ final class BluetoothManager: NSObject, ObservableObject {
     }
 
     func disconnect() {
+        guard !lightTestRunning else {
+            lastLampTestMessage = "Отключение заблокировано до завершения теста и возврата управления FRM."
+            log("BLE disconnect blocked while FRM_87 output test is running")
+            return
+        }
+
         testTask?.cancel()
         testTask = nil
 
@@ -789,6 +1529,11 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         guard !obdTestRunning else {
             log("Диагностическая проверка уже выполняется")
+            return
+        }
+
+        guard !lightTestRunning else {
+            log("Тест лампы ещё выполняется; параллельная диагностика заблокирована")
             return
         }
 
@@ -920,6 +1665,9 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             // Этап 3. Установка диагностического заголовка.
 
+            self.ecuIdentificationRecords.removeAll()
+            self.frm87ServiceRecords.removeAll()
+            self.frm87LampSnapshot = .empty
             self.log("========== FRM1 IDENTIFICATION ==========")
             self.log("Предполагаемый адрес FRM: 0x72")
             self.log("Адрес тестера: 0xF1")
@@ -966,16 +1714,25 @@ final class BluetoothManager: NSObject, ObservableObject {
             self.stateText = "Ожидание ответа диагностического блока..."
 
             self.log("FRM TX: \(BMWFRMProbe.identificationCommand)")
+            let identificationStartedAt = DispatchTime.now().uptimeNanoseconds
 
             guard let response = await self.sendELMCommand(
                 BMWFRMProbe.identificationCommand,
                 timeoutNanoseconds: 5_000_000_000
             ) else {
-
+                let elapsed = Int((DispatchTime.now().uptimeNanoseconds - identificationStartedAt) / 1_000_000)
+                self.recordECUProbe(
+                    command: "1A80",
+                    option: 0x80,
+                    status: .timeout,
+                    durationMilliseconds: elapsed
+                )
                 self.log("FRM RX: тайм-аут")
                 self.stateText = "Ответ от FRM не получен"
                 return
             }
+
+            let identificationDuration = Int((DispatchTime.now().uptimeNanoseconds - identificationStartedAt) / 1_000_000)
 
             // Этап 5. Проверка полного KWP-кадра и чтение идентификаторов.
             // Все запросы ниже являются сервисами чтения (1A xx).
@@ -999,6 +1756,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 } else {
                     self.stateText = "Ответ получен, но KWP-кадр не распознан"
                 }
+                self.recordECUProbe(command: "1A80", option: 0x80, status: .malformed, durationMilliseconds: identificationDuration, rawResponse: response)
                 self.log("Корректный полный KWP-кадр не обнаружен.")
                 self.log("Проверены HEX-последовательности внутри смешанного ответа ELM.")
                 self.log("Сохрани весь журнал для анализа.")
@@ -1018,13 +1776,16 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             guard frame.target == BMWFRMProbe.testerAddress,
                   frame.source == BMWFRMProbe.targetAddress else {
+                self.recordECUProbe(command: "1A80", option: 0x80, status: .addressMismatch, durationMilliseconds: identificationDuration, rawResponse: response, frame: frame)
                 self.stateText = "Ответ получен от другого адреса"
                 self.log("Адрес ответа не совпал с ожидаемым.")
                 self.log("Ожидался источник 0x72 и получатель 0xF1.")
                 return
             }
 
-            guard frame.payload.starts(with: [0x5A, 0x80]) else {
+            guard BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw) else {
+                let status: BMWECUProbeStatus = frame.payload.starts(with: [0x7F, 0x1A]) ? .negative : .unexpectedResponse
+                self.recordECUProbe(command: "1A80", option: 0x80, status: status, durationMilliseconds: identificationDuration, rawResponse: response, frame: frame)
                 self.stateText = "ECU 0x72 ответил, но 1A 80 не подтверждён"
                 self.log("Ожидался положительный ответ 5A 80.")
                 if frame.payload.starts(with: [0x7F, 0x1A]) {
@@ -1033,6 +1794,18 @@ final class BluetoothManager: NSObject, ObservableObject {
                 return
             }
 
+            let primaryRecord = self.recordECUProbe(
+                command: "1A80",
+                option: 0x80,
+                status: .positive,
+                durationMilliseconds: identificationDuration,
+                rawResponse: response,
+                frame: frame,
+                identifier: Array(frame.payload.dropFirst(2))
+            )
+            if let candidate = primaryRecord.leadingBMWPartNumberCandidate {
+                self.log("1A 80 BMW PART NUMBER CANDIDATE: \(candidate)")
+            }
             self.log("POSITIVE IDENTIFICATION RESPONSE")
             self.log("Ответ соответствует запросу 1A 80.")
             self.stateText = "ECU 0x72 ответил. Чтение идентификаторов..."
@@ -1049,21 +1822,31 @@ final class BluetoothManager: NSObject, ObservableObject {
                 if Task.isCancelled { return }
 
                 self.log("IDENT TX: \(probe.command)")
+                let probeStartedAt = DispatchTime.now().uptimeNanoseconds
 
                 guard let raw = await self.sendELMCommand(
                     probe.command,
                     timeoutNanoseconds: 5_000_000_000
                 ) else {
+                    let elapsed = Int((DispatchTime.now().uptimeNanoseconds - probeStartedAt) / 1_000_000)
+                    self.recordECUProbe(
+                        command: probe.command,
+                        option: probe.expected,
+                        status: .timeout,
+                        durationMilliseconds: elapsed
+                    )
                     self.log("IDENT \(String(format: "%02X", probe.expected)) TIMEOUT")
                     continue
                 }
 
+                let probeDuration = Int((DispatchTime.now().uptimeNanoseconds - probeStartedAt) / 1_000_000)
                 let normalized = raw
                     .uppercased()
                     .filter { !$0.isWhitespace && $0 != ">" }
 
                 guard let probeBytes = self.extractKWPFrame(from: raw),
                       let probeFrame = try? BMWKWPCodec.parseFrame(probeBytes) else {
+                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .malformed, durationMilliseconds: probeDuration, rawResponse: raw)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): KWP FRAME INVALID")
                     self.log("IDENT RAW \(probe.command): \(raw)")
                     continue
@@ -1071,18 +1854,39 @@ final class BluetoothManager: NSObject, ObservableObject {
 
                 guard probeFrame.target == BMWFRMProbe.testerAddress,
                       probeFrame.source == BMWFRMProbe.targetAddress else {
+                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .addressMismatch, durationMilliseconds: probeDuration, rawResponse: raw, frame: probeFrame)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): ADDRESS MISMATCH")
                     self.log("IDENT FRAME: \(BMWKWPCodec.hex(probeFrame.raw))")
                     continue
                 }
 
-                guard probeFrame.payload.starts(with: [0x5A, probe.expected]) else {
+                guard BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    probeFrame.raw,
+                    option: probe.expected
+                ) else {
+                    let status: BMWECUProbeStatus = probeFrame.payload.starts(with: [0x7F, 0x1A]) ? .negative : .unexpectedResponse
+                    self.recordECUProbe(command: probe.command, option: probe.expected, status: status, durationMilliseconds: probeDuration, rawResponse: raw, frame: probeFrame)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): NO POSITIVE RESPONSE")
                     self.log("IDENT PAYLOAD: \(BMWKWPCodec.hex(probeFrame.payload))")
                     continue
                 }
 
                 let identifier = Array(probeFrame.payload.dropFirst(2))
+                let identificationRecord = self.recordECUProbe(
+                    command: probe.command,
+                    option: probe.expected,
+                    status: .positive,
+                    durationMilliseconds: probeDuration,
+                    rawResponse: raw,
+                    frame: probeFrame,
+                    identifier: identifier
+                )
+                if let partNumber = identificationRecord.decodedBMWManufacturerPartNumber {
+                    self.log("BMW MANUFACTURER HARDWARE NUMBER 1A \(String(format: "%02X", probe.expected)): \(partNumber)")
+                }
+                if identificationRecord.confirmsKnownBMWFRMPartNumber {
+                    self.log("FRM IDENTITY CONFIRMED: BMW OEM 61359128184 via repeated 1A 91 identifier")
+                }
                 let hex = BMWKWPCodec.hex(identifier)
                 let ascii = String(
                     identifier.map { byte in
@@ -1096,7 +1900,21 @@ final class BluetoothManager: NSObject, ObservableObject {
                 self.log("IDENT ASCII \(String(format: "%02X", probe.expected)): \(ascii)")
             }
 
-            self.stateText = "Идентификация ECU 0x72 завершена"
+            if self.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
+                await self.runFRM87StatusProbes()
+                let positiveStatusIdentifiers = Set(
+                    self.frm87ServiceRecords
+                        .filter { $0.status == .positive }
+                        .map { $0.localIdentifier }
+                )
+                if positiveStatusIdentifiers.isEmpty {
+                    self.stateText = "FRM_87 идентифицирован; ответы статусов не получены"
+                } else {
+                    self.stateText = "FRM_87 идентифицирован; получено ответов статусов: \(positiveStatusIdentifiers.count), формат каналов не декодирован"
+                }
+            } else {
+                self.stateText = "Идентификация ECU 0x72 завершена; тип блока не подтверждён"
+            }
             self.log("========== TEST FINISHED ==========")
         }
     }

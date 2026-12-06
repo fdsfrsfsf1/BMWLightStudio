@@ -7,26 +7,48 @@ enum BMWLightElement: String, CaseIterable, Identifiable {
     case angelEyes
     case lowBeam
     case highBeam
-    case fogLights
+    case daytimeRunningLights
+    case frontPositionLights
     case leftTurnSignal
     case rightTurnSignal
+    case hazardLights
+    case fogLights
+    case corneringLights
+    case headlightFlash
+    case rearPositionLights
+    case brakeLights
+    case thirdBrakeLight
+    case rearLeftTurnSignal
+    case rearRightTurnSignal
+    case rearHazardLights
+    case reverseLights
+    case rearFogLight
+    case licensePlateLight
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .angelEyes:
-            return "Ангельские глазки"
-        case .lowBeam:
-            return "Ближний свет"
-        case .highBeam:
-            return "Дальний свет"
-        case .fogLights:
-            return "Противотуманные фары"
-        case .leftTurnSignal:
-            return "Левый поворотник"
-        case .rightTurnSignal:
-            return "Правый поворотник"
+        case .angelEyes: return "Ангельские глазки"
+        case .lowBeam: return "Ближний свет"
+        case .highBeam: return "Дальний свет"
+        case .daytimeRunningLights: return "Дневные ходовые огни"
+        case .frontPositionLights: return "Передние габариты"
+        case .leftTurnSignal: return "Левый передний поворотник"
+        case .rightTurnSignal: return "Правый передний поворотник"
+        case .hazardLights: return "Аварийная сигнализация"
+        case .fogLights: return "Передние противотуманные фары"
+        case .corneringLights: return "Подсветка поворотов"
+        case .headlightFlash: return "Моргание дальним"
+        case .rearPositionLights: return "Задние габариты"
+        case .brakeLights: return "Стоп-сигналы"
+        case .thirdBrakeLight: return "Третий стоп-сигнал"
+        case .rearLeftTurnSignal: return "Левый задний поворотник"
+        case .rearRightTurnSignal: return "Правый задний поворотник"
+        case .rearHazardLights: return "Задняя аварийная сигнализация"
+        case .reverseLights: return "Фонари заднего хода"
+        case .rearFogLight: return "Задний противотуманный фонарь"
+        case .licensePlateLight: return "Подсветка номера"
         }
     }
 }

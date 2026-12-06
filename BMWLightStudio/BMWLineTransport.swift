@@ -83,29 +83,22 @@ enum BMWFRM1Diagnostic {
         }
 
         let format = frame[0]
-        let payloadLength = Int(format & 0x3F)
+        let addressMode = format & 0xC0
 
-        guard payloadLength > 0,
-              frame.count == 4 + payloadLength else {
+        // Accept both standard and extended-length KWP frames, but always
+        // require the shared parser to validate exact length and checksum.
+        guard (addressMode == 0x80 || addressMode == 0xC0),
+              let parsed = try? BMWKWPCodec.parseFrame(frame) else {
             return false
         }
 
-        let expectedChecksum = UInt8(
-            frame.dropLast().reduce(0) {
-                ($0 + Int($1)) & 0xFF
-            }
-        )
-
-        guard frame.last == expectedChecksum else {
-            return false
-        }
-
-        return frame[1] == testerAddress
-            && frame[2] == targetAddress
+        return parsed.target == testerAddress
+            && parsed.source == targetAddress
     }
 
     static func isPositiveIdentificationResponse(
-        _ frame: [UInt8]
+        _ frame: [UInt8],
+        option: UInt8 = 0x80
     ) -> Bool {
 
         guard isFRMAddressResponse(frame) else {
@@ -114,7 +107,230 @@ enum BMWFRM1Diagnostic {
 
         let payload = Array(frame[3..<(frame.count - 1)])
 
-        return payload.starts(with: [0x5A, 0x80])
+        // Positive response service must echo the exact requested option.
+        return payload.starts(with: [0x5A, option])
+    }
+}
+
+// MARK: - Structured BMW ECU identification payload
+
+/// Conservatively decodes only layouts observed in the captured E90 session.
+/// Unknown bytes remain available as raw HEX and never become a guessed part number.
+struct BMWECUIdentificationPayload {
+    let option: UInt8
+    let data: [UInt8]
+
+    var title: String {
+        switch option {
+        case 0x80: return "Данные идентификации ECU · 1A 80"
+        case 0x87: return "Аппаратный номер ECU · 1A 87"
+        case 0x89: return "Серийный номер ECU поставщика · 1A 89"
+        case 0x91: return "Аппаратный номер производителя · 1A 91"
+        default: return String(format: "Идентификатор 1A %02X", option)
+        }
+    }
+
+    var byteCount: Int { data.count }
+
+    var hex: String { data.map { String(format: "%02X", $0) }.joined(separator: " ") }
+
+    var printableASCII: String {
+        String(data.map { byte in
+            (0x20...0x7E).contains(byte) ? Character(UnicodeScalar(byte)) : "."
+        })
+    }
+
+    private func partNumber(from field: [UInt8]) -> String? {
+        guard field.count == 6,
+              field[0] == 0x00,
+              field[1] == 0x00,
+              field.dropFirst(2).allSatisfy({
+                  ($0 >> 4) <= 9 && ($0 & 0x0F) <= 9
+              }) else {
+            return nil
+        }
+        let digits = field.dropFirst(2)
+            .map { String(format: "%02X", $0) }
+            .joined()
+        let normalized = String(digits.drop(while: { $0 == "0" }))
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    /// The 1A 80 field is a candidate only; it is not sufficient on its own
+    /// to confirm the ECU family.
+    var leadingBMWPartNumberCandidate: String? {
+        guard option == 0x80 else { return nil }
+        return partNumber(from: Array(data.prefix(6)))
+    }
+
+    /// 1A 87 hardware number: decode only the captured three-group BCD layout.
+    var decodedECUHardwareNumber: String? {
+        guard option == 0x87, data.count == 18 else { return nil }
+        let groups = stride(from: 0, to: data.count, by: 6).map {
+            Array(data[$0..<($0 + 6)])
+        }
+        guard let first = groups.first,
+              groups.allSatisfy({ $0 == first }) else {
+            return nil
+        }
+        return partNumber(from: first)
+    }
+
+    /// Supplier serial is exposed only as printable ASCII; no numeric
+    /// interpretation is inferred from it.
+    var decodedSupplierSerial: String? {
+        guard option == 0x89,
+              !data.isEmpty,
+              data.allSatisfy({ (0x20...0x7E).contains($0) }) else {
+            return nil
+        }
+        return printableASCII
+    }
+
+    /// 1A 91 is accepted only when the same valid six-byte BCD field is
+    /// repeated exactly three times, as in the captured response.
+    var decodedBMWManufacturerPartNumber: String? {
+        guard option == 0x91, data.count == 18 else { return nil }
+        let groups = stride(from: 0, to: data.count, by: 6).map {
+            Array(data[$0..<($0 + 6)])
+        }
+        guard let first = groups.first,
+              groups.allSatisfy({ $0 == first }) else {
+            return nil
+        }
+        return partNumber(from: first)
+    }
+
+    var hasRecognizedPayloadStructure: Bool {
+        switch option {
+        case 0x80:
+            return leadingBMWPartNumberCandidate != nil
+        case 0x87:
+            return decodedECUHardwareNumber != nil
+        case 0x89:
+            return !data.isEmpty && data.allSatisfy { (0x20...0x7E).contains($0) }
+        case 0x91:
+            return decodedBMWManufacturerPartNumber != nil
+        default:
+            return false
+        }
+    }
+
+    var confirmsKnownBMWFRMPartNumber: Bool {
+        decodedBMWManufacturerPartNumber == "9128184"
+    }
+
+    static func parse(payload: [UInt8], option: UInt8) -> BMWECUIdentificationPayload? {
+        guard payload.count >= 2,
+              payload[0] == 0x5A,
+              payload[1] == option else {
+            return nil
+        }
+        return BMWECUIdentificationPayload(
+            option: option,
+            data: Array(payload.dropFirst(2))
+        )
+    }
+}
+
+// MARK: - FRM_87 lamp status snapshots
+
+/// Placeholder for future verified FRM_87 status decoding.
+/// Captured response layouts are not yet understood, so these values remain nil.
+struct BMWFRM87LampSnapshot {
+    var digitalStates: [UInt8]?
+    var shortCircuitFlags: [UInt8]?
+    var shortCircuitCounters: [UInt8]?
+
+    static let empty = BMWFRM87LampSnapshot(
+        digitalStates: nil,
+        shortCircuitFlags: nil,
+        shortCircuitCounters: nil
+    )
+
+    /// The captured E90 replies do not match a verified flat 31/32-byte
+    /// channel array: 0x02 returned indexed two-byte records, 0x14 a short
+    /// opaque payload, and 0x16 indexed one-byte pairs. Preserve these replies
+    /// as raw data until each SGBD layout is independently confirmed.
+    static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]? {
+        return nil
+    }
+
+    /// Deliberately does not populate status fields until the response schema
+    /// and channel indexing are verified against the exact FRM_87 SGBD.
+    mutating func update(localIdentifier: UInt8, values: [UInt8]) {
+        // Raw response bytes are retained in BMWFRM87ServiceRecord instead.
+    }
+
+    mutating func clear(localIdentifier: UInt8) {
+        switch localIdentifier {
+        case 0x02: digitalStates = nil
+        case 0x14: shortCircuitFlags = nil
+        case 0x16: shortCircuitCounters = nil
+        default: break
+        }
+    }
+
+    private func statusIndex(for channel: UInt8, valueCount: Int) -> Int? {
+        guard channel < 32 else { return nil }
+        if valueCount == 32 {
+            return Int(channel)
+        }
+        if valueCount == 31 {
+            guard channel != 0x0C else { return nil }
+            return Int(channel) - (channel > 0x0C ? 1 : 0)
+        }
+        return nil
+    }
+
+    func digitalState(for channel: UInt8) -> UInt8? {
+        guard let digitalStates,
+              let index = statusIndex(for: channel, valueCount: digitalStates.count) else {
+            return nil
+        }
+        return digitalStates[index]
+    }
+
+    func shortCircuitFlag(for channel: UInt8) -> UInt8? {
+        guard let shortCircuitFlags,
+              let index = statusIndex(for: channel, valueCount: shortCircuitFlags.count) else {
+            return nil
+        }
+        return shortCircuitFlags[index]
+    }
+
+    func shortCircuitCounter(for channel: UInt8) -> UInt8? {
+        guard let shortCircuitCounters,
+              let index = statusIndex(for: channel, valueCount: shortCircuitCounters.count) else {
+            return nil
+        }
+        return shortCircuitCounters[index]
+    }
+}
+
+// MARK: - FRM_87 short-term lamp output control
+
+/// Based on the FRM_87 SGBD job STEUERN_LAMPEN_DIGITAL:
+/// local identifier 0x01, ShortTermAdjustment 0x07,
+/// LampNrTexte channel followed by DigitalArgument (on=1, off=0).
+/// The caller must always send ReturnControlToECU after the short pulse.
+enum BMWFRM87OutputControl {
+    static func makeLampDigitalRequest(channelID: UInt8, enabled: Bool) -> [UInt8] {
+        [0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]
+    }
+
+    static let returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]
+    static let stopDiagnosticSessionRequest: [UInt8] = [0x20]
+
+    static func negativeResponseCode(_ payload: [UInt8], service: UInt8) -> UInt8? {
+        guard payload.count >= 3, payload[0] == 0x7F, payload[1] == service else {
+            return nil
+        }
+        return payload[2]
+    }
+
+    static func hexCommand(_ bytes: [UInt8]) -> String {
+        bytes.map { String(format: "%02X", $0) }.joined()
     }
 }
 

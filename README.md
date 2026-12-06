@@ -9,15 +9,67 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
   - Receive / notify characteristic `2AF0`
   - Transmit characteristic `2AF1`
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
-- Read-only diagnostic probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
-- KWP frame validation, address checks, checksum checks, and raw response logging.
+- Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
+- FRM_87 read-only status requests; raw positive responses are retained, but channel values are not decoded because the captured payload layouts are not yet verified.
+- All lamp output activation is hard-disabled. No actuator command is sent until the status record layouts and safe output/restore sequence are verified on the vehicle.
+- KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
+- Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
+- Live Control displays all 20 front/rear functions; mapped channel IDs are reference-only. Output tests and permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 9 rear functions.
-- Live light control and light-show execution remain locked until the ECU identity and each control command are independently verified on the vehicle.
+- Offline virtual panel and light-show editor cover all 20 light elements, support multiple lights per step, editable step durations, and saved scenarios with load/delete actions. These are visual simulations only and never send commands to the vehicle.
+- Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
+
+> Output tests are disabled for every vehicle, including the identified E90 FRM profile. ECU identity alone is not evidence that output commands or restore behavior are safe.
+
+## ECU hardware identification
+
+The read-only identification path preserves each response independently, including request option, response status, addresses, checksum result, raw KWP frame, and raw identifier bytes.
+
+The reference E90 identification sample used by this project includes a positive `1A 91` response whose 18 identifier bytes contain the same six-byte BCD group three times: `00 00 09 12 81 84`. The decoder accepts the BMW part number `9128184` only when all three groups are identical and every BCD nibble is valid. BMW OEM `61359128184` is catalogued as a Footwell Module / FRM for selected E90/E91 applications. The `1A 80` field is treated only as a candidate and cannot confirm the hardware identity by itself.
+
+An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` dated 19.10.2006; the FRM_87 reference documentation identifies that profile as FRM1. This is a strong profile match for the reference number, but it does not prove the module software version, vehicle coding, or compatibility with any output-control command. Unknown payloads remain raw HEX and are not guessed.
+
+## FRM_87 lamp-channel reference
+
+The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table for functions whose mapping is documented. Unmapped functions remain explicitly unmapped. These IDs are display/reference data only in this build. They are not sent to the vehicle.
+
+Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
+E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid=2551425#page=1
+
+### Read-only FRM_87 lamp status
+
+The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The current E90 capture returned different payload shapes for these identifiers: indexed two-byte records for `0x02`, a short opaque payload for `0x14`, and indexed one-byte pairs for `0x16`. Their semantic meaning and channel alignment have not been independently verified. The app stores the complete raw KWP frames and payloads, marks channel decoding as disabled, and does not infer lamp state, short-circuit state, or counter values from them.
+
+### Output control
+
+All output-control commands are disabled. The presence of an FRM hardware number and a positive status response is not enough to prove the actuator command format, the meaning of its arguments, or reliable restoration of the previous state. No lamp activation, OFF command, return-control request, coding, programming, or short-circuit reset is sent by this build.
 
 ## Safety boundary
 
-A positive KWP response from address `0x72` confirms that an ECU at that address responded. It does not, by itself, prove the ECU model or prove that a lighting-control command is safe. The app must not send unverified output-control or coding commands.
+A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. This build sends no output-control, return-control, coding, programming, or short-circuit-reset requests. The output-control code path has a hard runtime lock and remains unavailable until the status format, command semantics, and safe restoration sequence are independently verified on the exact module.
 
 ## Build
 
-The GitHub Actions workflow builds an unsigned ARM64 iOS IPA with a minimum deployment target of iOS 16.0. The unsigned IPA is not directly installable until it is signed for a device.
+The GitHub Actions workflow builds an unsigned ARM64 iOS IPA with a minimum deployment target of iOS 16.0. The unsigned IPA is not directly installable until it is signed for a device. A valid Apple signing certificate and a matching provisioning profile are required; building the IPA on GitHub Actions does not remove this requirement.
+
+
+## Signed installation without a local Mac
+
+The repository includes a separate GitHub Actions workflow, `Build signed iOS IPA`. It builds and signs the app on a hosted macOS runner, so a Mac is not required on the user's side.
+
+Before running it, add these values under GitHub repository **Settings → Secrets and variables → Actions**:
+
+- `APPLE_TEAM_ID`: the 10-character Apple Developer Team ID.
+- `IOS_CERTIFICATE_BASE64`: Base64 contents of the signing certificate exported as a `.p12` file.
+- `IOS_CERTIFICATE_PASSWORD`: password used when exporting that `.p12`.
+- `IOS_PROVISIONING_PROFILE_BASE64`: Base64 contents of the matching `.mobileprovision` profile.
+- `IOS_KEYCHAIN_PASSWORD`: a temporary password chosen for the workflow keychain.
+
+Then open **Actions → Build signed iOS IPA → Run workflow** and choose the matching export method:
+
+- `ad-hoc`: requires an Apple Distribution certificate and an Ad Hoc provisioning profile that includes the target iPhone's registered UDID.
+- `development`: requires an Apple Development certificate and a Development provisioning profile that includes the target iPhone.
+
+The certificate, profile, Team ID, bundle ID, and export method must match. The workflow checks the profile's Team ID and application identifier before archiving. Signing assets belong in GitHub Actions secrets, never in the repository.
+
+This workflow does not create an Apple signing identity or provisioning profile. Those must first be issued through an Apple Developer account. A successful unsigned build alone cannot be installed on an iPhone.

@@ -52,7 +52,8 @@ struct HomeView: View {
                             LightListView(
                                 title: "Передняя оптика",
                                 items: LightCatalog.front,
-                                manager: lightCommands
+                                manager: lightCommands,
+                                bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
@@ -66,7 +67,8 @@ struct HomeView: View {
                             LightListView(
                                 title: "Задняя оптика",
                                 items: LightCatalog.rear,
-                                manager: lightCommands
+                                manager: lightCommands,
+                                bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
@@ -77,27 +79,36 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
-                            PlaceholderView(
+                            LightListView(
                                 title: "Live Control",
-                                subtitle: "Ручное управление светом в реальном времени"
+                                items: LightCatalog.all,
+                                manager: lightCommands,
+                                bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
                                 title: "Live Control",
-                                detail: "Ручное управление",
+                                detail: "Чтение статусов FRM_87",
                                 symbol: "slider.horizontal.3"
                             )
                         }
 
                         NavigationLink {
-                            PlaceholderView(
-                                title: "Световые шоу",
-                                subtitle: "Сценарии будут доступны после проверки команд FRM"
+                            BMWLightPanelView()
+                        } label: {
+                            MenuTile(
+                                title: "Виртуальная панель",
+                                detail: "20 элементов · офлайн-режим",
+                                symbol: "lightbulb"
                             )
+                        }
+
+                        NavigationLink {
+                            LightShowEditorView()
                         } label: {
                             MenuTile(
                                 title: "Световые шоу",
-                                detail: "Сценарии освещения",
+                                detail: "Конструктор и предпросмотр · офлайн",
                                 symbol: "sparkles"
                             )
                         }
@@ -106,8 +117,8 @@ struct HomeView: View {
                     // MARK: Footer
 
                     Text(
-                        "BMWLightStudio · ECU 0x72. " +
-                        "Диагностика и управление находятся в разработке."
+                        "BMWLightStudio · FRM_87. " +
+                        "Идентификация и чтение FRM_87. Управление выходами заблокировано."
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -133,6 +144,13 @@ struct HomeView: View {
         }
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
             diagnostic.updateAdapterProfile(isReady: ready)
+        }
+        .onChange(of: bluetooth.ecuIdentificationRecords.count) { _ in
+            lightCommands.updateFRMVerification(
+                bluetooth.ecuIdentificationRecords.contains {
+                    $0.confirmsKnownBMWFRMPartNumber
+                }
+            )
         }
     }
 
@@ -181,6 +199,11 @@ struct HomeView: View {
             .buttonStyle(.bordered)
             .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
 
+            ShareLink(item: bluetooth.fullDiagnosticReport) {
+                Label("Поделиться отчётом", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.bordered)
+
             // MARK: Bluetooth Buttons
 
             HStack(spacing: 10) {
@@ -188,6 +211,7 @@ struct HomeView: View {
                     bluetooth.scan()
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled(bluetooth.lightTestRunning)
 
                 Button(
                     bluetooth.isConnected
@@ -202,8 +226,8 @@ struct HomeView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(
-                    !bluetooth.isConnected &&
-                    bluetooth.discoveredNames.isEmpty
+                    bluetooth.lightTestRunning ||
+                    (!bluetooth.isConnected && bluetooth.discoveredNames.isEmpty)
                 )
             }
 
@@ -284,9 +308,13 @@ struct HomeView: View {
                     )
 
                     Text(
-                        bluetooth.bmwGT1ProfileReady
-                        ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM1 ещё не проверена."
-                        : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды управления светом не отправляются."
+                        bluetooth.ecuIdentificationRecords.contains {
+                            $0.confirmsKnownBMWFRMPartNumber
+                        }
+                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Ответы статусов доступны только в сыром виде; расшифровка каналов и управление лампами заблокированы."
+                        : (bluetooth.bmwGT1ProfileReady
+                            ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM_87 ещё не подтверждена."
+                            : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды активации не отправляются.")
                     )
                     .font(.caption2)
                     .foregroundStyle(
@@ -410,6 +438,10 @@ struct LightListView: View {
     let items: [LightFunction]
 
     @ObservedObject var manager: LightCommandManager
+    @ObservedObject var bluetooth: BluetoothManager
+    @State private var showPulseConfirmation = false
+    @State private var showSafetyResetConfirmation = false
+    @State private var selectedFunction: LightFunction?
 
     var body: some View {
         List {
@@ -423,11 +455,19 @@ struct LightListView: View {
                             Text(item.subtitle)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+
+                            if let status = bluetooth.lampStatusSummary(for: item) {
+                                Text(status)
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
                         }
 
                         Spacer()
 
-                        if manager.canControl(item) {
+                        if bluetooth.lightTestRunning {
+                            ProgressView()
+                        } else if manager.canControl(item) {
                             Toggle(
                                 "",
                                 isOn: Binding(
@@ -443,6 +483,13 @@ struct LightListView: View {
                                 )
                             )
                             .labelsHidden()
+                        } else if bluetooth.canRunFRM87Test(for: item) {
+                            Button("Проверить") {
+                                selectedFunction = item
+                                showPulseConfirmation = true
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                         } else {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 14))
@@ -455,15 +502,28 @@ struct LightListView: View {
                 Text("Световые функции")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Управление временно заблокировано.")
+                    Text("Показаны состояния каналов FRM_87, если они доступны.")
 
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text(
-                        "После идентификации блока и проверки команд переключатели станут доступны."
-                    )
-                    .foregroundStyle(.secondary)
+                    Text("Активация ламп и постоянное управление заблокированы. Сначала нужно подтвердить структуру статусов и безопасный протокол возврата управления на автомобиле.")
+                        .foregroundStyle(.secondary)
+
+                    if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
+                        Text(bluetooth.lastLampTestMessage)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if bluetooth.frm87OutputSafetyLockout {
+                        Text("Блокировка безопасности активна. Выключи зажигание и отсоедини адаптер перед снятием блокировки.")
+                            .foregroundStyle(.red)
+                        Button("Снять блокировку после отключения питания") {
+                            showSafetyResetConfirmation = true
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(bluetooth.isConnected || bluetooth.lightTestRunning)
+                    }
                 }
             }
         }
@@ -473,6 +533,33 @@ struct LightListView: View {
         )
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Краткий тест FRM_87", isPresented: $showPulseConfirmation) {
+            Button("Отмена", role: .cancel) {
+                selectedFunction = nil
+            }
+            Button("Запустить тест", role: .destructive) {
+                if let function = selectedFunction {
+                    Task {
+                        await bluetooth.performFRM87LampPulse(for: function)
+                    }
+                }
+                selectedFunction = nil
+            }
+        } message: {
+            Text("Тесты исполнительных выходов в этой версии заблокированы. Команды активации не отправляются, пока структура ответов FRM и безопасный возврат управления не будут подтверждены.")
+        }
+        .confirmationDialog(
+            "Снятие блокировки безопасности",
+            isPresented: $showSafetyResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Подтверждаю: зажигание выключено, адаптер отключён", role: .destructive) {
+                bluetooth.clearFRM87OutputSafetyLockoutAfterPowerCycle()
+            }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Снимать блокировку можно только после выключения зажигания и физического отключения OBD-адаптера.")
+        }
     }
 }
 

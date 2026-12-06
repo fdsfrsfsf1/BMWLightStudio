@@ -18,18 +18,36 @@ final class LightCommandManager: ObservableObject {
         enabledIDs.contains(id)
     }
 
+    /// FRM hardware identity can be updated independently from output-command verification.
+    /// Identifying the module never unlocks actuator commands by itself.
+    func updateFRMVerification(_ verified: Bool) {
+        frmVerified = verified
+        enabledIDs.removeAll()
+        lastMessage = verified
+            ? "Аппаратный номер 9128184 соответствует профилю FRM_87 / FRM1. Команды управления ещё не проверены."
+            : "Ожидается подтверждение аппаратного номера FRM."
+    }
+
     func canControl(_ function: LightFunction) -> Bool {
-        frmVerified && commandsVerified
+        frmVerified && commandsVerified && !function.frm87LampChannelIDs.isEmpty
     }
 
     func setEnabled(_ enabled: Bool, for function: LightFunction) {
-        guard frmVerified && commandsVerified else {
-            lastMessage = "Управление заблокировано: FRM и команды ещё не проверены"
+        guard frmVerified else {
+            lastMessage = "Управление заблокировано: аппаратный номер FRM не подтверждён"
+            return
+        }
+        guard !function.frm87LampChannelIDs.isEmpty else {
+            lastMessage = "Для \(function.title) нет подтверждённой карты каналов FRM_87"
+            return
+        }
+        guard commandsVerified else {
+            lastMessage = "Профиль FRM_87 подтверждён, но команды активации не проверены"
             return
         }
 
-        // Intentionally no vehicle command is sent until a verified implementation exists.
-        lastMessage = "Команда для \(function.title) ещё не реализована"
+        // Permanent on/off toggles remain disabled; only the separate guarded pulse test exists.
+        lastMessage = "Постоянное управление для \(function.title) ещё не реализовано"
     }
 
     func reset() {

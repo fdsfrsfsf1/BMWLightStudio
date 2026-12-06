@@ -40,12 +40,21 @@ private struct BMWLightEditorStep: Identifiable {
             return "circle.circle"
         case .lowBeam:
             return "light.lowbeam"
-        case .highBeam:
+        case .highBeam, .daytimeRunningLights, .headlightFlash:
             return "light.highbeam"
-        case .fogLights:
-            return "light.fog"
-        case .leftTurnSignal, .rightTurnSignal:
+        case .frontPositionLights, .rearPositionLights, .licensePlateLight:
+            return "lightbulb"
+        case .leftTurnSignal, .rightTurnSignal, .rearLeftTurnSignal, .rearRightTurnSignal,
+             .hazardLights, .rearHazardLights:
             return "arrow.left.arrow.right"
+        case .fogLights, .rearFogLight:
+            return "light.fog"
+        case .corneringLights:
+            return "arrow.turn.up.left"
+        case .brakeLights, .thirdBrakeLight:
+            return "stoplight"
+        case .reverseLights:
+            return "arrow.down"
         }
     }
 
@@ -103,6 +112,8 @@ struct LightShowEditorView: View {
 
     @State private var scenarioName = ""
     @State private var showSaveAlert = false
+    @State private var scenarioPendingDeletion: UUID?
+    @State private var showDeleteScenarioConfirmation = false
     @State private var errorMessage: String?
     @State private var showError = false
 
@@ -152,6 +163,23 @@ struct LightShowEditorView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "Неизвестная ошибка")
+        }
+        .confirmationDialog(
+            "Удалить сохранённый сценарий?",
+            isPresented: $showDeleteScenarioConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Удалить", role: .destructive) {
+                if let id = scenarioPendingDeletion {
+                    library.delete(id: id)
+                }
+                scenarioPendingDeletion = nil
+            }
+            Button("Отмена", role: .cancel) {
+                scenarioPendingDeletion = nil
+            }
+        } message: {
+            Text("Сценарий будет удалён из памяти приложения.")
         }
     }
 
@@ -260,10 +288,39 @@ struct LightShowEditorView: View {
                     .font(.subheadline)
                     .lineLimit(2)
 
-                Text("\(step.durationMilliseconds) мс")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Menu {
+                    ForEach([100, 150, 200, 300, 500, 750, 1000, 1500, 2000], id: \.self) { duration in
+                        Button("\(duration) мс") {
+                            setDuration(duration, for: step)
+                        }
+                    }
+                } label: {
+                    Text("\(step.durationMilliseconds) мс · изменить")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .disabled(isPlaying)
             }
+
+            Menu {
+                ForEach(BMWLightElement.allCases) { element in
+                    Button {
+                        toggleElement(element, in: step)
+                    } label: {
+                        Label(
+                            element.title,
+                            systemImage: step.enabledLights.contains(element)
+                                ? "checkmark.circle.fill"
+                                : "circle"
+                        )
+                    }
+                }
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundStyle(.orange)
+                    .frame(width: 28, height: 32)
+            }
+            .disabled(isPlaying)
 
             Spacer(minLength: 4)
 
@@ -308,17 +365,21 @@ struct LightShowEditorView: View {
                 .tracking(1.5)
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Скорость")
+                Text("Длительность новых шагов")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
-                Picker("Скорость", selection: $speed) {
+                Picker("Длительность новых шагов", selection: $speed) {
                     ForEach(BMWLightEditorSpeed.allCases) { option in
                         Text(option.rawValue).tag(option)
                     }
                 }
                 .pickerStyle(.segmented)
                 .disabled(isPlaying)
+
+                Text("Для уже добавленных шагов длительность меняется отдельно в их строке.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
             Toggle("Повторять сценарий", isOn: $repeats)
@@ -374,6 +435,15 @@ struct LightShowEditorView: View {
                             Label("Загрузить", systemImage: "arrow.down.to.line")
                                 .font(.caption.bold())
                                 .foregroundStyle(.orange)
+                        }
+                        .disabled(isPlaying)
+
+                        Button(role: .destructive) {
+                            scenarioPendingDeletion = scenario.id
+                            showDeleteScenarioConfirmation = true
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.caption.bold())
                         }
                         .disabled(isPlaying)
                     }
@@ -440,6 +510,33 @@ struct LightShowEditorView: View {
                 durationMilliseconds: speed.durationMilliseconds
             )
         )
+    }
+
+    private func setDuration(
+        _ milliseconds: Int,
+        for step: BMWLightEditorStep
+    ) {
+        guard !isPlaying,
+              let index = steps.firstIndex(where: { $0.id == step.id }) else {
+            return
+        }
+        steps[index].durationMilliseconds = UInt64(milliseconds)
+    }
+
+    private func toggleElement(
+        _ element: BMWLightElement,
+        in step: BMWLightEditorStep
+    ) {
+        guard !isPlaying,
+              let index = steps.firstIndex(where: { $0.id == step.id }) else {
+            return
+        }
+
+        if steps[index].enabledLights.contains(element) {
+            steps[index].enabledLights.remove(element)
+        } else {
+            steps[index].enabledLights.insert(element)
+        }
     }
 
     private func removeStep(_ step: BMWLightEditorStep) {
@@ -511,7 +608,6 @@ struct LightShowEditorView: View {
         isPlaying = true
 
         let sequence = steps
-        let delay = speed.durationNanoseconds
         let shouldRepeat = repeats
 
         playbackTask = Task { @MainActor in
@@ -522,7 +618,9 @@ struct LightShowEditorView: View {
                     activeStepID = step.id
 
                     do {
-                        try await Task.sleep(nanoseconds: delay)
+                        try await Task.sleep(
+                            nanoseconds: step.durationMilliseconds * 1_000_000
+                        )
                     } catch {
                         return
                     }
@@ -552,12 +650,21 @@ struct LightShowEditorView: View {
             return "circle.circle"
         case .lowBeam:
             return "light.lowbeam"
-        case .highBeam:
+        case .highBeam, .daytimeRunningLights, .headlightFlash:
             return "light.highbeam"
-        case .fogLights:
-            return "light.fog"
-        case .leftTurnSignal, .rightTurnSignal:
+        case .frontPositionLights, .rearPositionLights, .licensePlateLight:
+            return "lightbulb"
+        case .leftTurnSignal, .rightTurnSignal, .rearLeftTurnSignal, .rearRightTurnSignal,
+             .hazardLights, .rearHazardLights:
             return "arrow.left.arrow.right"
+        case .fogLights, .rearFogLight:
+            return "light.fog"
+        case .corneringLights:
+            return "arrow.turn.up.left"
+        case .brakeLights, .thirdBrakeLight:
+            return "stoplight"
+        case .reverseLights:
+            return "arrow.down"
         }
     }
 }

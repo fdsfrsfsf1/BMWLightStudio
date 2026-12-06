@@ -8,7 +8,8 @@ struct BMWProtocolAssessmentView: View {
         BMWProtocolAssessment.evaluate(
             log: manager.obdLog,
             isBluetoothConnected: manager.isConnected,
-            isAdapterReady: manager.obdReady
+            isAdapterReady: manager.obdReady,
+            identificationRecords: manager.ecuIdentificationRecords
         )
     }
 
@@ -59,9 +60,116 @@ struct BMWProtocolAssessmentView: View {
                 details: assessment.frmDetails
             )
 
+            statusRow(
+                title: "Аппаратная идентификация FRM",
+                level: assessment.frmIdentity,
+                details: assessment.frmIdentityDetails
+            )
+
             Divider()
 
-            Text("Важно: ответ ECU 0x72 ещё не доказывает, что это FRM1. Для точной идентификации нужен аппаратный номер блока.")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Последние запросы ECU")
+                    .font(.subheadline.weight(.semibold))
+
+                if manager.ecuIdentificationRecords.isEmpty {
+                    Text("Запросы идентификации ещё не выполнялись.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(manager.ecuIdentificationRecords.indices.suffix(4), id: \.self) { index in
+                        let record = manager.ecuIdentificationRecords[index]
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(record.command)
+                                    .font(.caption.monospaced().weight(.semibold))
+                                Spacer()
+                                Text(record.status.rawValue)
+                                    .font(.caption2)
+                                    .foregroundColor(record.status == .positive ? .green : .secondary)
+                            }
+                            HStack {
+                                Text(record.durationMilliseconds.map { "Ответ: \($0) мс" } ?? "Время ответа: —")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                Spacer()
+                            }
+                            if let partNumber = record.decodedBMWManufacturerPartNumber {
+                                Text("BMW OEM: 6135\(partNumber)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                            if let hardwareNumber = record.decodedECUHardwareNumber {
+                                Text("HW: \(hardwareNumber)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                            if let serial = record.decodedSupplierSerial {
+                                Text("S/N: \(serial)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                            if !record.identifierHex.isEmpty {
+                                Text("HEX: \(record.identifierHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("FRM_87 · ответы статусов")
+                    .font(.subheadline.weight(.semibold))
+
+                if manager.frm87ServiceRecords.isEmpty {
+                    Text("Запросы статусов ещё не выполнялись.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(manager.frm87ServiceRecords.indices.suffix(3), id: \.self) { index in
+                        let record = manager.frm87ServiceRecords[index]
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(record.command)
+                                    .font(.caption.monospaced().weight(.semibold))
+                                Spacer()
+                                Text(record.status.rawValue)
+                                    .font(.caption2)
+                                    .foregroundColor(record.status == .positive ? .green : .secondary)
+                            }
+                            Text("REQ: \(record.requestHex.isEmpty ? "—" : record.requestHex)")
+                                .font(.caption2.monospaced())
+                                .foregroundColor(.secondary)
+                            if record.command.hasPrefix("STATUS_") {
+                                Text(record.parsedValueCount > 0
+                                     ? "\(record.parsedValueCount) значений декодировано · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")"
+                                     : "Ответ получен, формат не декодирован · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            } else {
+                                Text("Короткий тест / возврат управления · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            }
+                            if record.parsedValueCount == 0, !record.payloadHex.isEmpty {
+                                Text("RAW: \(record.payloadHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Text("Адрес 0x72 сам по себе не доказывает FRM. Номер 9128184 подтверждается только по проверенной структуре 1A 91; поколение, ПО и кодировка блока этим не определяются.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            Text("FRM контролирует электрические выходы и может отключить цепь при коротком замыкании. Перед любыми тестами активации нужно проверить проводку и нагрузку. Команды остаются заблокированы до проверки точного варианта блока и диагностических процедур.")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }

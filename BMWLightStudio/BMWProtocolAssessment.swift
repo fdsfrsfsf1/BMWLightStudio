@@ -10,14 +10,24 @@ struct BMWProtocolAssessment {
     let bluetooth: BMWEvidenceLevel
     let adapter: BMWEvidenceLevel
     let obd: BMWEvidenceLevel
+    // .confirmed here means a valid ECU 0x72 identification response,
+    // not proof of the ECU family or hardware variant.
     let frm: BMWEvidenceLevel
+    let frmIdentity: BMWEvidenceLevel
+    let frmIdentityDetails: String
     let adapterDetails: String
     let obdDetails: String
     let frmDetails: String
 
     var summary: String {
         if frm == .confirmed {
-            return "Получен и проверен KWP-ответ от ECU 0x72. Тип блока и номер детали требуют сверки."
+            if frmIdentity == .confirmed {
+                return "Ответ ECU 0x72 и аппаратный номер BMW FRM 9128184 подтверждены."
+            }
+            if frmIdentity == .detected {
+                return "ECU 0x72 ответил; найден кандидат номера BMW 9128184, требуется подтверждение по 1A 91."
+            }
+            return "Получен проверенный ответ ECU 0x72 на запрос 1A 80. Аппаратная идентификация FRM ещё не подтверждена."
         }
         if frm == .detected {
             return "KWP-ответ обнаружен, но тип блока ещё не установлен."
@@ -37,7 +47,8 @@ struct BMWProtocolAssessment {
     static func evaluate(
         log: [String],
         isBluetoothConnected: Bool,
-        isAdapterReady: Bool
+        isAdapterReady: Bool,
+        identificationRecords: [BMWECUIdentificationRecord] = []
     ) -> BMWProtocolAssessment {
         let text = log.joined(separator: "\n").uppercased()
 
@@ -61,25 +72,35 @@ struct BMWProtocolAssessment {
         let obd: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
 
-        // Нельзя подтверждать FRM только по строке "5A80":
-        // проверяем направление адресов, положительный ответ,
-        // целостность KWP и наличие полного кадра в журнале.
-        let addressesOK =
-            (text.contains("SOURCE: 72") && text.contains("TARGET: F1")) ||
-            text.contains("RESPONSE TARGET: F1 SOURCE: 72") ||
-            text.contains("FRM RX FRAME: 9F F1 72") ||
-            text.contains("KWP RX FRAME: 9F F1 72")
-        let positive =
-            text.contains("POSITIVE IDENTIFICATION RESPONSE") ||
-            text.contains("ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ 5A 80 ПОЛУЧЕН")
-        let checksumOK =
-            text.contains("KWP CHECKSUM: OK") || text.contains("CHECKSUM: OK")
-        let framePresent =
-            text.contains("FRM RX FRAME") || text.contains("KWP RX FRAME")
-
-        let confirmed = addressesOK && positive && checksumOK && framePresent
+        // ECU 0x72 evidence is derived from the validated probe record,
+        // not from log text. The record already carries the KWP checksum and addresses.
+        let hasAddressedECUFrame = identificationRecords.contains {
+            $0.command == "1A80" && $0.hasValidAddressedKWPFrame
+        }
+        let confirmed = identificationRecords.contains {
+            $0.confirmsECUAddressResponse
+        }
         let frm: BMWEvidenceLevel =
-            confirmed ? .confirmed : (framePresent ? .detected : .unavailable)
+            confirmed ? .confirmed : (hasAddressedECUFrame ? .detected : .unavailable)
+
+        let hasConfirmedFRMPartNumber = confirmed && identificationRecords.contains {
+            $0.confirmsKnownBMWFRMPartNumber
+        }
+        let hasFRMPartNumberCandidate = confirmed && identificationRecords.contains {
+            $0.leadingBMWPartNumberCandidate == "9128184"
+        }
+        let frmIdentity: BMWEvidenceLevel =
+            hasConfirmedFRMPartNumber ? .confirmed :
+            hasFRMPartNumberCandidate ? .detected : .unavailable
+
+        let frmIdentityDetails: String
+        if hasConfirmedFRMPartNumber {
+            frmIdentityDetails = "Ответ 1A 91 содержит три одинаковые корректные BCD-группы 9128184. Номер совпадает с BMW OEM 61359128184; в эталонной INPA-распечатке E90 этот номер указан для блока FRM_87 от 19.10.2006. Это соответствует профилю FRM1, но не подтверждает точную версию ПО, кодировку или поддержку команд управления."
+        } else if hasFRMPartNumberCandidate {
+            frmIdentityDetails = "Начальное поле ответа 1A 80 содержит возможный номер 9128184. Это только кандидат; требуется независимое совпадение повторяющихся групп в ответе 1A 91."
+        } else {
+            frmIdentityDetails = "Аппаратный номер FRM не подтверждён. Неизвестные байты идентификации сохранены без предположений о модели блока."
+        }
 
         let adapterDetails = adapter == .confirmed
             ? "Адаптер отвечает на команды ELM327; BLE-канал работает."
@@ -100,14 +121,17 @@ struct BMWProtocolAssessment {
 
         let frmDetails: String
         if confirmed {
-            frmDetails = "ECU по адресу 0x72 ответил на 1A 80 положительным 5A 80. Адреса 72/F1 совпали, KWP-контрольная сумма прошла проверку. Это подтверждает ответ блока, но не определяет его модель.\n" +
-                (identifiers.isEmpty
-                    ? "Дополнительные идентификаторы см. в журнале."
-                    : identifiers.joined(separator: "\n"))
-        } else if framePresent {
-            frmDetails = "KWP-кадр обнаружен, но не выполнены все условия подтверждения FRM. Проверь адреса, положительный ответ и checksum."
+            frmDetails = [
+                "Получен положительный ответ 1A 80 от ECU 0x72. KWP checksum и адреса target 0xF1 / source 0x72 подтверждены структурированной записью.",
+                frmIdentityDetails,
+                identifiers.isEmpty
+                    ? "Дополнительные идентификаторы см. в структурированном отчёте."
+                    : identifiers.joined(separator: "\n")
+            ].joined(separator: "\n")
+        } else if hasAddressedECUFrame {
+            frmDetails = "Получен корректный KWP-кадр с адресами target 0xF1 / source 0x72, но положительный ответ 1A 80 не подтверждён."
         } else {
-            frmDetails = "Проверенный ответ ECU 0x72 пока не найден в журнале."
+            frmDetails = "Проверенный ответ ECU 0x72 пока не получен."
         }
 
         return BMWProtocolAssessment(
@@ -115,6 +139,8 @@ struct BMWProtocolAssessment {
             adapter: adapter,
             obd: obd,
             frm: frm,
+            frmIdentity: frmIdentity,
+            frmIdentityDetails: frmIdentityDetails,
             adapterDetails: adapterDetails,
             obdDetails: obdDetails,
             frmDetails: frmDetails

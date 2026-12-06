@@ -7,6 +7,8 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
+assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
+report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 
 
 def parse_catalog(section: str):
@@ -38,18 +40,43 @@ assert len(ids) == len(set(ids)), "Light function identifiers must be globally u
 assert all(titles), "A light function has an empty title"
 assert len(titles) == len(set(titles)), "Light function titles must be globally unique"
 
-assert re.search(
-    r"func canControl\([^)]*\) -> Bool \{\s*(?:return\s+)?frmVerified && commandsVerified",
-    manager,
-), "UI controls must require both FRM and command verification"
+assert "frmVerified && commandsVerified && !function.frm87LampChannelIDs.isEmpty" in manager, (
+    "UI controls must require FRM, command verification, and a mapped FRM_87 channel"
+)
 
-assert re.search(
-    r"guard frmVerified && commandsVerified else",
-    manager,
-), "setEnabled must enforce both safety gates"
+assert "guard frmVerified else" in manager
+assert "guard !function.frm87LampChannelIDs.isEmpty else" in manager
+assert "guard commandsVerified else" in manager
 
 assert "commandsVerified = true" not in manager, (
     "Command verification must not be enabled without a verified implementation"
+)
+
+# FRM_87 LampNrTexte IDs are reference channel identifiers only.
+channel_groups = re.findall(r"frm87LampChannelIDs: \[(.*?)\]", models)
+channel_ids = [
+    int(value, 16)
+    for group in channel_groups
+    for value in re.findall(r"0x([0-9A-Fa-f]{2})", group)
+]
+assert channel_groups, "No FRM_87 channel mappings were added"
+assert all(0x00 <= channel_id <= 0x1F for channel_id in channel_ids)
+for mapping in (
+    'frm87LampChannelIDs: [0x02, 0x03]',
+    'frm87LampChannelIDs: [0x00, 0x01]',
+    'frm87LampChannelIDs: [0x08, 0x09, 0x0A, 0x0B]',
+    'frm87LampChannelIDs: [0x19, 0x1A]',
+    'frm87LampChannelIDs: [0x15]',
+):
+    assert mapping in models, f"Missing documented FRM_87 mapping: {mapping}"
+assert "frm87LampChannelIDs" not in next(
+    line for line in models.splitlines() if 'id: "front_daytime_running"' in line
+)
+assert "frm87LampChannelIDs" not in next(
+    line for line in models.splitlines() if 'id: "front_angel_eyes"' in line
+)
+assert "frm87LampChannelIDs" not in next(
+    line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
 print("PASS: 11 front + 9 rear light functions")
@@ -88,3 +115,328 @@ for forbidden_service in ("2E", "2F", "31", "34", "35", "36", "37"):
 print("PASS: ECU identification requests remain read-only")
 print("PASS: generic unverified K-Line transport remains disabled")
 
+assert re.search(
+    r"let addressMode = format & 0xC0\\s*//?[^\\n]*",
+    transport,
+) or "let addressMode = format & 0xC0" in transport, (
+    "FRM response validation must inspect the KWP address mode"
+)
+assert "(addressMode == 0x80 || addressMode == 0xC0)" in transport, (
+    "FRM response validation must reject unsupported KWP address modes"
+)
+
+print("PASS: FRM responses require a valid KWP address mode")
+assert "shortPayloadLength = Int(format & 0x3F)" in bluetooth
+assert "expectedLength = 5 + payloadLength" in bluetooth
+assert "KWP EXTENDED-LENGTH TEST: PASSED" in bluetooth
+assert "KWP EXTENDED STREAM EXTRACTION TEST: PASSED" in bluetooth
+assert "KWP ADDRESS REJECTION TEST: PASSED" in bluetooth
+assert "KWP TRUNCATED FRAME REJECTION TEST: PASSED" in bluetooth
+assert "KWP ZERO-LENGTH EXTENDED REJECTION TEST: PASSED" in bluetooth
+assert "expectedLength = 5 + Int(bytes[3])" in bluetooth
+assert "KWP EXTENDED CHECKSUM REJECTION TEST: PASSED" in bluetooth
+assert "VALID POSITIVE RESPONSE, CHANNEL LAYOUT NOT DECODED" in bluetooth
+assert "Расшифровка каналов: ОТКЛЮЧЕНА (формат FRM_87 не подтверждён)" in report
+assert "KWP frame HEX:" in report
+assert "Output testing is limited to the documented" not in (ROOT / "README.md").read_text(encoding="utf-8")
+assert "uses mapped IDs only inside" not in (ROOT / "README.md").read_text(encoding="utf-8")
+assert "These IDs are display/reference data only in this build. They are not sent to the vehicle." in (ROOT / "README.md").read_text(encoding="utf-8")
+assert "BMWKWPCodec.parseFrame(frame)" in transport
+print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
+
+# All positive identification responses must pass the shared frame/address/
+# checksum validator and echo the exact requested identification option.
+assert "guard isFRMAddressResponse(frame) else" in transport, (
+    "Positive identification must validate frame length, checksum, and ECU addresses"
+)
+assert "payload.starts(with: [0x5A, option])" in transport, (
+    "Positive identification must echo the exact requested option"
+)
+assert "BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw)" in bluetooth, (
+    "The initial 1A80 response must use the shared positive-response validator"
+)
+assert "option: probe.expected" in bluetooth, (
+    "Additional identification probes must validate their exact response option"
+)
+assert "frame.payload.starts(with: [0x5A, 0x80])" not in bluetooth
+assert "probeFrame.payload.starts(with: [0x5A, probe.expected])" not in bluetooth
+
+print("PASS: positive ECU identification validates exact echoed option and frame integrity")
+
+# ECU address response and BMW FRM hardware identity are separate evidence levels.
+transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+assert "struct BMWECUIdentificationPayload" in transport
+assert "option == 0x91, data.count == 18" in transport
+assert "groups.allSatisfy({ $0 == first })" in transport
+assert 'decodedBMWManufacturerPartNumber == "9128184"' in transport
+assert "decodedECUHardwareNumber" in transport
+assert "decodedSupplierSerial" in transport
+assert "identificationRecords: [BMWECUIdentificationRecord] = []" in assessment
+assert "hasConfirmedFRMPartNumber" in assessment
+assert "var hasValidAddressedKWPFrame: Bool" in bluetooth
+assert "var confirmsECUAddressResponse: Bool" in bluetooth
+assert "$0.confirmsECUAddressResponse" in assessment
+assert "hasAddressedECUFrame" in assessment
+assert "addressesOK" not in assessment
+assert "confirmsKnownBMWFRMPartNumber" in assessment
+assert "identificationRecords: ecuIdentificationRecords" in report
+assert "Аппаратная идентификация FRM: \\(frmIdentityStatus)" in report
+assert "record.decodedBMWManufacturerPartNumber" in report
+assert "record.decodedECUHardwareNumber" in report
+assert "record.decodedSupplierSerial" in report
+
+def decode_repeated_bcd_part_number(hex_payload):
+    data = bytes.fromhex(hex_payload)
+    if len(data) != 18:
+        return None
+    groups = [data[i:i + 6] for i in range(0, 18, 6)]
+    if not groups or any(group != groups[0] for group in groups):
+        return None
+    field = groups[0]
+    if field[:2] != b"\x00\x00" or any(
+        (byte >> 4) > 9 or (byte & 0x0F) > 9 for byte in field[2:]
+    ):
+        return None
+    number = "".join(f"{byte:02X}" for byte in field[2:]).lstrip("0")
+    return number or None
+
+assert decode_repeated_bcd_part_number("000009128184" * 3) == "9128184"
+assert decode_repeated_bcd_part_number("000006945342" * 3) == "6945342"
+assert decode_repeated_bcd_part_number("000009128184000009128184000009128185") is None
+assert decode_repeated_bcd_part_number("00000912818A" * 3) is None
+
+print("PASS: FRM hardware number requires three identical valid BCD groups in 1A 91")
+
+# FRM_87 status queries are ReportCurrentState reads only.
+assert "struct BMWFRM87LampSnapshot" in transport
+assert "static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]?" in transport
+status_parser = re.search(
+    r"static func parse\(payload: \[UInt8\], localIdentifier: UInt8\) -> \[UInt8\]\? \{(.*?)\n    \}",
+    transport,
+    re.DOTALL,
+)
+assert status_parser and "return nil" in status_parser.group(1), (
+    "Unverified FRM status payloads must remain raw and must not be decoded"
+)
+assert "mutating func clear(localIdentifier: UInt8)" in transport
+assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
+assert "Output activation stays hard-disabled" in bluetooth
+assert "guard frm87OutputControlVerified else { return false }" in bluetooth
+assert "private let frm87OutputControlVerified = false" in bluetooth
+assert 'guard frm87OutputControlVerified else {' in bluetooth
+assert 'ЗАБЛОКИРОВАНО: команда не отправлена.' in bluetooth
+assert 'requestHex: ""' in bluetooth
+assert 'status: .blocked' in bluetooth
+assert 'case blocked = "ЗАБЛОКИРОВАНО · КОМАНДА НЕ ОТПРАВЛЕНА"' in bluetooth
+assert 'Результат / примечание:' in report
+assert "STATUS_LAMPEN_DIGITAL" in bluetooth
+assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
+assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
+assert 'String(format: "30%02X01", localIdentifier)' in bluetooth
+assert "await self.runFRM87StatusProbes()" in bluetooth
+assert "self.frm87ServiceRecords.removeAll()" in bluetooth
+assert "self.frm87LampSnapshot = .empty" in bluetooth
+assert "BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw)" in bluetooth
+assert "frame.payload.starts(with: [0x7F, 0x30])" in bluetooth
+assert "@ObservedObject var bluetooth: BluetoothManager" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "Доступны статусы и краткие тесты каналов" not in home
+assert "Ответы статусов доступны только в сыром виде" in home
+assert "расшифровка каналов и управление лампами заблокированы" in home
+assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
+assert "LightShowEditorView()" in home
+
+light_elements = (ROOT / "BMWLightStudio/BMWLightCommand.swift").read_text(encoding="utf-8")
+element_block = re.search(r"enum BMWLightElement:[\s\S]*?^}", light_elements, re.MULTILINE)
+assert element_block, "Virtual light element catalog was not found"
+element_cases = re.findall(r"^    case ([A-Za-z0-9_]+)$", element_block.group(0), re.MULTILINE)
+assert len(element_cases) == 20, f"Expected 20 virtual light elements, found {len(element_cases)}"
+assert len(element_cases) == len(set(element_cases)), "Virtual light element IDs must be unique"
+assert "BMWLightPanelView()" in home
+assert "20 элементов · офлайн-режим" in home
+panel = (ROOT / "BMWLightStudio/BMWLightPanelView.swift").read_text(encoding="utf-8")
+assert "switch element" in panel
+assert ".licensePlateLight" in panel
+
+editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
+assert "private func toggleElement(" in editor
+assert "private func setDuration(" in editor
+assert "setDuration(duration, for: step)" in editor
+assert "100, 150, 200, 300, 500, 750, 1000, 1500, 2000" in editor
+assert "steps[index].enabledLights.insert(element)" in editor
+assert "steps[index].enabledLights.remove(element)" in editor
+assert "nanoseconds: step.durationMilliseconds * 1_000_000" in editor
+assert "let delay = speed.durationNanoseconds" not in editor
+
+assert "PlaceholderView(\n                                title: \"Световые шоу\"" not in home
+assert "Конструктор и предпросмотр · офлайн" in home
+assert "Поделиться отчётом" in home
+assert "updatedSnapshot.update(localIdentifier:" in bluetooth
+assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
+assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "FRM_87 · READ-ONLY STATUS" in report
+assert "Команды активации и сброса короткого замыкания сюда не включаются." in report
+assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "Блокировка безопасности:" in report
+assert "30%02X01" in bluetooth
+assert "300107" not in bluetooth
+assert "30 01 07" not in bluetooth
+assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
+assert "commandsVerified = false" in manager
+
+# The only FRM_87 actuation path is an explicit, short, guarded pulse.
+assert "enum BMWFRM87OutputControl" in transport
+assert "[0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]" in transport
+assert "returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]" in transport
+assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
+assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
+assert "private let frm87OutputControlVerified = false" in bluetooth
+assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "Команды активации ламп в этой версии не отправляются." in report
+
+assert "let requestHex: String" in bluetooth
+assert "requestHex: command" in bluetooth
+assert "Request HEX:" in report
+assert 'Text("REQ: \\(record.requestHex.isEmpty ? "—" : record.requestHex)")' in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "func performFRM87LampPulse(for function: LightFunction) async" in bluetooth
+assert "Тест лампы ещё выполняется; параллельная диагностика заблокирована" in bluetooth
+assert "BLE disconnect blocked while FRM_87 output test is running" in bluetooth
+assert "Task.sleep(nanoseconds: 2_000_000_000)" in bluetooth
+assert "setFRM87OutputSafetyLockout(true)" in bluetooth
+assert 'UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")' in bluetooth
+assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
+assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "bluetooth.performFRM87LampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'Button("Запустить тест", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "Тесты исполнительных выходов в этой версии заблокированы" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
+
+
+
+
+# Preserve each read-only ECU identification request as a structured result.
+assert "struct BMWECUIdentificationRecord" in bluetooth
+assert "identifierBytes: [UInt8]" in bluetooth
+assert "identificationRecord.confirmsKnownBMWFRMPartNumber" in bluetooth
+assert "guard status == .positive" in bluetooth
+assert "enum BMWECUProbeStatus" in bluetooth
+assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
+status_markers = {
+    ".positive": "status: .positive",
+    ".negative": "? .negative :",
+    ".timeout": "status: .timeout",
+    ".malformed": "status: .malformed",
+    ".addressMismatch": "status: .addressMismatch",
+    ".unexpectedResponse": ": .unexpectedResponse",
+}
+for status, marker in status_markers.items():
+    assert marker in bluetooth, f"ECU identification status {status} is not recorded"
+assert "recordECUProbe(" in bluetooth
+assert "================ РЕЗУЛЬТАТЫ ECU IDENTIFICATION =================" in report
+for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifierHex",
+              "record.targetAddress", "record.sourceAddress", "record.checksumValid"):
+    assert field in report, f"Diagnostic report omits structured field {field}"
+assert "Аппаратная идентификация FRM:" in report
+assert "FRM_87 LAMPNRTEXTE" in report
+assert "не являются подтверждёнными командами активации" in report
+
+print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
+
+protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "Последние запросы ECU" in protocol_view
+assert "manager.ecuIdentificationRecords" in protocol_view
+assert "record.status.rawValue" in protocol_view
+assert "durationMilliseconds: Int?" in bluetooth
+assert "let probeDuration = Int(" in bluetooth
+assert "record.durationMilliseconds" in report
+assert "record.durationMilliseconds" in protocol_view
+assert "record.identifierHex" in protocol_view
+assert "record.decodedBMWManufacturerPartNumber" in protocol_view
+assert "record.decodedECUHardwareNumber" in protocol_view
+assert "record.decodedSupplierSerial" in protocol_view
+assert "Аппаратная идентификация FRM" in protocol_view
+assert "identificationRecords: manager.ecuIdentificationRecords" in protocol_view
+assert "FRM контролирует электрические выходы" in protocol_view
+
+print("PASS: live protocol panel displays recent ECU identification results")
+
+signed_workflow = (ROOT / ".github/workflows/build-signed-ipa.yml").read_text(encoding="utf-8")
+for required_signing_setting in (
+    "workflow_dispatch:",
+    "APPLE_TEAM_ID",
+    "IOS_CERTIFICATE_BASE64",
+    "IOS_CERTIFICATE_PASSWORD",
+    "IOS_PROVISIONING_PROFILE_BASE64",
+    "IOS_KEYCHAIN_PASSWORD",
+    "CODE_SIGNING_REQUIRED=YES",
+    "PROVISIONING_PROFILE_SPECIFIER",
+    "ad-hoc",
+    "development",
+    "BMWLightStudio-signed.ipa",
+):
+    assert required_signing_setting in signed_workflow, (
+        f"Signed IPA workflow is missing {required_signing_setting}"
+    )
+assert "PROFILE_APP_ID" in signed_workflow and "Team ID does not match" in signed_workflow
+assert "Signed installation without a local Mac" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+print("PASS: signed IPA workflow validates Apple team, bundle ID, certificate, and profile")
+
+
+assert "static var all: [LightFunction]" in models
+assert "front + rear" in models
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "func updateFRMVerification(_ verified: Bool)" in manager
+assert "lightCommands.updateFRMVerification(" in home
+assert "$0.confirmsKnownBMWFRMPartNumber" in home
+assert "commandsVerified = false" in manager
+assert "title: \"Live Control\"" in home
+assert "items: LightCatalog.all" in home
+assert "manager: lightCommands" in home
+
+print("PASS: Live Control lists all 20 front and rear functions behind both safety gates")
+
+
+
+
+
+
+
+
+
+# The FRM_87 response bytes are retained as raw evidence only. A positive
+# transport-level reply must never be reported as decoded lamp/channel status.
+assert "let positiveStatusIdentifiers = Set(" in bluetooth
+assert "получено ответов статусов:" in bluetooth
+assert "формат каналов не декодирован" in bluetooth
+for misleading_status in (
+    "состояния, флаги КЗ и счётчики считаны",
+    "состояния и флаги КЗ считаны",
+    "статусы ламп доступны частично",
+):
+    assert misleading_status not in bluetooth, (
+        f"Unverified FRM_87 payload was presented as decoded: {misleading_status}"
+    )
+assert "Статусы и краткие тесты" not in home
+assert "Чтение статусов FRM_87" in home
+assert "Управление выходами заблокировано." in home
+
+project = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+assert project.count('INFOPLIST_KEY_CFBundleDisplayName = "BMW Light Studio"') == 2
+assert project.count("MARKETING_VERSION = 1.0") == 2
+assert project.count("CURRENT_PROJECT_VERSION = 1") == 2
+assert project.count("TARGETED_DEVICE_FAMILY = 1") == 2
+
+editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
+library = (ROOT / "BMWLightStudio/BMWLightShowLibrary.swift").read_text(encoding="utf-8")
+assert "showDeleteScenarioConfirmation" in editor
+assert "scenarioPendingDeletion = scenario.id" in editor
+assert "library.delete(id: id)" in editor
+assert "Button(\"Удалить\", role: .destructive)" in editor
+assert "func delete(id: UUID)" in library
+
+print("PASS: saved light-show scenarios can be deleted with explicit confirmation")
+
+print("PASS: positive FRM_87 replies are not misreported as decoded lamp states")
+print("PASS: app bundle has an iPhone-only display name and version metadata")
