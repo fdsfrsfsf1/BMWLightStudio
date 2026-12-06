@@ -142,7 +142,20 @@ assert "Output testing is limited to the documented" not in (ROOT / "README.md")
 assert "uses mapped IDs only inside" not in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "These IDs are display/reference data only in this build. They are not sent to the vehicle." in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "BMWKWPCodec.parseFrame(frame)" in transport
+formatter = (ROOT / "BMWLightStudio/BMWDiagnosticLogFormatter.swift").read_text(encoding="utf-8")
+assert "BMWKWPCodec.parseFrame(bytes)" in formatter, (
+    "The diagnostic analyzer must use the shared KWP frame validator"
+)
+assert "catch BMWKWPCodecError.invalidChecksum" in formatter
+assert "catch BMWKWPCodecError.invalidLength" in formatter
+assert "frame.payload[0] == 0x7F" in formatter, (
+    "Wrapped KWP negative responses must be decoded from the validated payload"
+)
+assert "BMWECUIdentificationPayload.parse" in formatter, (
+    "Positive ECU identification responses must use the conservative shared decoder"
+)
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
+print("PASS: diagnostic analyzer uses shared KWP validation and decodes wrapped negative/identification responses")
 
 # All positive identification responses must pass the shared frame/address/
 # checksum validator and echo the exact requested identification option.
