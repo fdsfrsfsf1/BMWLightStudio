@@ -54,6 +54,21 @@ A positive KWP response from address `0x72` confirms that an ECU at that address
 The GitHub Actions workflow builds an unsigned ARM64 iOS IPA with a minimum deployment target of iOS 16.0. The unsigned IPA is not directly installable until it is signed for a device. A valid Apple signing certificate and a matching provisioning profile are required; building the IPA on GitHub Actions does not remove this requirement.
 
 
+## Free iPhone installation from Windows
+
+A paid Apple Developer membership and a Mac are not required for a temporary test install. The repository's **Build unsigned iOS IPA** workflow creates the IPA; Sideloadly can sign it with a free Apple ID on a Windows PC.
+
+1. Open **Actions → Build unsigned iOS IPA** and select the latest successful run on `main`.
+2. Download the `BMWLightStudio-unsigned-ipa` artifact and extract the ZIP. Inside it, use `BMWLightStudio-unsigned.ipa`.
+3. On Windows, install the web versions of iTunes and iCloud from Apple (not the Microsoft Store versions), then install Sideloadly from [sideloadly.io](https://sideloadly.io/).
+4. Connect the iPhone by USB, unlock it, and accept **Trust This Computer** if prompted.
+5. Open Sideloadly, drag the IPA into the app, enter the Apple ID used for signing, and start the install.
+6. On iOS 16 or later, enable **Settings → Privacy & Security → Developer Mode**. If iOS asks you to trust the developer, use **Settings → General → VPN & Device Management**.
+
+**Free Apple ID limits:** the installed app is valid for 7 days and the free developer profile allows up to 3 sideloaded apps at once. Sideloadly's automatic refresh requires its PC daemon to be running and the iPhone to be reachable by USB or configured Wi-Fi sync. If the computer is off or the phone is not detected, refresh the app manually before the 7-day period ends.
+
+Official instructions: [Sideloadly FAQ](https://sideloadly.io/faq) · [AltStore Windows guide](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows).
+
 ## Signed installation without a local Mac
 
 The repository includes a separate GitHub Actions workflow, `Build signed iOS IPA`. It builds and signs the app on a hosted macOS runner, so a Mac is not required on the user's side.
