@@ -283,16 +283,19 @@ light_elements = (ROOT / "BMWLightStudio/BMWLightCommand.swift").read_text(encod
 element_block = re.search(r"enum BMWLightElement:[\s\S]*?^}", light_elements, re.MULTILINE)
 assert element_block, "Virtual light element catalog was not found"
 element_cases = re.findall(r"^    case ([A-Za-z0-9_]+)$", element_block.group(0), re.MULTILINE)
-assert len(element_cases) == 20, f"Expected 20 virtual light elements, found {len(element_cases)}"
+assert len(element_cases) == 21, f"Expected 21 virtual light elements, found {len(element_cases)}"
 assert len(element_cases) == len(set(element_cases)), "Virtual light element IDs must be unique"
 assert "BMWLightPanelView()" in home
-assert "20 элементов · офлайн-режим" in home
+assert "21 элемент · офлайн-режим" in home
 panel = (ROOT / "BMWLightStudio/BMWLightPanelView.swift").read_text(encoding="utf-8")
 assert "switch element" in panel
 assert ".licensePlateLight" in panel
+assert "case brakeForceDisplay" in light_elements
+assert "case .brakeLights, .thirdBrakeLight, .brakeForceDisplay" in panel
 
 editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
 assert "private func toggleElement(" in editor
+assert content.count("case .brakeLights, .thirdBrakeLight, .brakeForceDisplay") == 2
 assert "private func setDuration(" in editor
 assert "setDuration(duration, for: step)" in editor
 assert "100, 150, 200, 300, 500, 750, 1000, 1500, 2000" in editor
@@ -427,7 +430,7 @@ assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
 assert "manager: lightCommands" in home
 
-print("PASS: Live Control lists all 20 front and rear functions behind both safety gates")
+print("PASS: Live Control lists all 21 front and rear functions behind both safety gates")
 
 
 
