@@ -100,6 +100,7 @@ extension BluetoothManager {
                 Запрос: \(record.command)
                 Статус: \(record.status.rawValue)
                 Время: \(record.timestamp)
+                Время ответа адаптера: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
                 Адреса: target \(record.targetAddress.map { String(format: "%02X", $0) } ?? "—") / source \(record.sourceAddress.map { String(format: "%02X", $0) } ?? "—")
                 Контрольная сумма: \(record.checksumValid ? "ПРОВЕРЕНА" : "НЕ ПОДТВЕРЖДЕНА")
                 KWP HEX: \(record.rawFrameHex.isEmpty ? "нет корректного кадра" : record.rawFrameHex)
