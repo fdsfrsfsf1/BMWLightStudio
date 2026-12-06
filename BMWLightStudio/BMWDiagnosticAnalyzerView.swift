@@ -89,6 +89,8 @@ struct BMWDiagnosticAnalyzerView: View {
         let corruptedExtended = BMWDiagnosticResponseAnalyzer.analyze(
             "C0F172035A800001"
         )
+        let frmStatusStructuresValid =
+            BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()
 
         return [
             (
@@ -120,6 +122,12 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Повреждённая контрольная сумма extended KWP",
                 corruptedExtended.type == .checksumError,
                 "C0F172035A800001 · checksum намеренно изменена"
+            )
+,
+            (
+                "Структуры статусов FRM_87",
+                frmStatusStructuresValid,
+                "0x02: 32 × 2 байта · 0x14: RAW · 0x16: 35 × 1 байт"
             )
         ]
     }
