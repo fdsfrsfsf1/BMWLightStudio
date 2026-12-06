@@ -108,6 +108,8 @@ extension BluetoothManager {
                 Данные идентификатора HEX: \(record.identifierHex.isEmpty ? "нет" : record.identifierHex)
                 Данные идентификатора ASCII (только справочно): \(record.identifierASCII.isEmpty ? "нет" : record.identifierASCII)
                 Номер BMW: \(record.decodedBMWManufacturerPartNumber ?? record.leadingBMWPartNumberCandidate ?? "не распознан")
+                Аппаратный номер ECU (1A 87): \(record.decodedECUHardwareNumber ?? "не распознан")
+                Серийный номер поставщика (1A 89): \(record.decodedSupplierSerial ?? "не распознан")
                 Ответ адаптера: \(record.rawResponse.isEmpty ? "нет" : record.rawResponse)
                 """
             }.joined(separator: "\n\n")
