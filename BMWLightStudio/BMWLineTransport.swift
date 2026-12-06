@@ -233,6 +233,161 @@ struct BMWECUIdentificationPayload {
     }
 }
 
+// MARK: - FRM_87 raw indexed status evidence
+
+/// One indexed record from an FRM_87 status payload. The bytes are retained
+/// exactly as received; they are not interpreted as ON/OFF or fault values.
+struct BMWFRM87RawIndexedRecord: Identifiable {
+    let channelIndex: UInt8
+    let bytes: [UInt8]
+
+    var id: UInt8 { channelIndex }
+
+    var hex: String {
+        bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+    }
+}
+
+/// A structural description of a captured status payload. It deliberately
+/// separates verified record boundaries from the still-unknown byte meanings.
+struct BMWFRM87RawStatusEvidence {
+    let leadingByte: UInt8?
+    let indexedRecords: [BMWFRM87RawIndexedRecord]
+    let opaqueBytes: [UInt8]
+    let structureDescription: String
+
+    var indexedRecordsSummary: String {
+        indexedRecords.map {
+            String(format: "%02X: %@", $0.channelIndex, $0.hex)
+        }.joined(separator: " · ")
+    }
+
+    var opaqueBytesHex: String {
+        opaqueBytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+    }
+}
+
+enum BMWFRM87RawStatusDecoder {
+    static func decode(
+        payload: [UInt8],
+        localIdentifier: UInt8
+    ) -> BMWFRM87RawStatusEvidence? {
+        guard payload.count >= 2,
+              payload[0] == 0x70,
+              payload[1] == localIdentifier else {
+            return nil
+        }
+
+        guard payload.count >= 3 else {
+            return BMWFRM87RawStatusEvidence(
+                leadingByte: nil,
+                indexedRecords: [],
+                opaqueBytes: [],
+                structureDescription: "Положительный заголовок без дополнительных данных"
+            )
+        }
+
+        let leadingByte = payload[2]
+        let tail = Array(payload.dropFirst(3))
+
+        switch localIdentifier {
+        case 0x02:
+            // Captured payload: one leading byte, then 32 records of
+            // [index, raw-byte-1, raw-byte-2]. No meaning is assigned.
+            guard leadingByte == 0x01, tail.count == 32 * 3 else {
+                return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
+            }
+            let records = stride(from: 0, to: tail.count, by: 3).map { offset in
+                BMWFRM87RawIndexedRecord(
+                    channelIndex: tail[offset],
+                    bytes: Array(tail[(offset + 1)..<(offset + 3)])
+                )
+            }
+            guard records.map(\.channelIndex) == Array(UInt8(0)...UInt8(31)) else {
+                return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
+            }
+            return BMWFRM87RawStatusEvidence(
+                leadingByte: leadingByte,
+                indexedRecords: records,
+                opaqueBytes: [],
+                structureDescription: "32 индексированные записи по 2 байта; значения не расшифрованы"
+            )
+
+        case 0x16:
+            // Captured payload: one leading byte, then 35 records of
+            // [index, raw-byte]. The byte meaning remains unknown.
+            guard leadingByte == 0x01, tail.count == 35 * 2 else {
+                return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
+            }
+            let records = stride(from: 0, to: tail.count, by: 2).map { offset in
+                BMWFRM87RawIndexedRecord(
+                    channelIndex: tail[offset],
+                    bytes: [tail[offset + 1]]
+                )
+            }
+            guard records.map(\.channelIndex) == Array(UInt8(0)...UInt8(0x22)) else {
+                return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
+            }
+            return BMWFRM87RawStatusEvidence(
+                leadingByte: leadingByte,
+                indexedRecords: records,
+                opaqueBytes: [],
+                structureDescription: "35 индексированных записей по 1 байту; значения не расшифрованы"
+            )
+
+        default:
+            return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
+        }
+    }
+
+    /// Regression fixtures mirror the user's checksum-valid E90 captures.
+    /// They validate only record boundaries and exact raw bytes, not semantics.
+    static func capturedFixtureSelfTest() -> Bool {
+        var digitalPayload: [UInt8] = [0x70, 0x02, 0x01]
+        for index in UInt8(0)...UInt8(31) {
+            digitalPayload.append(index)
+            digitalPayload.append(contentsOf: index == 0x0D ? [0x11, 0xE4] : [0x00, 0x00])
+        }
+
+        var counterPayload: [UInt8] = [0x70, 0x16, 0x01]
+        for index in UInt8(0)...UInt8(0x22) {
+            counterPayload.append(contentsOf: [index, 0x00])
+        }
+
+        let shortCircuitPayload: [UInt8] = [
+            0x70, 0x14, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00
+        ]
+
+        guard let digital = decode(payload: digitalPayload, localIdentifier: 0x02),
+              digital.indexedRecords.count == 32,
+              digital.indexedRecords.first?.channelIndex == 0x00,
+              digital.indexedRecords.last?.channelIndex == 0x1F,
+              digital.indexedRecords.first(where: { $0.channelIndex == 0x0D })?.bytes == [0x11, 0xE4],
+              let counters = decode(payload: counterPayload, localIdentifier: 0x16),
+              counters.indexedRecords.count == 35,
+              counters.indexedRecords.last?.channelIndex == 0x22,
+              let shortCircuit = decode(payload: shortCircuitPayload, localIdentifier: 0x14),
+              shortCircuit.indexedRecords.isEmpty,
+              shortCircuit.opaqueBytes == [0x00, 0x00, 0x00, 0x00, 0x00] else {
+            return false
+        }
+
+        return decode(payload: digitalPayload, localIdentifier: 0x16) == nil
+    }
+
+    private static func opaqueEvidence(
+        leadingByte: UInt8,
+        bytes: [UInt8]
+    ) -> BMWFRM87RawStatusEvidence {
+        BMWFRM87RawStatusEvidence(
+            leadingByte: leadingByte,
+            indexedRecords: [],
+            opaqueBytes: bytes,
+            structureDescription: "Структура не подтверждена; данные сохранены как RAW"
+        )
+    }
+}
+
 // MARK: - FRM_87 lamp status snapshots
 
 /// Placeholder for future verified FRM_87 status decoding.
