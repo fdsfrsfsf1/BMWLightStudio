@@ -30,14 +30,14 @@ An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` da
 
 ## FRM_87 lamp-channel reference
 
-The catalog includes channel IDs from the FRM_87 `LampNrTexte` table for the functions whose mapping is documented. Unmapped functions remain explicitly unmapped. A channel ID is only a selector argument; it is not a complete command by itself. The app uses mapped IDs only inside the documented, short-term test request described below.
+The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table for functions whose mapping is documented. Unmapped functions remain explicitly unmapped. These IDs are display/reference data only in this build. They are not sent to the vehicle.
 
 Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid=2551425#page=1
 
 ### Read-only FRM_87 lamp status
 
-The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The current E90 capture returned different payload shapes for these identifiers: indexed two-byte records for `0x02`, a short opaque payload for `0x14`, and indexed one-byte pairs for `0x16`. Their semantic meaning and channel alignment have not been independently verified. The app therefore stores the complete raw KWP responses and does not infer lamp state, short-circuit state, or counter values from them.
+The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The current E90 capture returned different payload shapes for these identifiers: indexed two-byte records for `0x02`, a short opaque payload for `0x14`, and indexed one-byte pairs for `0x16`. Their semantic meaning and channel alignment have not been independently verified. The app stores the complete raw KWP frames and payloads, marks channel decoding as disabled, and does not infer lamp state, short-circuit state, or counter values from them.
 
 ### Output control
 
@@ -45,8 +45,8 @@ All output-control commands are disabled. The presence of an FRM hardware number
 
 ## Safety boundary
 
-A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. Output testing is limited to the documented FRM_87 short-term pulse with explicit user confirmation and a mandatory return-control sequence. Coding, programming, short-circuit reset, and long-term output control remain disabled.
+A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. This build sends no output-control, return-control, coding, programming, or short-circuit-reset requests. The output-control code path has a hard runtime lock and remains unavailable until the status format, command semantics, and safe restoration sequence are independently verified on the exact module.
 
 ## Build
 
-The GitHub Actions workflow builds an unsigned ARM64 iOS IPA with a minimum deployment target of iOS 16.0. The unsigned IPA is not directly installable until it is signed for a device.
+The GitHub Actions workflow builds an unsigned ARM64 iOS IPA with a minimum deployment target of iOS 16.0. The unsigned IPA is not directly installable until it is signed for a device. A valid Apple signing certificate and a matching provisioning profile are required; building the IPA on GitHub Actions does not remove this requirement.
