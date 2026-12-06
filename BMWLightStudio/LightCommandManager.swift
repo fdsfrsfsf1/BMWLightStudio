@@ -29,12 +29,20 @@ final class LightCommandManager: ObservableObject {
     }
 
     func canControl(_ function: LightFunction) -> Bool {
-        frmVerified && commandsVerified
+        frmVerified && commandsVerified && !function.frm87LampChannelIDs.isEmpty
     }
 
     func setEnabled(_ enabled: Bool, for function: LightFunction) {
-        guard frmVerified && commandsVerified else {
-            lastMessage = "Управление заблокировано: FRM и команды ещё не проверены"
+        guard frmVerified else {
+            lastMessage = "Управление заблокировано: аппаратный номер FRM не подтверждён"
+            return
+        }
+        guard !function.frm87LampChannelIDs.isEmpty else {
+            lastMessage = "Для \(function.title) нет подтверждённой карты каналов FRM_87"
+            return
+        }
+        guard commandsVerified else {
+            lastMessage = "Профиль FRM_87 подтверждён, но команды активации не проверены"
             return
         }
 
