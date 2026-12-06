@@ -50,7 +50,7 @@ The FRM_87 SGBD documents `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local id
 
 1. Require the exact FRM hardware number `9128184` and parsed 32-channel status records.
 2. Re-read the selected channels' short-circuit flags and current digital states; refuse the test if any flag is non-zero or a value is unknown.
-3. Send the documented short-term ON request for each mapped channel.
+3. Send the documented short-term ON request for each mapped channel. Keep the app in the foreground and the adapter connected until OFF and return-control are complete.
 4. Send explicit OFF requests, then `30 01 00` (`ReturnControlToECU`).
 5. If return-control is not acknowledged, retry it and then try `0x20` (`StopDiagnosticSession`). If either return-control attempt fails, the app tries `0x20` (`StopDiagnosticSession`) as a fallback and immediately persists a safety lockout, even if the fallback is accepted. A failed release also persists the lockout. It can only be cleared after the user disconnects the adapter, switches the ignition off, and explicitly acknowledges the power cycle.
 6. Re-read the digital states and compare them with the pre-test state.
