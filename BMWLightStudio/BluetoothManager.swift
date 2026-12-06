@@ -203,6 +203,30 @@ struct BMWKLineResponse {
     }
 }
 
+// MARK: - Structured ECU identification results
+
+enum BMWECUProbeStatus: String {
+    case positive = "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ"
+    case negative = "ОТРИЦАТЕЛЬНЫЙ ОТВЕТ ECU"
+    case timeout = "ТАЙМ-АУТ / НЕТ ОТВЕТА"
+    case malformed = "НЕКОРРЕКТНЫЙ KWP-КАДР"
+    case addressMismatch = "НЕСОВПАДЕНИЕ АДРЕСОВ"
+    case unexpectedResponse = "НЕОЖИДАННЫЙ ОТВЕТ"
+}
+
+struct BMWECUIdentificationRecord {
+    let command: String
+    let status: BMWECUProbeStatus
+    let timestamp: String
+    let rawResponse: String
+    let rawFrameHex: String
+    let identifierHex: String
+    let identifierASCII: String
+    let targetAddress: UInt8?
+    let sourceAddress: UInt8?
+    let checksumValid: Bool
+}
+
 // MARK: - Bluetooth Manager
 
 final class BluetoothManager: NSObject, ObservableObject {
@@ -216,6 +240,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var obdReady = false
     @Published private(set) var obdLog: [String] = []
     @Published private(set) var obdTestRunning = false
+    @Published private(set) var ecuIdentificationRecords: [BMWECUIdentificationRecord] = []
 
     @Published private(set) var selectedBMWProtocol =
         "BMW GT1 / KWP Fast Init"
@@ -253,6 +278,33 @@ final class BluetoothManager: NSObject, ObservableObject {
     override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    private func recordECUProbe(
+        command: String,
+        status: BMWECUProbeStatus,
+        rawResponse: String = "",
+        frame: BMWKWPFrame? = nil,
+        identifier: [UInt8] = []
+    ) {
+        let record = BMWECUIdentificationRecord(
+            command: command,
+            status: status,
+            timestamp: timestamp(),
+            rawResponse: rawResponse.trimmingCharacters(in: .whitespacesAndNewlines),
+            rawFrameHex: frame.map { BMWKWPCodec.hex($0.raw) } ?? "",
+            identifierHex: BMWKWPCodec.hex(identifier),
+            identifierASCII: String(identifier.map {
+                (32...126).contains($0) ? Character(UnicodeScalar($0)) : "."
+            }),
+            targetAddress: frame?.target,
+            sourceAddress: frame?.source,
+            checksumValid: frame != nil
+        )
+        ecuIdentificationRecords.append(record)
+        if ecuIdentificationRecords.count > 20 {
+            ecuIdentificationRecords.removeFirst(ecuIdentificationRecords.count - 20)
+        }
     }
 
     // MARK: - Logging
@@ -920,6 +972,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             // Этап 3. Установка диагностического заголовка.
 
+            self.ecuIdentificationRecords.removeAll()
             self.log("========== FRM1 IDENTIFICATION ==========")
             self.log("Предполагаемый адрес FRM: 0x72")
             self.log("Адрес тестера: 0xF1")
@@ -972,6 +1025,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 timeoutNanoseconds: 5_000_000_000
             ) else {
 
+                self.recordECUProbe(command: "1A80", status: .timeout)
                 self.log("FRM RX: тайм-аут")
                 self.stateText = "Ответ от FRM не получен"
                 return
@@ -999,6 +1053,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 } else {
                     self.stateText = "Ответ получен, но KWP-кадр не распознан"
                 }
+                self.recordECUProbe(command: "1A80", status: .malformed, rawResponse: response)
                 self.log("Корректный полный KWP-кадр не обнаружен.")
                 self.log("Проверены HEX-последовательности внутри смешанного ответа ELM.")
                 self.log("Сохрани весь журнал для анализа.")
@@ -1018,6 +1073,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             guard frame.target == BMWFRMProbe.testerAddress,
                   frame.source == BMWFRMProbe.targetAddress else {
+                self.recordECUProbe(command: "1A80", status: .addressMismatch, rawResponse: response, frame: frame)
                 self.stateText = "Ответ получен от другого адреса"
                 self.log("Адрес ответа не совпал с ожидаемым.")
                 self.log("Ожидался источник 0x72 и получатель 0xF1.")
@@ -1025,6 +1081,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
 
             guard BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw) else {
+                let status: BMWECUProbeStatus = frame.payload.starts(with: [0x7F, 0x1A]) ? .negative : .unexpectedResponse
+                self.recordECUProbe(command: "1A80", status: status, rawResponse: response, frame: frame)
                 self.stateText = "ECU 0x72 ответил, но 1A 80 не подтверждён"
                 self.log("Ожидался положительный ответ 5A 80.")
                 if frame.payload.starts(with: [0x7F, 0x1A]) {
@@ -1033,6 +1091,13 @@ final class BluetoothManager: NSObject, ObservableObject {
                 return
             }
 
+            self.recordECUProbe(
+                command: "1A80",
+                status: .positive,
+                rawResponse: response,
+                frame: frame,
+                identifier: Array(frame.payload.dropFirst(2))
+            )
             self.log("POSITIVE IDENTIFICATION RESPONSE")
             self.log("Ответ соответствует запросу 1A 80.")
             self.stateText = "ECU 0x72 ответил. Чтение идентификаторов..."
@@ -1054,6 +1119,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                     probe.command,
                     timeoutNanoseconds: 5_000_000_000
                 ) else {
+                    self.recordECUProbe(command: probe.command, status: .timeout)
                     self.log("IDENT \(String(format: "%02X", probe.expected)) TIMEOUT")
                     continue
                 }
@@ -1064,6 +1130,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
                 guard let probeBytes = self.extractKWPFrame(from: raw),
                       let probeFrame = try? BMWKWPCodec.parseFrame(probeBytes) else {
+                    self.recordECUProbe(command: probe.command, status: .malformed, rawResponse: raw)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): KWP FRAME INVALID")
                     self.log("IDENT RAW \(probe.command): \(raw)")
                     continue
@@ -1071,6 +1138,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
                 guard probeFrame.target == BMWFRMProbe.testerAddress,
                       probeFrame.source == BMWFRMProbe.targetAddress else {
+                    self.recordECUProbe(command: probe.command, status: .addressMismatch, rawResponse: raw, frame: probeFrame)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): ADDRESS MISMATCH")
                     self.log("IDENT FRAME: \(BMWKWPCodec.hex(probeFrame.raw))")
                     continue
@@ -1080,12 +1148,21 @@ final class BluetoothManager: NSObject, ObservableObject {
                     probeFrame.raw,
                     option: probe.expected
                 ) else {
+                    let status: BMWECUProbeStatus = probeFrame.payload.starts(with: [0x7F, 0x1A]) ? .negative : .unexpectedResponse
+                    self.recordECUProbe(command: probe.command, status: status, rawResponse: raw, frame: probeFrame)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): NO POSITIVE RESPONSE")
                     self.log("IDENT PAYLOAD: \(BMWKWPCodec.hex(probeFrame.payload))")
                     continue
                 }
 
                 let identifier = Array(probeFrame.payload.dropFirst(2))
+                self.recordECUProbe(
+                    command: probe.command,
+                    status: .positive,
+                    rawResponse: raw,
+                    frame: probeFrame,
+                    identifier: identifier
+                )
                 let hex = BMWKWPCodec.hex(identifier)
                 let ascii = String(
                     identifier.map { byte in
