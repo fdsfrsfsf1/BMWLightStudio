@@ -14,9 +14,9 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
 - All lamp output activation is hard-disabled. No actuator command is sent until the status record layouts and safe output/restore sequence are verified on the vehicle.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
-- Live Control displays all 20 front/rear functions; mapped channel IDs are reference-only. Output tests and permanent toggles remain locked.
-- Lighting catalog: 11 front functions and 9 rear functions.
-- Offline virtual panel and light-show editor cover all 20 light elements, support multiple lights per step, editable step durations, and saved scenarios with load/delete actions. These are visual simulations only and never send commands to the vehicle.
+- Live Control displays all 21 front/rear functions; mapped channel IDs are reference-only. Output tests and permanent toggles remain locked.
+- Lighting catalog: 11 front functions and 10 rear functions.
+- Offline virtual panel and light-show editor cover all 21 light elements, support multiple lights per step, editable step durations, and saved scenarios with load/delete actions. These are visual simulations only and never send commands to the vehicle.
 - Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
 
 > Output tests are disabled for every vehicle, including the identified E90 FRM profile. ECU identity alone is not evidence that output commands or restore behavior are safe.

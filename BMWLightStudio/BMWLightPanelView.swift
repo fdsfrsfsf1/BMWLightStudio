@@ -173,7 +173,7 @@ struct BMWLightPanelView: View {
             return "light.fog"
         case .corneringLights:
             return "arrow.turn.up.left"
-        case .brakeLights, .thirdBrakeLight:
+        case .brakeLights, .thirdBrakeLight, .brakeForceDisplay:
             return "stoplight"
         case .reverseLights:
             return "arrow.down"

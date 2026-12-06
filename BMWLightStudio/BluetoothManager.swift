@@ -1092,66 +1092,19 @@ final class BluetoothManager: NSObject, ObservableObject {
     // MARK: - Diagnostic response analyzer
 
     private func appendAnalyzedDiagnosticResponse(_ response: String) {
-
-        let normalized = response
-            .uppercased()
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let compact = normalized
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "\r", with: "")
-            .replacingOccurrences(of: "\n", with: "")
-            .replacingOccurrences(of: ">", with: "")
-
-        let label: String
-        let explanation: String
-
-        // Сначала ищем KWP-кадр внутри полного ответа.
-        // ELM может добавить BUS INIT / OK перед HEX-кадром.
-        if let frameBytes = extractKWPFrame(from: response),
-           let frame = try? BMWKWPCodec.parseFrame(frameBytes) {
-
-            label = "KWP FRAME"
-            explanation = String(
-                format: "Корректный KWP-кадр: %d байт, target %02X, source %02X, checksum OK",
-                frame.raw.count,
-                frame.target,
-                frame.source
-            )
-
-        } else if compact.isEmpty {
-            label = "EMPTY"
-            explanation = "Пустой ответ"
-
-        } else if [
-            "ELM327",
-            "VLINKER",
-            "OK",
-            "SEARCHING...",
-            "NODATA",
-            "UNABLETOCONNECT",
-            "STOPPED",
-            "CANERROR",
-            "BUSERROR",
-            "BUFFERFULL"
-        ].contains(where: { compact.contains($0) }) || compact == "?" {
-
-            label = "ADAPTER"
-            explanation = "Сообщение или статус адаптера"
-
-        } else if compact.hasPrefix("41") || compact.hasPrefix("7F") {
-
-            label = "DIAGNOSTIC"
-            explanation = "Диагностический ответ. Требуется определить источник"
-
+        // ELM may prepend BUS INIT / OK to a valid KWP frame. Extract the
+        // frame first, then pass only its bytes to the shared analyzer.
+        // This keeps the live log and the dedicated analyzer on one parser.
+        let candidate: String
+        if let frameBytes = extractKWPFrame(from: response) {
+            candidate = BMWKWPCodec.hex(frameBytes)
         } else {
-
-            label = "UNKNOWN"
-            explanation = "Тип ответа не определён"
+            candidate = response
         }
 
-        log("[\(label)] \(normalized)")
-        log(explanation)
+        let analysis = BMWDiagnosticResponseAnalyzer.analyze(candidate)
+        log("[\(analysis.type.rawValue)] \(analysis.normalizedValue)")
+        log(analysis.explanation)
     }
 
     // MARK: - BMW protocol selection
