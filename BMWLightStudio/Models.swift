@@ -22,6 +22,10 @@ enum LightCatalog {
         .init(id: "front_flash", title: "Моргание дальним", subtitle: "Кратковременная световая сигнализация")
     ]
 
+    static var all: [LightFunction] {
+        front + rear
+    }
+
     static let rear: [LightFunction] = [
         .init(id: "rear_position", title: "Задние габариты", subtitle: "Задние стояночные огни"),
         .init(id: "rear_brake", title: "Стоп-сигналы", subtitle: "Основные стоп-сигналы"),
