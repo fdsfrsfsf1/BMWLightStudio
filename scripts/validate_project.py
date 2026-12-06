@@ -243,6 +243,19 @@ assert "Ответы статусов доступны только в сыро�
 assert "расшифровка каналов и управление лампами заблокированы" in home
 assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
+
+light_elements = (ROOT / "BMWLightStudio/BMWLightCommand.swift").read_text(encoding="utf-8")
+element_block = re.search(r"enum BMWLightElement:[\\s\\S]*?^}", light_elements, re.MULTILINE)
+assert element_block, "Virtual light element catalog was not found"
+element_cases = re.findall(r"^    case ([A-Za-z0-9_]+)$", element_block.group(0), re.MULTILINE)
+assert len(element_cases) == 20, f"Expected 20 virtual light elements, found {len(element_cases)}"
+assert len(element_cases) == len(set(element_cases)), "Virtual light element IDs must be unique"
+assert "BMWLightPanelView()" in home
+assert "20 элементов · офлайн-режим" in home
+panel = (ROOT / "BMWLightStudio/BMWLightPanelView.swift").read_text(encoding="utf-8")
+assert "switch element" in panel
+assert "case .licensePlateLight" in panel
+
 editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
 assert "private func toggleElement(" in editor
 assert "private func setDuration(" in editor
