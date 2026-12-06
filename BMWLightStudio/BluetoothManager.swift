@@ -247,6 +247,17 @@ struct BMWECUIdentificationRecord {
         identification?.leadingBMWPartNumberCandidate
     }
 
+    var hasValidAddressedKWPFrame: Bool {
+        checksumValid && targetAddress == 0xF1 && sourceAddress == 0x72
+    }
+
+    var confirmsECUAddressResponse: Bool {
+        command == "1A80" &&
+            option == 0x80 &&
+            status == .positive &&
+            hasValidAddressedKWPFrame
+    }
+
     var confirmsKnownBMWFRMPartNumber: Bool {
         identification?.confirmsKnownBMWFRMPartNumber == true
     }
