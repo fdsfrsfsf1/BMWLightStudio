@@ -9,12 +9,14 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
   - Receive / notify characteristic `2AF0`
   - Transmit characteristic `2AF1`
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
-- Read-only diagnostic probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
+- Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
+- FRM_87 `ReportCurrentState` reads for digital lamp states, short-circuit flags, and counters.
+- User-confirmed one-second output tests on mapped FRM_87 channels, with explicit OFF, `ReturnControlToECU`, and session-end fallback.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
-- Live Control displays all 20 front/rear functions but remains locked until both FRM identity and output commands are verified.
+- Live Control displays all 20 front/rear functions; only mapped FRM_87 channels with clear short-circuit status get a guarded test button. Permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 9 rear functions.
-- Live light control and light-show execution remain locked until the ECU identity and each control command are independently verified on the vehicle.
+- Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
 
 ## ECU hardware identification
 
