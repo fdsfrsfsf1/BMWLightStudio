@@ -332,6 +332,29 @@ assert "FRM контролирует электрические выходы" in
 
 print("PASS: live protocol panel displays recent ECU identification results")
 
+signed_workflow = (ROOT / ".github/workflows/build-signed-ipa.yml").read_text(encoding="utf-8")
+for required_signing_setting in (
+    "workflow_dispatch:",
+    "APPLE_TEAM_ID",
+    "IOS_CERTIFICATE_BASE64",
+    "IOS_CERTIFICATE_PASSWORD",
+    "IOS_PROVISIONING_PROFILE_BASE64",
+    "IOS_KEYCHAIN_PASSWORD",
+    "CODE_SIGNING_REQUIRED=YES",
+    "PROVISIONING_PROFILE_SPECIFIER",
+    "ad-hoc",
+    "development",
+    "BMWLightStudio-signed.ipa",
+):
+    assert required_signing_setting in signed_workflow, (
+        f"Signed IPA workflow is missing {required_signing_setting}"
+    )
+assert "PROFILE_APP_ID" in signed_workflow and "Team ID does not match" in signed_workflow
+assert "Signed installation without a local Mac" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+print("PASS: signed IPA workflow validates Apple team, bundle ID, certificate, and profile")
+
+
 assert "static var all: [LightFunction]" in models
 assert "front + rear" in models
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
