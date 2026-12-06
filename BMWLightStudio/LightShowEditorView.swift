@@ -265,6 +265,26 @@ struct LightShowEditorView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Menu {
+                ForEach(BMWLightElement.allCases) { element in
+                    Button {
+                        toggleElement(element, in: step)
+                    } label: {
+                        Label(
+                            element.title,
+                            systemImage: step.enabledLights.contains(element)
+                                ? "checkmark.circle.fill"
+                                : "circle"
+                        )
+                    }
+                }
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundStyle(.orange)
+                    .frame(width: 28, height: 32)
+            }
+            .disabled(isPlaying)
+
             Spacer(minLength: 4)
 
             Button {
@@ -442,6 +462,22 @@ struct LightShowEditorView: View {
         )
     }
 
+    private func toggleElement(
+        _ element: BMWLightElement,
+        in step: BMWLightEditorStep
+    ) {
+        guard !isPlaying,
+              let index = steps.firstIndex(where: { $0.id == step.id }) else {
+            return
+        }
+
+        if steps[index].enabledLights.contains(element) {
+            steps[index].enabledLights.remove(element)
+        } else {
+            steps[index].enabledLights.insert(element)
+        }
+    }
+
     private func removeStep(_ step: BMWLightEditorStep) {
         guard !isPlaying else { return }
         steps.removeAll { $0.id == step.id }
@@ -511,7 +547,6 @@ struct LightShowEditorView: View {
         isPlaying = true
 
         let sequence = steps
-        let delay = speed.durationNanoseconds
         let shouldRepeat = repeats
 
         playbackTask = Task { @MainActor in
@@ -522,7 +557,9 @@ struct LightShowEditorView: View {
                     activeStepID = step.id
 
                     do {
-                        try await Task.sleep(nanoseconds: delay)
+                        try await Task.sleep(
+                            nanoseconds: step.durationMilliseconds * 1_000_000
+                        )
                     } catch {
                         return
                     }
