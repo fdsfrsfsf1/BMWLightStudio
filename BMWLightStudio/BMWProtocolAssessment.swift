@@ -83,10 +83,10 @@ struct BMWProtocolAssessment {
         let frm: BMWEvidenceLevel =
             confirmed ? .confirmed : (hasAddressedECUFrame ? .detected : .unavailable)
 
-        let hasConfirmedFRMPartNumber = identificationRecords.contains {
+        let hasConfirmedFRMPartNumber = confirmed && identificationRecords.contains {
             $0.confirmsKnownBMWFRMPartNumber
         }
-        let hasFRMPartNumberCandidate = identificationRecords.contains {
+        let hasFRMPartNumberCandidate = confirmed && identificationRecords.contains {
             $0.leadingBMWPartNumberCandidate == "9128184"
         }
         let frmIdentity: BMWEvidenceLevel =
