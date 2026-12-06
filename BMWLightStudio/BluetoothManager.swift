@@ -448,6 +448,9 @@ final class BluetoothManager: NSObject, ObservableObject {
         clearedSnapshot.clear(localIdentifier: localIdentifier)
         frm87LampSnapshot = clearedSnapshot
 
+        // KWP service 0x30 is InputOutputControlByLocalIdentifier.
+        // Control option 0x01 means ReportCurrentState; 0x07 is ShortTermAdjustment
+        // and can actuate an output. Status probes must remain fixed at 0x01.
         let command = String(format: "30%02X01", localIdentifier)
         let startedAt = DispatchTime.now().uptimeNanoseconds
 
