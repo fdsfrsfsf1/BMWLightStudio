@@ -99,7 +99,7 @@ struct HomeView: View {
                             MenuTile(
                                 title: "Диагностические интерфейсы",
                                 detail: "BLE · KWP · ответы FRM",
-                                symbol: "cable.connector"
+                                symbol: "wave.3.right"
                             )
                         }
 
