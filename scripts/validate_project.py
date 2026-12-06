@@ -160,6 +160,14 @@ analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_t
 for fixture in ("C0F172035A800000", "83F1727F1A1190", "C0F172035A800001"):
     assert fixture in analyzer_view, f"Missing KWP analyzer regression fixture: {fixture}"
 print("PASS: analyzer includes extended-frame, wrapped-negative, and bad-checksum regression fixtures")
+diagnostic_manager = (ROOT / "BMWLightStudio/BMWDiagnosticManager.swift").read_text(encoding="utf-8")
+home_view = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "case frmAddressResponded" in diagnostic_manager
+assert "func updateFRMIdentification(" in diagnostic_manager
+assert "addressResponded: records.contains" in home_view
+assert "identityConfirmed: frmIdentityConfirmed" in home_view
+assert "diagnostic.updateFRMIdentification(" in home_view
+print("PASS: connection status follows validated ECU address and FRM hardware identity")
 
 # All positive identification responses must pass the shared frame/address/
 # checksum validator and echo the exact requested identification option.
