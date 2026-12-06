@@ -48,7 +48,7 @@ The FRM_87 SGBD documents `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local id
 2. Re-read the selected channels' short-circuit flags and current digital states; refuse the test if any flag is non-zero or a value is unknown.
 3. Send the documented short-term ON request for each mapped channel.
 4. Send explicit OFF requests, then `30 01 00` (`ReturnControlToECU`).
-5. If return-control is not acknowledged, retry it and then try `0x20` (`StopDiagnosticSession`). If release still cannot be confirmed, lock out further tests and show a critical warning.
+5. If return-control is not acknowledged, retry it and then try `0x20` (`StopDiagnosticSession`). If release still cannot be confirmed, persist a safety lockout across app launches. It can only be cleared after the user disconnects the adapter, switches the ignition off, and explicitly acknowledges the power cycle.
 6. Re-read the digital states and compare them with the pre-test state.
 
 Permanent toggles and long-term adjustment remain locked. The app does not reset short-circuit protection, code/program the FRM, or run tests on unmapped channels. A positive ECU response is not proof that the physical lamp illuminated; the user must observe the result on the stationary vehicle.
