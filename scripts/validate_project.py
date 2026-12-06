@@ -483,7 +483,7 @@ assert "func updateFRMVerification(_ verified: Bool)" in manager
 assert "lightCommands.updateFRMVerification(" in home
 assert "$0.confirmsKnownBMWFRMPartNumber" in home
 assert "commandsVerified = false" in manager
-assert "title: \"Live Control\"" in home
+assert "title: \"Диагностика FRM_87\"" in home
 assert "items: LightCatalog.all" in home
 assert "BMWDiagnosticAnalyzerView(manager: bluetooth)" in home
 analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
@@ -510,7 +510,7 @@ for raw_evidence_field in (
     )
 assert "manager: lightCommands" in home
 
-print("PASS: Live Control lists all 21 front and rear functions behind both safety gates")
+print("PASS: FRM diagnostics lists all 21 front and rear functions behind both safety gates")
 
 
 
@@ -534,7 +534,7 @@ for misleading_status in (
         f"Unverified FRM_87 payload was presented as decoded: {misleading_status}"
     )
 assert "Статусы и краткие тесты" not in home
-assert "Чтение статусов FRM_87" in home
+assert "Идентификация и сырые ответы" in home
 assert "Управление выходами заблокировано." in home
 
 project = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
