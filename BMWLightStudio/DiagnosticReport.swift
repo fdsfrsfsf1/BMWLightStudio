@@ -122,9 +122,9 @@ extension BluetoothManager {
         """)
 
         let channelMappingLines = LightCatalog.all.map { function in
-            let channels = function.frm87LampChannelIDs.isEmpty
+            let channels = function.frm87LampReferenceIDs.isEmpty
                 ? "не сопоставлен"
-                : function.frm87LampChannelIDs.map { String(format: "0x%02X", $0) }.joined(separator: ", ")
+                : function.frm87LampReferenceIDs.map { String(format: "0x%02X", $0) }.joined(separator: ", ")
             return "\(function.title): \(channels)"
         }.joined(separator: "\n")
 
