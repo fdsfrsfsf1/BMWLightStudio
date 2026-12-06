@@ -80,15 +80,15 @@ struct HomeView: View {
 
                         NavigationLink {
                             LightListView(
-                                title: "Live Control",
+                                title: "Диагностика FRM_87",
                                 items: LightCatalog.all,
                                 manager: lightCommands,
                                 bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
-                                title: "Live Control",
-                                detail: "Чтение статусов FRM_87",
+                                title: "Диагностика FRM_87",
+                                detail: "Идентификация и сырые ответы",
                                 symbol: "slider.horizontal.3"
                             )
                         }
@@ -518,7 +518,7 @@ struct LightListView: View {
                 Text("Световые функции")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Показаны состояния каналов FRM_87, если они доступны.")
+                    Text("Показаны справочные ID LampNrTexte. Они не подтверждают соответствие реальным каналам статуса FRM_87.")
 
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
