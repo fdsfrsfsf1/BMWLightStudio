@@ -143,6 +143,7 @@ extension BluetoothManager {
             .map { record in
                 """
                 \(record.command)
+                Request HEX: \(record.requestHex.isEmpty ? "нет" : record.requestHex)
                 Статус: \(record.status.rawValue)
                 Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
                 Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
