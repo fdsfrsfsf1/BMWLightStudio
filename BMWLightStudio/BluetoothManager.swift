@@ -1024,7 +1024,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 return
             }
 
-            guard frame.payload.starts(with: [0x5A, 0x80]) else {
+            guard BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw) else {
                 self.stateText = "ECU 0x72 ответил, но 1A 80 не подтверждён"
                 self.log("Ожидался положительный ответ 5A 80.")
                 if frame.payload.starts(with: [0x7F, 0x1A]) {
@@ -1076,7 +1076,10 @@ final class BluetoothManager: NSObject, ObservableObject {
                     continue
                 }
 
-                guard probeFrame.payload.starts(with: [0x5A, probe.expected]) else {
+                guard BMWFRM1Diagnostic.isPositiveIdentificationResponse(
+                    probeFrame.raw,
+                    option: probe.expected
+                ) else {
                     self.log("IDENT \(String(format: "%02X", probe.expected)): NO POSITIVE RESPONSE")
                     self.log("IDENT PAYLOAD: \(BMWKWPCodec.hex(probeFrame.payload))")
                     continue
