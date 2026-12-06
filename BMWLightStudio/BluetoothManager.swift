@@ -690,7 +690,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         // Identification and a positive KWP reply do not verify actuator safety.
         // This release intentionally exposes no output-control command.
         guard frm87OutputControlVerified else { return false }
-        let channels = function.frm87LampChannelIDs
+        let channels = function.frm87LampReferenceIDs
         guard isConnected,
               !lightTestRunning,
               !obdTestRunning,
@@ -720,7 +720,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         lightTestRunning = true
         defer { lightTestRunning = false }
 
-        let channels = function.frm87LampChannelIDs
+        let channels = function.frm87LampReferenceIDs
         let shortCircuitRecord = await readFRM87StatusProbe(
             name: "STATUS_LAMPEN_KURZSCHLUSS_PRE_TEST",
             localIdentifier: 0x14
@@ -867,7 +867,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     }
 
     func lampStatusSummary(for function: LightFunction) -> String? {
-        let channels = function.frm87LampChannelIDs
+        let channels = function.frm87LampReferenceIDs
         guard !channels.isEmpty else { return "Канал FRM_87 не сопоставлен" }
         guard frm87LampSnapshot.digitalStates != nil else {
             let latestDigitalRead = frm87ServiceRecords.last {
