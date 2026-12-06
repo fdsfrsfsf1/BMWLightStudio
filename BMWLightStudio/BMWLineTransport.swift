@@ -109,7 +109,8 @@ enum BMWFRM1Diagnostic {
     }
 
     static func isPositiveIdentificationResponse(
-        _ frame: [UInt8]
+        _ frame: [UInt8],
+        option: UInt8 = 0x80
     ) -> Bool {
 
         guard isFRMAddressResponse(frame) else {
@@ -118,7 +119,8 @@ enum BMWFRM1Diagnostic {
 
         let payload = Array(frame[3..<(frame.count - 1)])
 
-        return payload.starts(with: [0x5A, 0x80])
+        // Positive response service must echo the exact requested option.
+        return payload.starts(with: [0x5A, option])
     }
 }
 
