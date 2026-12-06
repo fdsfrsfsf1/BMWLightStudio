@@ -120,7 +120,7 @@ struct BMWProtocolAssessmentView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("FRM_87 · статусы ламп")
+                Text("FRM_87 · последние запросы и тесты")
                     .font(.subheadline.weight(.semibold))
 
                 if manager.frm87ServiceRecords.isEmpty {
@@ -139,9 +139,15 @@ struct BMWProtocolAssessmentView: View {
                                     .font(.caption2)
                                     .foregroundColor(record.status == .positive ? .green : .secondary)
                             }
-                            Text("\(record.parsedValueCount)/32 значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
+                            if record.command.hasPrefix("STATUS_") {
+                                Text("\(record.parsedValueCount)/32 значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            } else {
+                                Text("Короткий тест / возврат управления · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            }
                             if record.parsedValueCount == 0, !record.payloadHex.isEmpty {
                                 Text("RAW: \(record.payloadHex)")
                                     .font(.caption2.monospaced())
