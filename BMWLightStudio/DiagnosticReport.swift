@@ -138,17 +138,32 @@ extension BluetoothManager {
 
         """)
 
-        let frm87ServiceLines = frm87ServiceRecords.map { record in
-            """
-            \(record.command)
-            Статус: \(record.status.rawValue)
-            Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
-            Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
-            Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
-            Значений: \(record.parsedValueCount)/32
-            Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
-            """
-        }.joined(separator: "\n")
+        let frm87StatusServiceLines = frm87ServiceRecords
+            .filter { $0.command.hasPrefix("STATUS_") }
+            .map { record in
+                """
+                \(record.command)
+                Статус: \(record.status.rawValue)
+                Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
+                Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
+                Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
+                Значений: \(record.parsedValueCount)/32
+                Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
+                """
+            }.joined(separator: "\n")
+
+        let frm87ControlServiceLines = frm87ServiceRecords
+            .filter { !$0.command.hasPrefix("STATUS_") }
+            .map { record in
+                """
+                \(record.command)
+                Статус: \(record.status.rawValue)
+                Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
+                Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
+                Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
+                Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
+                """
+            }.joined(separator: "\n")
 
         let lampStatusLines = LightCatalog.all.map { function in
             "\(function.title): \(lampStatusSummary(for: function) ?? "статус недоступен")"
@@ -157,12 +172,24 @@ extension BluetoothManager {
         sections.append("""
         ================= FRM_87 · READ-ONLY STATUS =================
 
-        \(frm87ServiceLines.isEmpty ? "Запросы статусов FRM_87 ещё не выполнялись." : frm87ServiceLines)
+        \(frm87StatusServiceLines.isEmpty ? "Запросы статусов FRM_87 ещё не выполнялись." : frm87StatusServiceLines)
 
         Состояние функций:
         \(lampStatusLines)
 
-        Все запросы этого раздела используют ReportCurrentState. Команды активации и сброса короткого замыкания не отправляются.
+        В этом разделе только ReportCurrentState. Команды активации и сброса короткого замыкания сюда не включаются.
+
+        """)
+
+        sections.append("""
+        ================= FRM_87 · OUTPUT TEST =================
+
+        \(frm87ControlServiceLines.isEmpty ? "Тесты ламп ещё не запускались." : frm87ControlServiceLines)
+
+        Результат последнего теста:
+        \(lastLampTestMessage)
+
+        Используется только краткий ShortTermAdjustment с OFF и возвратом управления. Постоянные переключатели остаются заблокированы.
 
         """)
 
@@ -176,7 +203,7 @@ extension BluetoothManager {
         \(assessment.frmIdentityDetails)
         Результат: \(assessment.summary)
         \(assessment.frmDetails)
-        Управление светом: НЕ РЕАЛИЗОВАНО
+        Постоянное управление светом: ЗАБЛОКИРОВАНО; краткий FRM_87 тест доступен по подтверждённым каналам
 
         ==================================================
         КОНЕЦ ОТЧЁТА
