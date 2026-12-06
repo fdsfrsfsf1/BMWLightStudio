@@ -14,6 +14,11 @@ manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 
+swift_sources = list((ROOT / "BMWLightStudio").glob("*.swift"))
+assert all("frm87LampChannelIDs" not in path.read_text(encoding="utf-8") for path in swift_sources), (
+    "Old channel-ID property name must not remain in Swift sources"
+)
+
 
 def parse_catalog(section: str):
     match = re.search(
@@ -44,49 +49,50 @@ assert len(ids) == len(set(ids)), "Light function identifiers must be globally u
 assert all(titles), "A light function has an empty title"
 assert len(titles) == len(set(titles)), "Light function titles must be globally unique"
 
-assert "frmVerified && commandsVerified && !function.frm87LampChannelIDs.isEmpty" in manager, (
+assert "frmVerified && commandsVerified && !function.frm87LampReferenceIDs.isEmpty" in manager, (
     "UI controls must require FRM, command verification, and a mapped FRM_87 channel"
 )
 
 assert "guard frmVerified else" in manager
-assert "guard !function.frm87LampChannelIDs.isEmpty else" in manager
+assert "guard !function.frm87LampReferenceIDs.isEmpty else" in manager
 assert "guard commandsVerified else" in manager
 
 assert "commandsVerified = true" not in manager, (
     "Command verification must not be enabled without a verified implementation"
 )
 
-# FRM_87 LampNrTexte IDs are reference channel identifiers only.
-channel_groups = re.findall(r"frm87LampChannelIDs: \[(.*?)\]", models)
-channel_ids = [
+# FRM_87 LampNrTexte IDs are reference identifiers only.
+reference_groups = re.findall(r"frm87LampReferenceIDs: \[(.*?)\]", models)
+reference_ids = [
     int(value, 16)
-    for group in channel_groups
+    for group in reference_groups
     for value in re.findall(r"0x([0-9A-Fa-f]{2})", group)
 ]
-assert channel_groups, "No FRM_87 channel mappings were added"
-assert all(0x00 <= channel_id <= 0x1F for channel_id in channel_ids)
+assert reference_groups, "No FRM_87 reference IDs were added"
+assert all(0x00 <= reference_id <= 0x1F for reference_id in reference_ids)
 for mapping in (
-    'frm87LampChannelIDs: [0x02, 0x03]',
-    'frm87LampChannelIDs: [0x00, 0x01]',
-    'frm87LampChannelIDs: [0x08, 0x09, 0x0A, 0x0B]',
-    'frm87LampChannelIDs: [0x19, 0x1A]',
-    'frm87LampChannelIDs: [0x15]',
-    'frm87LampChannelIDs: [0x1B, 0x1C]',
+    'frm87LampReferenceIDs: [0x02, 0x03]',
+    'frm87LampReferenceIDs: [0x00, 0x01]',
+    'frm87LampReferenceIDs: [0x08, 0x09, 0x0A, 0x0B]',
+    'frm87LampReferenceIDs: [0x19, 0x1A]',
+    'frm87LampReferenceIDs: [0x15]',
+    'frm87LampReferenceIDs: [0x1B, 0x1C]',
 ):
     assert mapping in models, f"Missing documented FRM_87 mapping: {mapping}"
-assert "frm87LampChannelIDs" not in next(
+assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_daytime_running"' in line
 )
-assert "frm87LampChannelIDs" not in next(
+assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_angel_eyes"' in line
 )
-assert "frm87LampChannelIDs" not in next(
+assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
 print("PASS: 11 front + 10 rear light functions")
 print("PASS: all 21 identifiers and titles are unique")
 print("PASS: real light controls require both FRM and command verification")
+print("PASS: LampNrTexte identifiers are explicitly reference-only")
 print("PASS: command verification remains locked")
 
 bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
