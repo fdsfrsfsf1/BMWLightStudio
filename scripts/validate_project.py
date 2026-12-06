@@ -57,10 +57,6 @@ assert "commandsVerified = true" not in manager, (
 print("PASS: 11 front + 9 rear light functions")
 print("PASS: all 20 identifiers and titles are unique")
 print("PASS: real light controls require both FRM and command verification")
-assert "func updateFRMVerification(_ verified: Bool)" in manager
-assert "lightCommands.updateFRMVerification(" in home
-assert "$0.confirmsKnownBMWFRMPartNumber" in home
-assert "commandsVerified = false" in manager
 print("PASS: command verification remains locked")
 
 bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
@@ -200,6 +196,10 @@ print("PASS: live protocol panel displays recent ECU identification results")
 assert "static var all: [LightFunction]" in models
 assert "front + rear" in models
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "func updateFRMVerification(_ verified: Bool)" in manager
+assert "lightCommands.updateFRMVerification(" in home
+assert "$0.confirmsKnownBMWFRMPartNumber" in home
+assert "commandsVerified = false" in manager
 assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
 assert "manager: lightCommands" in home
