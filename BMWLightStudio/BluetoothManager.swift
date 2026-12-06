@@ -1376,6 +1376,11 @@ final class BluetoothManager: NSObject, ObservableObject {
             return
         }
 
+        guard !lightTestRunning else {
+            log("Тест лампы ещё выполняется; параллельная диагностика заблокирована")
+            return
+        }
+
         guard let peripheral = connectedPeripheral,
               obdWriteCharacteristic != nil,
               peripheral.state == .connected else {
