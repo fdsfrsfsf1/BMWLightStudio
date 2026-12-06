@@ -1225,6 +1225,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             // Этап 3. Установка диагностического заголовка.
 
             self.ecuIdentificationRecords.removeAll()
+            self.frm87ServiceRecords.removeAll()
+            self.frm87LampSnapshot = .empty
             self.log("========== FRM1 IDENTIFICATION ==========")
             self.log("Предполагаемый адрес FRM: 0x72")
             self.log("Адрес тестера: 0xF1")
