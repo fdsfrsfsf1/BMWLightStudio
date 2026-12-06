@@ -9,7 +9,8 @@ extension BluetoothManager {
         let assessment = BMWProtocolAssessment.evaluate(
             log: obdLog,
             isBluetoothConnected: isConnected,
-            isAdapterReady: obdReady
+            isAdapterReady: obdReady,
+            identificationRecords: ecuIdentificationRecords
         )
 
         let frmStatus: String
@@ -17,6 +18,13 @@ extension BluetoothManager {
         case .unavailable: frmStatus = "НЕ ПОДТВЕРЖДЕНО"
         case .detected: frmStatus = "ОБНАРУЖЕНО"
         case .confirmed: frmStatus = "ОТВЕТ ECU ПОДТВЕРЖДЁН"
+        }
+
+        let frmIdentityStatus: String
+        switch assessment.frmIdentity {
+        case .unavailable: frmIdentityStatus = "НЕ ПОДТВЕРЖДЕНО"
+        case .detected: frmIdentityStatus = "КАНДИДАТ 9128184"
+        case .confirmed: frmIdentityStatus = "ПОДТВЕРЖДЁН OEM 61359128184"
         }
 
         let dateFormatter = DateFormatter()
@@ -95,8 +103,10 @@ extension BluetoothManager {
                 Адреса: target \(record.targetAddress.map { String(format: "%02X", $0) } ?? "—") / source \(record.sourceAddress.map { String(format: "%02X", $0) } ?? "—")
                 Контрольная сумма: \(record.checksumValid ? "ПРОВЕРЕНА" : "НЕ ПОДТВЕРЖДЕНА")
                 KWP HEX: \(record.rawFrameHex.isEmpty ? "нет корректного кадра" : record.rawFrameHex)
+                Тип поля: \(record.identification?.title ?? "структура не распознана")
                 Данные идентификатора HEX: \(record.identifierHex.isEmpty ? "нет" : record.identifierHex)
                 Данные идентификатора ASCII (только справочно): \(record.identifierASCII.isEmpty ? "нет" : record.identifierASCII)
+                Номер BMW: \(record.decodedBMWManufacturerPartNumber ?? record.leadingBMWPartNumberCandidate ?? "не распознан")
                 Ответ адаптера: \(record.rawResponse.isEmpty ? "нет" : record.rawResponse)
                 """
             }.joined(separator: "\n\n")
@@ -114,7 +124,7 @@ extension BluetoothManager {
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
         Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
         Ответ ECU 0x72: \(frmStatus)
-        Семейство FRM: НЕ ПОДТВЕРЖДЕНО
+        Аппаратная идентификация FRM: \(frmIdentityStatus)
         \(assessment.frmIdentityDetails)
         Результат: \(assessment.summary)
         \(assessment.frmDetails)
