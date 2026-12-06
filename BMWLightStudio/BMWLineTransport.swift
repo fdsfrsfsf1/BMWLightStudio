@@ -124,6 +124,120 @@ enum BMWFRM1Diagnostic {
     }
 }
 
+// MARK: - Structured BMW ECU identification payload
+
+/// Conservatively decodes only layouts observed in the captured E90 session.
+/// Unknown bytes remain available as raw HEX and never become a guessed part number.
+struct BMWECUIdentificationPayload {
+    let option: UInt8
+    let data: [UInt8]
+
+    var title: String {
+        switch option {
+        case 0x80: return "Таблица идентификации ECU"
+        case 0x87: return "Аппаратный номер ECU · 1A 87"
+        case 0x89: return "Серийный номер ECU поставщика · 1A 89"
+        case 0x91: return "Аппаратный номер производителя · 1A 91"
+        default: return String(format: "Идентификатор 1A %02X", option)
+        }
+    }
+
+    var byteCount: Int { data.count }
+
+    var hex: String { data.map { String(format: "%02X", $0) }.joined(separator: " ") }
+
+    var printableASCII: String {
+        String(data.map { byte in
+            (0x20...0x7E).contains(byte) ? Character(UnicodeScalar(byte)) : "."
+        })
+    }
+
+    private var isValidBCDPartNumberField: Bool {
+        guard data.count >= 6 else { return false }
+        let field = Array(data.prefix(6))
+        return field[0] == 0x00 &&
+            field[1] == 0x00 &&
+            field.dropFirst(2).allSatisfy {
+                ($0 >> 4) <= 9 && ($0 & 0x0F) <= 9
+            }
+    }
+
+    private func partNumber(from field: [UInt8]) -> String? {
+        guard field.count == 6,
+              field[0] == 0x00,
+              field[1] == 0x00,
+              field.dropFirst(2).allSatisfy({
+                  ($0 >> 4) <= 9 && ($0 & 0x0F) <= 9
+              }) else {
+            return nil
+        }
+        let digits = field.dropFirst(2)
+            .map { String(format: "%02X", $0) }
+            .joined()
+        let normalized = String(digits.drop(while: { $0 == "0" }))
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    /// The 1A 80 field is a candidate only; it is not sufficient on its own
+    /// to confirm the ECU family.
+    var leadingBMWPartNumberCandidate: String? {
+        guard option == 0x80 else { return nil }
+        return partNumber(from: Array(data.prefix(6)))
+    }
+
+    /// 1A 91 is accepted only when the same valid six-byte BCD field is
+    /// repeated exactly three times, as in the captured response.
+    var decodedBMWManufacturerPartNumber: String? {
+        guard option == 0x91, data.count == 18 else { return nil }
+        let groups = stride(from: 0, to: data.count, by: 6).map {
+            Array(data[$0..<($0 + 6)])
+        }
+        guard let first = groups.first,
+              groups.allSatisfy({ $0 == first }) else {
+            return nil
+        }
+        return partNumber(from: first)
+    }
+
+    var hasRecognizedPayloadStructure: Bool {
+        switch option {
+        case 0x80:
+            return leadingBMWPartNumberCandidate != nil
+        case 0x87:
+            guard data.count >= 6, data.count.isMultiple(of: 6) else { return false }
+            return stride(from: 0, to: data.count, by: 6).allSatisfy { offset in
+                let group = data[offset..<(offset + 6)]
+                return group[0] == 0x00 && group[1] == 0x00 &&
+                    group.dropFirst(2).allSatisfy {
+                        ($0 >> 4) <= 9 && ($0 & 0x0F) <= 9
+                    }
+            }
+        case 0x89:
+            return !data.isEmpty && data.allSatisfy { (0x20...0x7E).contains($0) }
+        case 0x91:
+            return decodedBMWManufacturerPartNumber != nil
+        default:
+            return false
+        }
+    }
+
+    var confirmsKnownBMWFRMPartNumber: Bool {
+        decodedBMWManufacturerPartNumber == "9128184"
+    }
+
+    static func parse(payload: [UInt8], option: UInt8) -> BMWECUIdentificationPayload? {
+        guard payload.count >= 2,
+              payload[0] == 0x5A,
+              payload[1] == option else {
+            return nil
+        }
+        return BMWECUIdentificationPayload(
+            option: option,
+            data: Array(payload.dropFirst(2))
+        )
+    }
+}
+
 // MARK: - Unavailable transport
 
 struct BMWKLineUnavailableTransport: BMWKLineTransport {
