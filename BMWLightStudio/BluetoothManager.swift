@@ -304,6 +304,9 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var ecuIdentificationRecords: [BMWECUIdentificationRecord] = []
     @Published private(set) var frm87ServiceRecords: [BMWFRM87ServiceRecord] = []
     @Published private(set) var frm87LampSnapshot: BMWFRM87LampSnapshot = .empty
+    @Published private(set) var lightTestRunning = false
+    @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
+    @Published private(set) var frm87OutputSafetyLockout = false
 
     @Published private(set) var selectedBMWProtocol =
         "BMW GT1 / KWP Fast Init"
