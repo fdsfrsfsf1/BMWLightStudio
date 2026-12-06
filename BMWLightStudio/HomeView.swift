@@ -518,7 +518,7 @@ struct LightListView: View {
                 Text("Световые функции")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Показаны состояния каналов FRM_87, если они доступны.")
+                    Text("Показаны справочные ID LampNrTexte. Они не подтверждают соответствие реальным каналам статуса FRM_87.")
 
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
