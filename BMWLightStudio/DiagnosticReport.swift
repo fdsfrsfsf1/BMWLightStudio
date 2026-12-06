@@ -148,8 +148,8 @@ extension BluetoothManager {
                 Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
                 Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
                 Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
-                Значений: \(record.parsedValueCount)
-                Разбор каналов: \(record.parsedValueCount > 0 ? "декодирован" : "не декодирован; сырой ответ сохранён")
+                Расшифровка каналов: ОТКЛЮЧЕНА (формат FRM_87 не подтверждён)
+                KWP frame HEX: \(record.rawFrameHex.isEmpty ? "нет" : record.rawFrameHex)
                 Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
                 """
             }.joined(separator: "\n")
