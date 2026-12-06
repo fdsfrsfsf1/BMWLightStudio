@@ -149,6 +149,7 @@ extension BluetoothManager {
                 Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
                 Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
                 Расшифровка каналов: ОТКЛЮЧЕНА (формат FRM_87 не подтверждён)
+                Ответ адаптера: \(record.rawResponse.isEmpty ? "нет" : record.rawResponse)
                 KWP frame HEX: \(record.rawFrameHex.isEmpty ? "нет" : record.rawFrameHex)
                 Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
                 Структура RAW: \(record.rawStatusEvidence?.structureDescription ?? "не распознана")
