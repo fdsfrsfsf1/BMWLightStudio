@@ -604,3 +604,32 @@ assert "commandsVerified = true" not in manager
 print("PASS: FRM actuator lockout is checked before BLE writes")
 print("PASS: read-only FRM status probes cannot use ShortTermAdjustment")
 print("PASS: lamp pulse requires the hard verification gate before control requests")
+
+
+# The transport screen must show live evidence instead of stale hard-coded
+# adapter firmware, generic OBD, or FRM-disconnected claims.
+transport_view = (ROOT / "BMWLightStudio/BMWDiagnosticTransportView.swift").read_text(encoding="utf-8")
+for live_binding in (
+    "manager.isConnected",
+    "manager.adapterName",
+    "manager.obdReady",
+    "manager.bmwGT1ProfileReady",
+    "manager.ecuIdentificationRecords",
+    "manager.gattDetails",
+    "manager.frm87ServiceRecords",
+):
+    assert live_binding in transport_view, (
+        f"Live diagnostic transport screen is missing {live_binding}"
+    )
+for stale_claim in (
+    "ELM327 v2.2",
+    "Hardware 1.2",
+    "Прошивка 5.4.3",
+    "FRM1",
+    "29.11.2026",
+):
+    assert stale_claim not in transport_view, (
+        f"Stale hard-coded transport claim remains: {stale_claim}"
+    )
+assert "BMWDiagnosticTransportView(manager: bluetooth)" in home
+print("PASS: transport screen uses current adapter, ECU, GATT, and FRM evidence")
