@@ -140,7 +140,7 @@ struct BMWProtocolAssessmentView: View {
                                     .foregroundColor(record.status == .positive ? .green : .secondary)
                             }
                             if record.command.hasPrefix("STATUS_") {
-                                Text("\(record.parsedValueCount)/32 значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                Text("\(record.parsedValueCount) значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             } else {
