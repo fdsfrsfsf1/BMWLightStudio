@@ -24,7 +24,7 @@ final class LightCommandManager: ObservableObject {
         frmVerified = verified
         enabledIDs.removeAll()
         lastMessage = verified
-            ? "Аппаратный номер BMW FRM подтверждён. Команды управления ещё не проверены."
+            ? "Аппаратный номер 9128184 соответствует профилю FRM_87 / FRM1. Команды управления ещё не проверены."
             : "Ожидается подтверждение аппаратного номера FRM."
     }
 
