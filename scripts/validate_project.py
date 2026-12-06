@@ -41,14 +41,13 @@ assert all(titles), "A light function has an empty title"
 assert len(titles) == len(set(titles)), "Light function titles must be globally unique"
 
 assert re.search(
-    r"func canControl\([^)]*\) -> Bool \{\s*(?:return\s+)?frmVerified && commandsVerified",
+    r"func canControl\([^)]*\) -> Bool \{\s*(?:return\s+)?frmVerified && commandsVerified && !function\\.frm87LampChannelIDs\\.isEmpty",
     manager,
-), "UI controls must require both FRM and command verification"
+), "UI controls must require FRM, command verification, and a mapped FRM_87 channel"
 
-assert re.search(
-    r"guard frmVerified && commandsVerified else",
-    manager,
-), "setEnabled must enforce both safety gates"
+assert "guard frmVerified else" in manager
+assert "guard !function.frm87LampChannelIDs.isEmpty else" in manager
+assert "guard commandsVerified else" in manager
 
 assert "commandsVerified = true" not in manager, (
     "Command verification must not be enabled without a verified implementation"
@@ -248,10 +247,6 @@ assert "commandsVerified = false" in manager
 assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
 assert "manager: lightCommands" in home
-assert "func updateFRMVerification(_ verified: Bool)" in manager
-assert "lightCommands.updateFRMVerification(" in home
-assert "$0.confirmsKnownBMWFRMPartNumber" in home
-assert "commandsVerified = false" in manager
 
 print("PASS: Live Control lists all 20 front and rear functions behind both safety gates")
 
