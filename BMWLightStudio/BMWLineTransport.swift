@@ -238,10 +238,10 @@ struct BMWECUIdentificationPayload {
 /// One indexed record from an FRM_87 status payload. The bytes are retained
 /// exactly as received; they are not interpreted as ON/OFF or fault values.
 struct BMWFRM87RawIndexedRecord: Identifiable, Equatable {
-    let channelIndex: UInt8
+    let recordIndex: UInt8
     let bytes: [UInt8]
 
-    var id: UInt8 { channelIndex }
+    var id: UInt8 { recordIndex }
 
     var hex: String {
         bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
@@ -258,7 +258,7 @@ struct BMWFRM87RawStatusEvidence: Equatable {
 
     var indexedRecordsSummary: String {
         indexedRecords.map {
-            String(format: "%02X: %@", $0.channelIndex, $0.hex)
+            String(format: "%02X: %@", $0.recordIndex, $0.hex)
         }.joined(separator: " · ")
     }
 
@@ -300,11 +300,11 @@ enum BMWFRM87RawStatusDecoder {
             }
             let records = stride(from: 0, to: tail.count, by: 3).map { offset in
                 BMWFRM87RawIndexedRecord(
-                    channelIndex: tail[offset],
+                    recordIndex: tail[offset],
                     bytes: Array(tail[(offset + 1)..<(offset + 3)])
                 )
             }
-            guard records.map(\.channelIndex) == Array(UInt8(0)...UInt8(31)) else {
+            guard records.map(\.recordIndex) == Array(UInt8(0)...UInt8(31)) else {
                 return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
             }
             return BMWFRM87RawStatusEvidence(
@@ -322,11 +322,11 @@ enum BMWFRM87RawStatusDecoder {
             }
             let records = stride(from: 0, to: tail.count, by: 2).map { offset in
                 BMWFRM87RawIndexedRecord(
-                    channelIndex: tail[offset],
+                    recordIndex: tail[offset],
                     bytes: [tail[offset + 1]]
                 )
             }
-            guard records.map(\.channelIndex) == Array(UInt8(0)...UInt8(0x22)) else {
+            guard records.map(\.recordIndex) == Array(UInt8(0)...UInt8(0x22)) else {
                 return opaqueEvidence(leadingByte: leadingByte, bytes: tail)
             }
             return BMWFRM87RawStatusEvidence(
@@ -361,12 +361,12 @@ enum BMWFRM87RawStatusDecoder {
 
         guard let digital = decode(payload: digitalPayload, localIdentifier: 0x02),
               digital.indexedRecords.count == 32,
-              digital.indexedRecords.first?.channelIndex == 0x00,
-              digital.indexedRecords.last?.channelIndex == 0x1F,
-              digital.indexedRecords.first(where: { $0.channelIndex == 0x0D })?.bytes == [0x11, 0xE4],
+              digital.indexedRecords.first?.recordIndex == 0x00,
+              digital.indexedRecords.last?.recordIndex == 0x1F,
+              digital.indexedRecords.first(where: { $0.recordIndex == 0x0D })?.bytes == [0x11, 0xE4],
               let counters = decode(payload: counterPayload, localIdentifier: 0x16),
               counters.indexedRecords.count == 35,
-              counters.indexedRecords.last?.channelIndex == 0x22,
+              counters.indexedRecords.last?.recordIndex == 0x22,
               let shortCircuit = decode(payload: shortCircuitPayload, localIdentifier: 0x14),
               shortCircuit.indexedRecords.isEmpty,
               shortCircuit.opaqueBytes == [0x00, 0x00, 0x00, 0x00, 0x00] else {
