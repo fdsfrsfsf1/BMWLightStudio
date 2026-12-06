@@ -15,7 +15,7 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
 - A dedicated response analyzer is reachable from the home screen and displays normalized live ECU identification and FRM_87 status responses, alongside manual HEX-frame analysis.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
-- Live Control displays all 21 front/rear functions; FRM_87 `LampNrTexte` IDs are reference labels only, not verified live status indexes. Output tests and permanent toggles remain locked.
+- The FRM_87 diagnostics screen lists all 21 front/rear lighting functions and displays `LampNrTexte` IDs as reference labels only. They are not verified live status indexes. Output tests and permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 10 rear functions.
 - Offline virtual panel and light-show editor cover all 21 light elements, support multiple lights per step, editable step durations, and saved scenarios with load/delete actions. These are visual simulations only and never send commands to the vehicle.
 - Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
@@ -29,6 +29,10 @@ The read-only identification path preserves each response independently, includi
 The reference E90 identification sample used by this project includes a positive `1A 91` response whose 18 identifier bytes contain the same six-byte BCD group three times: `00 00 09 12 81 84`. The decoder accepts the BMW part number `9128184` only when all three groups are identical and every BCD nibble is valid. BMW OEM `61359128184` is catalogued as a Footwell Module / FRM for selected E90/E91 applications. The `1A 80` field is treated only as a candidate and cannot confirm the hardware identity by itself.
 
 An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` dated 19.10.2006; the FRM_87 reference documentation identifies that profile as FRM1. This is a strong profile match for the reference number, but it does not prove the module software version, vehicle coding, or compatibility with any output-control command. Unknown payloads remain raw HEX and are not guessed.
+
+## ECU profile coverage
+
+The current vehicle-specific diagnostic profile is **FRM_87 / FRM1**, based on the captured E90 (2006) session and the matching hardware-number evidence documented above. This does not establish support for every BMW E-series vehicle or every FRM generation. FRM_70 / FRM2 / FRM3 variants, other ECU addresses, coding variants, and their lamp-status layouts are not yet profiled or verified. The app must not treat a vehicle as supported merely because it belongs to the E-series. Until a variant has its own validated identification and read-only fixtures, its live status decoding and output controls remain unavailable.
 
 ## FRM_87 lamp-channel reference
 
