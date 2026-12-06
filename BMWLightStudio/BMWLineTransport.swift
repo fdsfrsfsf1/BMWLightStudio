@@ -295,6 +295,36 @@ struct BMWFRM87LampSnapshot {
     }
 }
 
+// MARK: - FRM_87 short-term lamp output control
+
+/// Based on the FRM_87 SGBD job STEUERN_LAMPEN_DIGITAL:
+/// local identifier 0x01, ShortTermAdjustment 0x07,
+/// LampNrTexte channel followed by DigitalArgument (on=1, off=0).
+/// The caller must always send ReturnControlToECU after the short pulse.
+enum BMWFRM87OutputControl {
+    static func makeLampDigitalRequest(channelID: UInt8, enabled: Bool) -> [UInt8] {
+        [0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]
+    }
+
+    static let returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]
+    static let stopDiagnosticSessionRequest: [UInt8] = [0x20]
+
+    static func isPositiveResponse(_ payload: [UInt8]) -> Bool {
+        payload.count >= 2 && payload[0] == 0x70 && payload[1] == 0x01
+    }
+
+    static func negativeResponseCode(_ payload: [UInt8]) -> UInt8? {
+        guard payload.count >= 3, payload[0] == 0x7F, payload[1] == 0x30 else {
+            return nil
+        }
+        return payload[2]
+    }
+
+    static func hexCommand(_ bytes: [UInt8]) -> String {
+        bytes.map { String(format: "%02X", $0) }.joined()
+    }
+}
+
 // MARK: - Unavailable transport
 
 struct BMWKLineUnavailableTransport: BMWKLineTransport {
