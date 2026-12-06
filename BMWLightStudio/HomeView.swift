@@ -94,6 +94,16 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
+                            BMWDiagnosticTransportView(manager: bluetooth)
+                        } label: {
+                            MenuTile(
+                                title: "Диагностические интерфейсы",
+                                detail: "BLE · KWP · ответы FRM",
+                                symbol: "cable.connector"
+                            )
+                        }
+
+                        NavigationLink {
                             BMWDiagnosticAnalyzerView(manager: bluetooth)
                         } label: {
                             MenuTile(
