@@ -346,17 +346,21 @@ struct LightShowEditorView: View {
                 .tracking(1.5)
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Скорость")
+                Text("Длительность новых шагов")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
-                Picker("Скорость", selection: $speed) {
+                Picker("Длительность новых шагов", selection: $speed) {
                     ForEach(BMWLightEditorSpeed.allCases) { option in
                         Text(option.rawValue).tag(option)
                     }
                 }
                 .pickerStyle(.segmented)
                 .disabled(isPlaying)
+
+                Text("Для уже добавленных шагов длительность меняется отдельно в их строке.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
             Toggle("Повторять сценарий", isOn: $repeats)
