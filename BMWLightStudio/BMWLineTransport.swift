@@ -245,6 +245,56 @@ struct BMWECUIdentificationPayload {
     }
 }
 
+// MARK: - FRM_87 lamp status snapshots
+
+/// Read-only FRM_87 InputOutputControlByLocalIdentifier result data.
+/// The SGBD defines 32 lamp values for each of these ReportCurrentState records.
+struct BMWFRM87LampSnapshot {
+    var digitalStates: [UInt8]?
+    var shortCircuitFlags: [UInt8]?
+    var shortCircuitCounters: [UInt8]?
+
+    static let empty = BMWFRM87LampSnapshot(
+        digitalStates: nil,
+        shortCircuitFlags: nil,
+        shortCircuitCounters: nil
+    )
+
+    static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]? {
+        guard payload.count == 34,
+              payload[0] == 0x70,
+              payload[1] == localIdentifier else {
+            return nil
+        }
+        return Array(payload.dropFirst(2))
+    }
+
+    mutating func update(localIdentifier: UInt8, values: [UInt8]) {
+        guard values.count == 32 else { return }
+        switch localIdentifier {
+        case 0x02: digitalStates = values
+        case 0x14: shortCircuitFlags = values
+        case 0x16: shortCircuitCounters = values
+        default: break
+        }
+    }
+
+    func digitalState(for channel: UInt8) -> UInt8? {
+        guard channel < 32, let digitalStates else { return nil }
+        return digitalStates[Int(channel)]
+    }
+
+    func shortCircuitFlag(for channel: UInt8) -> UInt8? {
+        guard channel < 32, let shortCircuitFlags else { return nil }
+        return shortCircuitFlags[Int(channel)]
+    }
+
+    func shortCircuitCounter(for channel: UInt8) -> UInt8? {
+        guard channel < 32, let shortCircuitCounters else { return nil }
+        return shortCircuitCounters[Int(channel)]
+    }
+}
+
 // MARK: - Unavailable transport
 
 struct BMWKLineUnavailableTransport: BMWKLineTransport {
