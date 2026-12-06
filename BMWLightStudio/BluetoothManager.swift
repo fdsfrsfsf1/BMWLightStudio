@@ -231,7 +231,7 @@ struct BMWECUIdentificationRecord {
 
     var identification: BMWECUIdentificationPayload? {
         guard status == .positive,
-              checksumValid,
+              hasValidAddressedKWPFrame,
               let option else { return nil }
         return BMWECUIdentificationPayload.parse(
             payload: [0x5A, option] + identifierBytes,
