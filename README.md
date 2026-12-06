@@ -18,6 +18,8 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
 - Lighting catalog: 11 front functions and 9 rear functions.
 - Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
 
+> Active output tests are currently limited to the confirmed FRM_87 profile / hardware number `9128184`. Other BMW E-series FRM variants remain read-only until their own SGBD mappings and return-control behavior are verified.
+
 ## ECU hardware identification
 
 The read-only identification path preserves each response independently, including request option, response status, addresses, checksum result, raw KWP frame, and raw identifier bytes.
