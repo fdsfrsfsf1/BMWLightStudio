@@ -473,6 +473,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
+        appendAnalyzedDiagnosticResponse(raw)
         guard let frameBytes = extractKWPFrame(from: raw),
               let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
             let record = recordFRM87Service(
@@ -1796,6 +1797,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 }
 
                 let probeDuration = Int((DispatchTime.now().uptimeNanoseconds - probeStartedAt) / 1_000_000)
+                self.appendAnalyzedDiagnosticResponse(raw)
                 let normalized = raw
                     .uppercased()
                     .filter { !$0.isWhitespace && $0 != ">" }
