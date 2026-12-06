@@ -16,7 +16,7 @@ extension BluetoothManager {
         switch assessment.frm {
         case .unavailable: frmStatus = "НЕ ПОДТВЕРЖДЕНО"
         case .detected: frmStatus = "ОБНАРУЖЕНО"
-        case .confirmed: frmStatus = "ПОДТВЕРЖДЕНО"
+        case .confirmed: frmStatus = "ОТВЕТ ECU ПОДТВЕРЖДЁН"
         }
 
         let dateFormatter = DateFormatter()
@@ -90,7 +90,11 @@ extension BluetoothManager {
 
         BLE: \(isConnected ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН")
         Транспорт 18F0: \(obdReady ? "ГОТОВ" : "НЕ ГОТОВ")
-        ECU 0x72 (тип блока не подтверждён): \(frmStatus)\n        Результат: \(assessment.summary)\n        \(assessment.frmDetails)
+        Ответ ECU 0x72: \(frmStatus)
+        Семейство FRM: НЕ ПОДТВЕРЖДЕНО
+        \(assessment.frmIdentityDetails)
+        Результат: \(assessment.summary)
+        \(assessment.frmDetails)
         Управление светом: НЕ РЕАЛИЗОВАНО
 
         ==================================================
