@@ -509,7 +509,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             frame: frame,
             values: values
         )
-        log("FRM_87 \(name): POSITIVE, \(values.count)/32 values parsed, \(elapsed) ms")
+        log("FRM_87 \(name): POSITIVE, \(values.count) channel values parsed, \(elapsed) ms")
         if values.isEmpty {
             log("FRM_87 RAW PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
         }
@@ -633,14 +633,14 @@ final class BluetoothManager: NSObject, ObservableObject {
               Set(channels).count == channels.count,
               channels.allSatisfy({ $0 < 32 }),
               ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }),
-              let flags = frm87LampSnapshot.shortCircuitFlags,
-              flags.count == 32,
-              let states = frm87LampSnapshot.digitalStates,
-              states.count == 32 else {
+              frm87LampSnapshot.shortCircuitFlags != nil,
+              frm87LampSnapshot.digitalStates != nil else {
             return false
         }
-        return channels.allSatisfy {
-            flags[Int($0)] == 0 && (states[Int($0)] == 0 || states[Int($0)] == 1)
+        return channels.allSatisfy { channel in
+            frm87LampSnapshot.shortCircuitFlag(for: channel) == 0 &&
+            (frm87LampSnapshot.digitalState(for: channel) == 0 ||
+             frm87LampSnapshot.digitalState(for: channel) == 1)
         }
     }
 
@@ -659,8 +659,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             localIdentifier: 0x14
         )
         guard shortCircuitRecord.status == .positive,
-              shortCircuitRecord.parsedValueCount == 32,
-              let flags = frm87LampSnapshot.shortCircuitFlags else {
+              (shortCircuitRecord.parsedValueCount == 31 || shortCircuitRecord.parsedValueCount == 32),
+              frm87LampSnapshot.shortCircuitFlags != nil else {
             lastLampTestMessage = "Тест отменён: FRM не вернул проверенный статус короткого замыкания."
             return
         }
@@ -670,21 +670,26 @@ final class BluetoothManager: NSObject, ObservableObject {
             localIdentifier: 0x02
         )
         guard digitalRecord.status == .positive,
-              digitalRecord.parsedValueCount == 32,
-              let states = frm87LampSnapshot.digitalStates else {
+              (digitalRecord.parsedValueCount == 31 || digitalRecord.parsedValueCount == 32),
+              frm87LampSnapshot.digitalStates != nil else {
             lastLampTestMessage = "Тест отменён: не удалось проверить исходное состояние ламп."
             return
         }
 
-        let originalStates = channels.map { states[Int($0)] }
-        guard channels.allSatisfy({ flags[Int($0)] == 0 }) else {
-            let affected = channels.filter { flags[Int($0)] != 0 }
-                .map { String(format: "0x%02X", $0) }
-                .joined(separator: ", ")
+        let originalStates = channels.compactMap {
+            frm87LampSnapshot.digitalState(for: $0)
+        }
+        guard channels.allSatisfy({ frm87LampSnapshot.shortCircuitFlag(for: $0) == 0 }) else {
+            let affected = channels.filter {
+                frm87LampSnapshot.shortCircuitFlag(for: $0) != 0
+            }
+            .map { String(format: "0x%02X", $0) }
+            .joined(separator: ", ")
             lastLampTestMessage = "Тест заблокирован: FRM сообщает о коротком замыкании на канале(ах) \(affected)."
             return
         }
-        guard originalStates.allSatisfy({ $0 == 0 || $0 == 1 }) else {
+        guard originalStates.count == channels.count,
+              originalStates.allSatisfy({ $0 == 0 || $0 == 1 }) else {
             lastLampTestMessage = "Тест отменён: исходное состояние одного из каналов не распознано."
             return
         }
@@ -776,12 +781,10 @@ final class BluetoothManager: NSObject, ObservableObject {
                 name: "STATUS_LAMPEN_DIGITAL_AFTER_TEST",
                 localIdentifier: 0x02
             )
-            let afterStates = frm87LampSnapshot.digitalStates
             let restored = afterRecord.status == .positive &&
-                afterRecord.parsedValueCount == 32 &&
-                afterStates != nil &&
+                (afterRecord.parsedValueCount == 31 || afterRecord.parsedValueCount == 32) &&
                 channels.enumerated().allSatisfy { index, channel in
-                    afterStates?[Int(channel)] == originalStates[index]
+                    frm87LampSnapshot.digitalState(for: channel) == originalStates[index]
                 }
 
             if activationSuccess && offSuccess && restored {
@@ -798,13 +801,8 @@ final class BluetoothManager: NSObject, ObservableObject {
     func lampStatusSummary(for function: LightFunction) -> String? {
         let channels = function.frm87LampChannelIDs
         guard !channels.isEmpty else { return "Канал FRM_87 не сопоставлен" }
-        guard let digitalStates = frm87LampSnapshot.digitalStates else {
-            return "Статус FRM_87 ещё не считан"
-        }
-
-        let states = channels.compactMap { channel -> UInt8? in
-            guard Int(channel) < digitalStates.count else { return nil }
-            return digitalStates[Int(channel)]
+        let states = channels.compactMap {
+            frm87LampSnapshot.digitalState(for: $0)
         }
         guard states.count == channels.count,
               states.allSatisfy({ $0 == 0 || $0 == 1 }) else {
@@ -820,17 +818,15 @@ final class BluetoothManager: NSObject, ObservableObject {
             outputText = "Выход: ЧАСТИЧНО"
         }
 
-        let shortCircuitValues = channels.compactMap { channel -> UInt8? in
-            guard let flags = frm87LampSnapshot.shortCircuitFlags,
-                  Int(channel) < flags.count else { return nil }
-            return flags[Int(channel)]
+        let shortCircuitValues = channels.compactMap {
+            frm87LampSnapshot.shortCircuitFlag(for: $0)
         }
         let shortCircuitText: String
         if shortCircuitValues.count != channels.count {
             shortCircuitText = "КЗ: не считано"
         } else if shortCircuitValues.allSatisfy({ $0 == 0 }) {
             shortCircuitText = "КЗ: НЕТ"
-        } else if shortCircuitValues.allSatisfy({ $0 == 1 }) {
+        } else if shortCircuitValues.contains(1) {
             shortCircuitText = "КЗ: ДА"
         } else {
             shortCircuitText = "КЗ: статус не распознан"
@@ -1742,7 +1738,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             if self.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
                 await self.runFRM87StatusProbes()
                 let parsedStatusCount = self.frm87ServiceRecords.filter {
-                    $0.status == .positive && $0.parsedValueCount == 32
+                    $0.status == .positive && ($0.parsedValueCount == 31 || $0.parsedValueCount == 32)
                 }.count
                 self.stateText = parsedStatusCount == 3
                     ? "FRM_87 идентифицирован; 3 статуса ламп считаны"
