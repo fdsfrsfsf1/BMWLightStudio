@@ -118,13 +118,30 @@ enum BMWKWPCodec {
             throw BMWKWPCodecError.invalidLength
         }
 
-        let payloadLength = Int(format & 0x3F)
+        let shortPayloadLength = Int(format & 0x3F)
+        let payloadStart: Int
+        let payloadLength: Int
+        let expectedLength: Int
 
-        guard payloadLength > 0 else {
-            throw BMWKWPCodecError.invalidLength
+        if shortPayloadLength > 0 {
+            // Standard KWP frame: the payload length is stored in the
+            // six low bits of the format byte.
+            payloadStart = 3
+            payloadLength = shortPayloadLength
+            expectedLength = 4 + payloadLength
+        } else {
+            // Extended KWP frame: a zero length in the format byte means
+            // the payload length follows the two address bytes.
+            guard bytes.count >= 6 else {
+                throw BMWKWPCodecError.invalidLength
+            }
+            payloadStart = 4
+            payloadLength = Int(bytes[3])
+            guard payloadLength > 0 else {
+                throw BMWKWPCodecError.invalidLength
+            }
+            expectedLength = 5 + payloadLength
         }
-
-        let expectedLength = 4 + payloadLength
 
         guard bytes.count == expectedLength else {
             throw BMWKWPCodecError.invalidLength
@@ -143,7 +160,7 @@ enum BMWKWPCodec {
             format: format,
             target: bytes[1],
             source: bytes[2],
-            payload: Array(bytes[3..<(3 + payloadLength)]),
+            payload: Array(bytes[payloadStart..<(payloadStart + payloadLength)]),
             raw: bytes
         )
     }
@@ -1192,6 +1209,34 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
 
             log("KWP CHECKSUM REJECTION TEST: PASSED")
+
+            // Regression fixture for the extended-length format observed
+            // in the E90 FRM_87 30 02 01 / 30 16 01 status responses.
+            let extendedPayload: [UInt8] = [0x70, 0x02] +
+                Array(repeating: 0x00, count: 97)
+            var extendedFrame: [UInt8] = [
+                0x80, 0xF1, 0x72, UInt8(extendedPayload.count)
+            ]
+            extendedFrame.append(contentsOf: extendedPayload)
+            extendedFrame.append(BMWKWPCodec.calculateChecksum(extendedFrame))
+
+            let extendedParsed = try BMWKWPCodec.parseFrame(extendedFrame)
+            guard extendedParsed.raw.count == 104,
+                  extendedParsed.payload.count == 99,
+                  extendedParsed.payload.starts(with: [0x70, 0x02]),
+                  BMWFRM1Diagnostic.isFRMAddressResponse(extendedParsed.raw) else {
+                log("KWP EXTENDED-LENGTH TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP EXTENDED-LENGTH TEST: PASSED")
+
+            var corruptedExtendedFrame = extendedFrame
+            corruptedExtendedFrame[corruptedExtendedFrame.count - 1] ^= 0x01
+            guard (try? BMWKWPCodec.parseFrame(corruptedExtendedFrame)) == nil else {
+                log("KWP EXTENDED CHECKSUM REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidChecksum
+            }
+            log("KWP EXTENDED CHECKSUM REJECTION TEST: PASSED")
 
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
