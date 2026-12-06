@@ -229,7 +229,9 @@ struct BMWECUIdentificationRecord {
     let checksumValid: Bool
 
     var identification: BMWECUIdentificationPayload? {
-        guard let option else { return nil }
+        guard status == .positive,
+              checksumValid,
+              let option else { return nil }
         return BMWECUIdentificationPayload.parse(
             payload: [0x5A, option] + identifierBytes,
             option: option
