@@ -185,6 +185,30 @@ struct BMWECUIdentificationPayload {
         return partNumber(from: Array(data.prefix(6)))
     }
 
+    /// 1A 87 hardware number: decode only the captured three-group BCD layout.
+    var decodedECUHardwareNumber: String? {
+        guard option == 0x87, data.count == 18 else { return nil }
+        let groups = stride(from: 0, to: data.count, by: 6).map {
+            Array(data[$0..<($0 + 6)])
+        }
+        guard let first = groups.first,
+              groups.allSatisfy({ $0 == first }) else {
+            return nil
+        }
+        return partNumber(from: first)
+    }
+
+    /// Supplier serial is exposed only as printable ASCII; no numeric
+    /// interpretation is inferred from it.
+    var decodedSupplierSerial: String? {
+        guard option == 0x89,
+              !data.isEmpty,
+              data.allSatisfy({ (0x20...0x7E).contains($0) }) else {
+            return nil
+        }
+        return printableASCII
+    }
+
     /// 1A 91 is accepted only when the same valid six-byte BCD field is
     /// repeated exactly three times, as in the captured response.
     var decodedBMWManufacturerPartNumber: String? {
@@ -204,14 +228,7 @@ struct BMWECUIdentificationPayload {
         case 0x80:
             return leadingBMWPartNumberCandidate != nil
         case 0x87:
-            guard data.count >= 6, data.count.isMultiple(of: 6) else { return false }
-            return stride(from: 0, to: data.count, by: 6).allSatisfy { offset in
-                let group = Array(data[offset..<(offset + 6)])
-                return group[0] == 0x00 && group[1] == 0x00 &&
-                    group.dropFirst(2).allSatisfy {
-                        ($0 >> 4) <= 9 && ($0 & 0x0F) <= 9
-                    }
-            }
+            return decodedECUHardwareNumber != nil
         case 0x89:
             return !data.isEmpty && data.allSatisfy { (0x20...0x7E).contains($0) }
         case 0x91:
