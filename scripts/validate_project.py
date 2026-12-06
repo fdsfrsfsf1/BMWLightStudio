@@ -425,5 +425,15 @@ assert project.count("MARKETING_VERSION = 1.0") == 2
 assert project.count("CURRENT_PROJECT_VERSION = 1") == 2
 assert project.count("TARGETED_DEVICE_FAMILY = 1") == 2
 
+editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
+library = (ROOT / "BMWLightStudio/BMWLightShowLibrary.swift").read_text(encoding="utf-8")
+assert "showDeleteScenarioConfirmation" in editor
+assert "scenarioPendingDeletion = scenario.id" in editor
+assert "library.delete(id: id)" in editor
+assert "Button(\"Удалить\", role: .destructive)" in editor
+assert "func delete(id: UUID)" in library
+
+print("PASS: saved light-show scenarios can be deleted with explicit confirmation")
+
 print("PASS: positive FRM_87 replies are not misreported as decoded lamp states")
 print("PASS: app bundle has an iPhone-only display name and version metadata")
