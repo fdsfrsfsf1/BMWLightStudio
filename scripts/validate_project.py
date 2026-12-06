@@ -55,7 +55,7 @@ assert "commandsVerified = true" not in manager, (
 )
 
 # FRM_87 LampNrTexte IDs are reference channel identifiers only.
-channel_groups = re.findall(r"frm87LampChannelIDs: \\[(.*?)\\]", models)
+channel_groups = re.findall(r"frm87LampChannelIDs: \[(.*?)\]", models)
 channel_ids = [
     int(value, 16)
     for group in channel_groups
