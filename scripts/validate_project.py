@@ -162,7 +162,7 @@ print("PASS: FRM hardware number requires three identical valid BCD groups in 1A
 # Preserve each read-only ECU identification request as a structured result.
 assert "struct BMWECUIdentificationRecord" in bluetooth
 assert "identifierBytes: [UInt8]" in bluetooth
-assert "record.confirmsKnownBMWFRMPartNumber" in bluetooth
+assert "identificationRecord.confirmsKnownBMWFRMPartNumber" in bluetooth
 assert "enum BMWECUProbeStatus" in bluetooth
 assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
 status_markers = {
