@@ -42,9 +42,9 @@ enum BMWDiagnosticResponseAnalyzer {
 
         let compact = upper
             .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "\\t", with: "")
-            .replacingOccurrences(of: "\\r", with: "")
-            .replacingOccurrences(of: "\\n", with: "")
+            .replacingOccurrences(of: "\t", with: "")
+            .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\n", with: "")
             .replacingOccurrences(of: ">", with: "")
 
         guard !compact.isEmpty,
@@ -64,7 +64,7 @@ enum BMWDiagnosticResponseAnalyzer {
             return result(
                 .negative,
                 compact,
-                "Отрицательный диагностический ответ. Отклонённый сервис: \\(hex(bytes[1])); код причины (NRC): \\(hex(bytes[2]))."
+                "Отрицательный диагностический ответ. Отклонённый сервис: \(hex(bytes[1])); код причины (NRC): \(hex(bytes[2]))."
             )
         }
 
@@ -102,7 +102,7 @@ enum BMWDiagnosticResponseAnalyzer {
         _ frame: BMWKWPFrame,
         compact: String
     ) -> BMWDiagnosticAnalysis {
-        let header = "Адрес назначения: \\(hex(frame.target)); адрес источника: \\(hex(frame.source)); длина данных: \\(frame.payload.count) байт."
+        let header = "Адрес назначения: \(hex(frame.target)); адрес источника: \(hex(frame.source)); длина данных: \(frame.payload.count) байт."
         let addressEvidence = frame.target == 0xF1 && frame.source == 0x72
             ? "Адреса соответствуют проверенному диагностическому обмену с ECU 0x72."
             : "Кадр корректен, но адреса не соответствуют эталонной паре ECU 0x72 / tester 0xF1."
@@ -113,12 +113,12 @@ enum BMWDiagnosticResponseAnalyzer {
                 .negative,
                 compact,
                 """
-                \\(header)
+                \(header)
                 Контрольная сумма и длина KWP-кадра проверены.
                 Отрицательный ответ ECU.
-                Отклонённый сервис: \\(hex(frame.payload[1])).
-                Код причины (NRC): \\(hex(frame.payload[2])).
-                \\(addressEvidence)
+                Отклонённый сервис: \(hex(frame.payload[1])).
+                Код причины (NRC): \(hex(frame.payload[2])).
+                \(addressEvidence)
                 """
             )
         }
@@ -132,10 +132,10 @@ enum BMWDiagnosticResponseAnalyzer {
             let optionText = hex(identification.option)
             let partNumberText =
                 identification.decodedBMWManufacturerPartNumber.map {
-                    "Номер аппаратной части производителя: \\($0) (совпадает с BMW OEM 61359128184)."
+                    "Номер аппаратной части производителя: \($0) (совпадает с BMW OEM 61359128184)."
                 }
                 ?? identification.leadingBMWPartNumberCandidate.map {
-                    "Кандидат номера BMW из 1A 80: \\($0). Это не самостоятельное подтверждение FRM."
+                    "Кандидат номера BMW из 1A 80: \($0). Это не самостоятельное подтверждение FRM."
                 }
                 ?? "Номер детали производителя по этому формату не распознан."
 
@@ -147,16 +147,16 @@ enum BMWDiagnosticResponseAnalyzer {
                 .kwpFrame,
                 compact,
                 """
-                \\(header)
+                \(header)
                 Контрольная сумма KWP проверена успешно.
-                Положительный ответ на чтение идентификатора 1A \\(optionText).
-                Поле: \\(identification.title).
-                Длина идентификационных данных: \\(identification.byteCount) байт.
-                Данные HEX: \\(identification.hex).
-                ASCII-представление: \\(identification.printableASCII).
-                \\(partNumberText)
-                \\(identityText)
-                \\(addressEvidence)
+                Положительный ответ на чтение идентификатора 1A \(optionText).
+                Поле: \(identification.title).
+                Длина идентификационных данных: \(identification.byteCount) байт.
+                Данные HEX: \(identification.hex).
+                ASCII-представление: \(identification.printableASCII).
+                \(partNumberText)
+                \(identityText)
+                \(addressEvidence)
                 """
             )
         }
@@ -172,11 +172,11 @@ enum BMWDiagnosticResponseAnalyzer {
                 .obd,
                 compact,
                 """
-                \\(header)
+                \(header)
                 Контрольная сумма KWP проверена успешно.
                 Тип ответа: OBD-II Mode 01, PID 00.
-                Данные: \\(payloadHex).
-                \\(pidDescription)
+                Данные: \(payloadHex).
+                \(pidDescription)
                 """
             )
         }
@@ -185,11 +185,11 @@ enum BMWDiagnosticResponseAnalyzer {
             .kwpFrame,
             compact,
             """
-            \\(header)
+            \(header)
             Контрольная сумма KWP проверена успешно.
-            Данные кадра: \\(payloadHex).
+            Данные кадра: \(payloadHex).
             Идентификация конкретного блока не выполнена.
-            \\(addressEvidence)
+            \(addressEvidence)
             """
         )
     }
@@ -212,7 +212,7 @@ enum BMWDiagnosticResponseAnalyzer {
         return result(
             .obd,
             compact,
-            "Ответ OBD-II Mode 01, PID 00. \\(details)"
+            "Ответ OBD-II Mode 01, PID 00. \(details)"
         )
     }
 
@@ -254,7 +254,7 @@ enum BMWDiagnosticResponseAnalyzer {
             type: type,
             normalizedValue: value,
             explanation: explanation,
-            formattedText: "\\(type.rawValue)\\n\\(explanation)"
+            formattedText: "\(type.rawValue)\n\(explanation)"
         )
     }
 }
