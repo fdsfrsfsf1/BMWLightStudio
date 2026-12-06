@@ -110,8 +110,8 @@ struct HomeView: View {
                     // MARK: Footer
 
                     Text(
-                        "BMWLightStudio · ECU 0x72. " +
-                        "Диагностика и управление находятся в разработке."
+                        "BMWLightStudio · FRM_87. " +
+                        "Статусы и краткие тесты каналов."
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -199,6 +199,7 @@ struct HomeView: View {
                     bluetooth.scan()
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled(bluetooth.lightTestRunning)
 
                 Button(
                     bluetooth.isConnected
@@ -213,8 +214,8 @@ struct HomeView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(
-                    !bluetooth.isConnected &&
-                    bluetooth.discoveredNames.isEmpty
+                    bluetooth.lightTestRunning ||
+                    (!bluetooth.isConnected && bluetooth.discoveredNames.isEmpty)
                 )
             }
 
