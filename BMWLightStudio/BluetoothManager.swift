@@ -1253,9 +1253,9 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
             log("KWP EXTENDED CHECKSUM REJECTION TEST: PASSED")
 
-            let extendedStreamFixture = "BUS INIT: OK\\r\\n" +
+            let extendedStreamFixture = "BUS INIT: OK\r\n" +
                 BMWKWPCodec.hex(extendedFrame).replacingOccurrences(of: " ", with: "") +
-                "\\r\\n>"
+                "\r\n>"
             guard let extractedExtended = extractKWPFrame(from: extendedStreamFixture),
                   extractedExtended == extendedFrame else {
                 log("KWP EXTENDED STREAM EXTRACTION TEST: FAILED")
