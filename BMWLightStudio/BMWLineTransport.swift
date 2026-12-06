@@ -237,7 +237,7 @@ struct BMWECUIdentificationPayload {
 
 /// One indexed record from an FRM_87 status payload. The bytes are retained
 /// exactly as received; they are not interpreted as ON/OFF or fault values.
-struct BMWFRM87RawIndexedRecord: Identifiable {
+struct BMWFRM87RawIndexedRecord: Identifiable, Equatable {
     let channelIndex: UInt8
     let bytes: [UInt8]
 
@@ -250,7 +250,7 @@ struct BMWFRM87RawIndexedRecord: Identifiable {
 
 /// A structural description of a captured status payload. It deliberately
 /// separates verified record boundaries from the still-unknown byte meanings.
-struct BMWFRM87RawStatusEvidence {
+struct BMWFRM87RawStatusEvidence: Equatable {
     let leadingByte: UInt8?
     let indexedRecords: [BMWFRM87RawIndexedRecord]
     let opaqueBytes: [UInt8]
