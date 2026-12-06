@@ -133,7 +133,11 @@ assert "KWP EXTENDED STREAM EXTRACTION TEST: PASSED" in bluetooth
 assert "expectedLength = 5 + Int(bytes[3])" in bluetooth
 assert "KWP EXTENDED CHECKSUM REJECTION TEST: PASSED" in bluetooth
 assert "VALID POSITIVE RESPONSE, CHANNEL LAYOUT NOT DECODED" in bluetooth
-assert "Разбор каналов:" in report
+assert "Расшифровка каналов: ОТКЛЮЧЕНА (формат FRM_87 не подтверждён)" in report
+assert "KWP frame HEX:" in report
+assert "Output testing is limited to the documented" not in (ROOT / "README.md").read_text(encoding="utf-8")
+assert "uses mapped IDs only inside" not in (ROOT / "README.md").read_text(encoding="utf-8")
+assert "These IDs are display/reference data only in this build. They are not sent to the vehicle." in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "BMWKWPCodec.parseFrame(frame)" in transport
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
 
