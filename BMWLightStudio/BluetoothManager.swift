@@ -1283,6 +1283,13 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
             log("KWP EXTENDED STREAM EXTRACTION TEST: PASSED")
 
+            guard BMWFRM87RawStatusDecoder.capturedFixtureSelfTest() else {
+                log("FRM_87 RAW STATUS STRUCTURE TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("FRM_87 RAW STATUS STRUCTURE TEST: PASSED")
+            log("Indexed raw bytes validated; lamp-state meanings remain undecoded")
+
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
         } catch {
