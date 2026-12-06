@@ -10,9 +10,19 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
   - Transmit characteristic `2AF1`
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
 - Read-only diagnostic probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
-- KWP frame validation, address checks, checksum checks, and raw response logging.
+- KWP frame validation, address checks, checksum checks, and structured per-probe reporting.
+- Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
+- Live Control displays all 20 front/rear functions but remains locked until both FRM identity and output commands are verified.
 - Lighting catalog: 11 front functions and 9 rear functions.
 - Live light control and light-show execution remain locked until the ECU identity and each control command are independently verified on the vehicle.
+
+## ECU hardware identification
+
+The read-only identification path preserves each response independently, including request option, response status, addresses, checksum result, raw KWP frame, and raw identifier bytes.
+
+The captured E90 session includes a positive `1A 91` response whose 18 identifier bytes contain the same six-byte BCD group three times: `00 00 09 12 81 84`. The decoder accepts the BMW part number `9128184` only when all three groups are identical and every BCD nibble is valid. BMW OEM `61359128184` is catalogued as a Footwell Module / FRM for selected E90/E91 applications. The `1A 80` field is treated only as a candidate and cannot confirm the hardware identity by itself.
+
+This identifies the responding hardware part number, not the exact FRM generation, software version, vehicle coding, or compatibility with any output-control command. Unknown payloads remain raw HEX and are not guessed.
 
 ## Safety boundary
 
