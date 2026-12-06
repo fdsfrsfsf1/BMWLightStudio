@@ -188,6 +188,7 @@ extension BluetoothManager {
 
         Результат последнего теста:
         \(lastLampTestMessage)
+        Блокировка безопасности: \(frm87OutputSafetyLockout ? "АКТИВНА" : "не активна")
 
         Используется только краткий ShortTermAdjustment с OFF и возвратом управления. Постоянные переключатели остаются заблокированы.
 
