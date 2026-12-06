@@ -7,6 +7,8 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
+assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
+report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 
 
 def parse_catalog(section: str):
