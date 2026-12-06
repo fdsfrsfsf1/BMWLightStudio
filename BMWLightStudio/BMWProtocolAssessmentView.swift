@@ -120,11 +120,11 @@ struct BMWProtocolAssessmentView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("FRM_87 · последние запросы и тесты")
+                Text("FRM_87 · ответы статусов")
                     .font(.subheadline.weight(.semibold))
 
                 if manager.frm87ServiceRecords.isEmpty {
-                    Text("Статусы каналов будут считаны после подтверждения FRM_87.")
+                    Text("Запросы статусов ещё не выполнялись.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 } else {
@@ -143,7 +143,9 @@ struct BMWProtocolAssessmentView: View {
                                 .font(.caption2.monospaced())
                                 .foregroundColor(.secondary)
                             if record.command.hasPrefix("STATUS_") {
-                                Text("\(record.parsedValueCount) значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                Text(record.parsedValueCount > 0
+                                     ? "\(record.parsedValueCount) значений декодировано · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")"
+                                     : "Ответ получен, формат не декодирован · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             } else {
