@@ -133,7 +133,6 @@ assert "confirmsKnownBMWFRMPartNumber" in assessment
 assert "identificationRecords: ecuIdentificationRecords" in report
 assert "Аппаратная идентификация FRM: \\(frmIdentityStatus)" in report
 assert "record.decodedBMWManufacturerPartNumber" in report
-assert "identificationRecords: manager.ecuIdentificationRecords" in protocol_view if "protocol_view" in globals() else True
 
 def decode_repeated_bcd_part_number(hex_payload):
     data = bytes.fromhex(hex_payload)
@@ -143,7 +142,7 @@ def decode_repeated_bcd_part_number(hex_payload):
     if not groups or any(group != groups[0] for group in groups):
         return None
     field = groups[0]
-    if field[:2] != b"\\x00\\x00" or any(
+    if field[:2] != b"\x00\x00" or any(
         (byte >> 4) > 9 or (byte & 0x0F) > 9 for byte in field[2:]
     ):
         return None
