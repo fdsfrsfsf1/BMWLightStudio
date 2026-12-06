@@ -163,6 +163,8 @@ print("PASS: FRM hardware number requires three identical valid BCD groups in 1A
 assert "struct BMWECUIdentificationRecord" in bluetooth
 assert "identifierBytes: [UInt8]" in bluetooth
 assert "identificationRecord.confirmsKnownBMWFRMPartNumber" in bluetooth
+assert "guard status == .positive" in bluetooth
+assert "checksumValid," in bluetooth
 assert "enum BMWECUProbeStatus" in bluetooth
 assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
 status_markers = {
@@ -201,6 +203,10 @@ home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
 assert "manager: lightCommands" in home
+assert "func updateFRMVerification(_ verified: Bool)" in manager
+assert "lightCommands.updateFRMVerification(" in home
+assert "$0.confirmsKnownBMWFRMPartNumber" in home
+assert "commandsVerified = false" in manager
 
 print("PASS: Live Control lists all 20 front and rear functions behind both safety gates")
 
