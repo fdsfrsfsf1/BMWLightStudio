@@ -129,6 +129,11 @@ assert "groups.allSatisfy({ $0 == first })" in transport
 assert 'decodedBMWManufacturerPartNumber == "9128184"' in transport
 assert "identificationRecords: [BMWECUIdentificationRecord] = []" in assessment
 assert "hasConfirmedFRMPartNumber" in assessment
+assert "var hasValidAddressedKWPFrame: Bool" in bluetooth
+assert "var confirmsECUAddressResponse: Bool" in bluetooth
+assert "$0.confirmsECUAddressResponse" in assessment
+assert "hasAddressedECUFrame" in assessment
+assert "addressesOK" not in assessment
 assert "confirmsKnownBMWFRMPartNumber" in assessment
 assert "identificationRecords: ecuIdentificationRecords" in report
 assert "Аппаратная идентификация FRM: \\(frmIdentityStatus)" in report
