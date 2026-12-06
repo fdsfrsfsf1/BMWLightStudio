@@ -272,7 +272,8 @@ enum BMWFRM87RawStatusDecoder {
         payload: [UInt8],
         localIdentifier: UInt8
     ) -> BMWFRM87RawStatusEvidence? {
-        guard payload.count >= 2,
+        guard [0x02, 0x14, 0x16].contains(localIdentifier),
+              payload.count >= 2,
               payload[0] == 0x70,
               payload[1] == localIdentifier else {
             return nil
