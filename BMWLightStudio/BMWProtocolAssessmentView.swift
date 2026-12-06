@@ -119,6 +119,39 @@ struct BMWProtocolAssessmentView: View {
                 }
             }
 
+            VStack(alignment: .leading, spacing: 8) {
+                Text("FRM_87 · статусы ламп")
+                    .font(.subheadline.weight(.semibold))
+
+                if manager.frm87ServiceRecords.isEmpty {
+                    Text("Статусы каналов будут считаны после подтверждения FRM_87.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(manager.frm87ServiceRecords.indices.suffix(3), id: \.self) { index in
+                        let record = manager.frm87ServiceRecords[index]
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(record.command)
+                                    .font(.caption.monospaced().weight(.semibold))
+                                Spacer()
+                                Text(record.status.rawValue)
+                                    .font(.caption2)
+                                    .foregroundColor(record.status == .positive ? .green : .secondary)
+                            }
+                            Text("\(record.parsedValueCount)/32 значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                            if record.parsedValueCount == 0, !record.payloadHex.isEmpty {
+                                Text("RAW: \(record.payloadHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+
             Divider()
 
             Text("Адрес 0x72 сам по себе не доказывает FRM. Номер 9128184 подтверждается только по проверенной структуре 1A 91; поколение, ПО и кодировка блока этим не определяются.")
