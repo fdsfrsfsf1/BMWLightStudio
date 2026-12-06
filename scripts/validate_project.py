@@ -430,6 +430,18 @@ for required_signing_setting in (
     )
 assert "PROFILE_APP_ID" in signed_workflow and "Team ID does not match" in signed_workflow
 assert "Signed installation without a local Mac" in (ROOT / "README.md").read_text(encoding="utf-8")
+readme = (ROOT / "README.md").read_text(encoding="utf-8")
+for sideload_requirement in (
+    "Free iPhone installation from Windows",
+    "BMWLightStudio-unsigned.ipa",
+    "sideloadly.io",
+    "Developer Mode",
+    "valid for 7 days",
+    "up to 3 sideloaded apps",
+):
+    assert sideload_requirement in readme, (
+        f"Windows sideload instructions are missing {sideload_requirement}"
+    )
 
 print("PASS: signed IPA workflow validates Apple team, bundle ID, certificate, and profile")
 
