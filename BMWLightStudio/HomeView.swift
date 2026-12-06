@@ -88,7 +88,7 @@ struct HomeView: View {
                         } label: {
                             MenuTile(
                                 title: "Live Control",
-                                detail: "Ручное управление",
+                                detail: "Статусы и краткие тесты",
                                 symbol: "slider.horizontal.3"
                             )
                         }
