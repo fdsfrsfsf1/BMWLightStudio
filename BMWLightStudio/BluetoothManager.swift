@@ -773,7 +773,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
 
             if sessionEndedByFallback {
-                lastLampTestMessage = "Возврат управления не ответил; FRM принял STOP_DIAGNOSTIC_SESSION. Тест остановлен. Проверь свет визуально перед дальнейшей работой."
+                setFRM87OutputSafetyLockout(true)
+                lastLampTestMessage = "Возврат управления не ответил; FRM принял STOP_DIAGNOSTIC_SESSION. Блокировка сохранена до выключения зажигания и отключения адаптера."
                 return
             }
 
