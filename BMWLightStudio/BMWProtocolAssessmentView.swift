@@ -8,7 +8,8 @@ struct BMWProtocolAssessmentView: View {
         BMWProtocolAssessment.evaluate(
             log: manager.obdLog,
             isBluetoothConnected: manager.isConnected,
-            isAdapterReady: manager.obdReady
+            isAdapterReady: manager.obdReady,
+            identificationRecords: manager.ecuIdentificationRecords
         )
     }
 
@@ -59,6 +60,12 @@ struct BMWProtocolAssessmentView: View {
                 details: assessment.frmDetails
             )
 
+            statusRow(
+                title: "Аппаратная идентификация FRM",
+                level: assessment.frmIdentity,
+                details: assessment.frmIdentityDetails
+            )
+
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
@@ -93,7 +100,7 @@ struct BMWProtocolAssessmentView: View {
 
             Divider()
 
-            Text("Важно: ответ ECU 0x72 ещё не доказывает, что это FRM1. Для точной идентификации нужен аппаратный номер блока.")
+            Text("Адрес 0x72 сам по себе не доказывает FRM. Номер 9128184 подтверждается только по проверенной структуре 1A 91; поколение, ПО и кодировка блока этим не определяются.")
                 .font(.caption)
                 .foregroundColor(.secondary)
 
