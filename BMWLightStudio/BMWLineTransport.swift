@@ -391,8 +391,9 @@ enum BMWFRM87RawStatusDecoder {
 
 // MARK: - FRM_87 lamp status snapshots
 
-/// Placeholder for future verified FRM_87 status decoding.
-/// Captured response layouts are not yet understood, so these values remain nil.
+/// Placeholder for future semantic FRM_87 status decoding.
+/// Raw record boundaries are extracted separately, but field meanings and mapping
+/// to LampNrTexte are unverified, so these semantic state arrays remain nil.
 struct BMWFRM87LampSnapshot {
     var digitalStates: [UInt8]?
     var shortCircuitFlags: [UInt8]?
@@ -404,16 +405,15 @@ struct BMWFRM87LampSnapshot {
         shortCircuitCounters: nil
     )
 
-    /// The captured E90 replies do not match a verified flat 31/32-byte
-    /// channel array: 0x02 returned indexed two-byte records, 0x14 a short
-    /// opaque payload, and 0x16 indexed one-byte pairs. Preserve these replies
-    /// as raw data until each SGBD layout is independently confirmed.
+    /// Captured E90 replies have indexed raw record structures, not verified
+    /// flat state arrays: 0x02 has two raw bytes per record, 0x14 is opaque,
+    /// and 0x16 has one raw byte per record. Preserve semantic fields as nil.
     static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]? {
         return nil
     }
 
-    /// Deliberately does not populate status fields until the response schema
-    /// and channel indexing are verified against the exact FRM_87 SGBD.
+    /// Deliberately does not populate semantic status fields until byte meanings
+    /// and LampNrTexte alignment are verified against the exact FRM_87 SGBD.
     mutating func update(localIdentifier: UInt8, values: [UInt8]) {
         // Raw response bytes are retained in BMWFRM87ServiceRecord instead.
     }
