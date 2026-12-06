@@ -1741,12 +1741,23 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             if self.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
                 await self.runFRM87StatusProbes()
-                let parsedStatusCount = self.frm87ServiceRecords.filter {
-                    $0.status == .positive && ($0.parsedValueCount == 31 || $0.parsedValueCount == 32)
-                }.count
-                self.stateText = parsedStatusCount == 3
-                    ? "FRM_87 идентифицирован; 3 статуса ламп считаны"
-                    : "FRM_87 идентифицирован; статусы ламп доступны частично"
+                func parsedStatus(_ localIdentifier: UInt8) -> Bool {
+                    self.frm87ServiceRecords.contains {
+                        $0.localIdentifier == localIdentifier &&
+                        $0.status == .positive &&
+                        ($0.parsedValueCount == 31 || $0.parsedValueCount == 32)
+                    }
+                }
+                let digitalStatusReady = parsedStatus(0x02)
+                let shortCircuitStatusReady = parsedStatus(0x14)
+                let counterStatusReady = parsedStatus(0x16)
+                if digitalStatusReady && shortCircuitStatusReady && counterStatusReady {
+                    self.stateText = "FRM_87 идентифицирован; состояния, флаги КЗ и счётчики считаны"
+                } else if digitalStatusReady && shortCircuitStatusReady {
+                    self.stateText = "FRM_87 идентифицирован; состояния и флаги КЗ считаны"
+                } else {
+                    self.stateText = "FRM_87 идентифицирован; статусы ламп доступны частично"
+                }
             } else {
                 self.stateText = "Идентификация ECU 0x72 завершена; тип блока не подтверждён"
             }
