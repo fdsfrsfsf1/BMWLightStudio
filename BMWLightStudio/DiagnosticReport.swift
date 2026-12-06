@@ -138,6 +138,34 @@ extension BluetoothManager {
 
         """)
 
+        let frm87ServiceLines = frm87ServiceRecords.map { record in
+            """
+            \(record.command)
+            Статус: \(record.status.rawValue)
+            Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
+            Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
+            Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
+            Значений: \(record.parsedValueCount)/32
+            Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
+            """
+        }.joined(separator: "\n")
+
+        let lampStatusLines = LightCatalog.all.map { function in
+            "\(function.title): \(lampStatusSummary(for: function) ?? "статус недоступен")"
+        }.joined(separator: "\n")
+
+        sections.append("""
+        ================= FRM_87 · READ-ONLY STATUS =================
+
+        \(frm87ServiceLines.isEmpty ? "Запросы статусов FRM_87 ещё не выполнялись." : frm87ServiceLines)
+
+        Состояние функций:
+        \(lampStatusLines)
+
+        Все запросы этого раздела используют ReportCurrentState. Команды активации и сброса короткого замыкания не отправляются.
+
+        """)
+
         sections.append("""
         ================= ИТОГОВЫЙ СТАТУС =================
 
