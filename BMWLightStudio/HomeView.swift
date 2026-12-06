@@ -77,9 +77,10 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
-                            PlaceholderView(
+                            LightListView(
                                 title: "Live Control",
-                                subtitle: "Ручное управление светом в реальном времени"
+                                items: LightCatalog.all,
+                                manager: lightCommands
                             )
                         } label: {
                             MenuTile(
