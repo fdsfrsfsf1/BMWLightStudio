@@ -201,7 +201,7 @@ assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
 assert 'String(format: "30%02X01", probe.localIdentifier)' in bluetooth
 assert "await self.runFRM87StatusProbes()" in bluetooth
 assert "frm87LampSnapshot.update" in bluetooth
-assert "bluetooth.lampStatusSummary(for: item)" in home
+assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "FRM_87 · READ-ONLY STATUS" in report
 assert "Команды активации и сброса короткого замыкания не отправляются." in report
 
