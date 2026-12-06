@@ -130,6 +130,9 @@ assert "shortPayloadLength = Int(format & 0x3F)" in bluetooth
 assert "expectedLength = 5 + payloadLength" in bluetooth
 assert "KWP EXTENDED-LENGTH TEST: PASSED" in bluetooth
 assert "KWP EXTENDED STREAM EXTRACTION TEST: PASSED" in bluetooth
+assert "KWP ADDRESS REJECTION TEST: PASSED" in bluetooth
+assert "KWP TRUNCATED FRAME REJECTION TEST: PASSED" in bluetooth
+assert "KWP ZERO-LENGTH EXTENDED REJECTION TEST: PASSED" in bluetooth
 assert "expectedLength = 5 + Int(bytes[3])" in bluetooth
 assert "KWP EXTENDED CHECKSUM REJECTION TEST: PASSED" in bluetooth
 assert "VALID POSITIVE RESPONSE, CHANNEL LAYOUT NOT DECODED" in bluetooth
