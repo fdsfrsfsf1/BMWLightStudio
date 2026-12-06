@@ -139,6 +139,9 @@ struct BMWProtocolAssessmentView: View {
                                     .font(.caption2)
                                     .foregroundColor(record.status == .positive ? .green : .secondary)
                             }
+                            Text("REQ: \(record.requestHex.isEmpty ? "—" : record.requestHex)")
+                                .font(.caption2.monospaced())
+                                .foregroundColor(.secondary)
                             if record.command.hasPrefix("STATUS_") {
                                 Text("\(record.parsedValueCount) значений · \(record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено")")
                                     .font(.caption2)
