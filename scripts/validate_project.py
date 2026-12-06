@@ -13,6 +13,10 @@ models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
+assert "это справочные ID из таблицы LampNrTexte" in report
+assert "не подтверждают индексы записей live-статуса FRM_87" in report
+print("PASS: exported report distinguishes reference IDs from live status indexes")
+
 
 swift_sources = list((ROOT / "BMWLightStudio").glob("*.swift"))
 assert all("frm87LampChannelIDs" not in path.read_text(encoding="utf-8") for path in swift_sources), (
