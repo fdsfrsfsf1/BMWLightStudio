@@ -99,6 +99,15 @@ struct BMWDiagnosticAnalyzerView: View {
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(
             "86F11841008018001178"
         )
+        let extended = BMWDiagnosticResponseAnalyzer.analyze(
+            "C0F172035A800000"
+        )
+        let wrappedNegative = BMWDiagnosticResponseAnalyzer.analyze(
+            "83F1727F1A1190"
+        )
+        let corruptedExtended = BMWDiagnosticResponseAnalyzer.analyze(
+            "C0F172035A800001"
+        )
 
         return [
             (
@@ -115,6 +124,22 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Проверка контрольной суммы",
                 corrupted.type == .checksumError,
                 "Последний байт изменён с 79 на 78"
+            )
+            ,
+            (
+                "Расширенный KWP-кадр",
+                extended.type == .kwpFrame,
+                "C0F172035A800000 · длина и checksum корректны"
+            ),
+            (
+                "Отрицательный ответ внутри KWP",
+                wrappedNegative.type == .negative,
+                "83F1727F1A1190 · сервис 1A, NRC 11"
+            ),
+            (
+                "Повреждённая контрольная сумма extended KWP",
+                corruptedExtended.type == .checksumError,
+                "C0F172035A800001 · checksum намеренно изменена"
             )
         ]
     }
