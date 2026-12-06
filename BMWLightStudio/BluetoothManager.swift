@@ -420,6 +420,10 @@ final class BluetoothManager: NSObject, ObservableObject {
         name: String,
         localIdentifier: UInt8
     ) async -> BMWFRM87ServiceRecord {
+        var clearedSnapshot = frm87LampSnapshot
+        clearedSnapshot.clear(localIdentifier: localIdentifier)
+        frm87LampSnapshot = clearedSnapshot
+
         let command = String(format: "30%02X01", localIdentifier)
         let startedAt = DispatchTime.now().uptimeNanoseconds
 
