@@ -429,6 +429,11 @@ assert "commandsVerified = false" in manager
 assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
 assert "BMWDiagnosticAnalyzerView(manager: bluetooth)" in home
+analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
+assert "message.range(of: \"] \")" in analyzer_view
+assert "message.hasPrefix(\"[\")" in analyzer_view
+assert "return Array(results.suffix(30))" in analyzer_view
+assert "BMWDiagnosticResponseAnalyzer.analyze($0)" in analyzer_view
 protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 for raw_evidence_field in (
     "record.rawResponse",
