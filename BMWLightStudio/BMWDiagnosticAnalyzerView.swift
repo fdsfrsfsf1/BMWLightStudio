@@ -122,8 +122,7 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Повреждённая контрольная сумма extended KWP",
                 corruptedExtended.type == .checksumError,
                 "C0F172035A800001 · checksum намеренно изменена"
-            )
-,
+            ),
             (
                 "Структуры статусов FRM_87",
                 frmStatusStructuresValid,
