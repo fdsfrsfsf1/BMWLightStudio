@@ -241,6 +241,8 @@ home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "Доступны статусы и краткие тесты каналов" not in home
 assert "Ответы статусов доступны только в сыром виде" in home
 assert "расшифровка каналов и управление лампами заблокированы" in home
+assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
+assert "Поделиться отчётом" in home
 assert "updatedSnapshot.update(localIdentifier:" in bluetooth
 assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
