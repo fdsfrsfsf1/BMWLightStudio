@@ -176,6 +176,28 @@ struct BMWProtocolAssessmentView: View {
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             }
+                            if let evidence = record.rawStatusEvidence {
+                                Text("Структура: \(evidence.structureDescription)")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                if let leadingByte = evidence.leadingByte {
+                                    Text("Дополнительный байт заголовка: \(String(format: "%02X", leadingByte))")
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(.secondary)
+                                }
+                                if !evidence.indexedRecords.isEmpty {
+                                    Text("RAW INDEXED: \(evidence.indexedRecordsSummary)")
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(.secondary)
+                                        .textSelection(.enabled)
+                                }
+                                if !evidence.opaqueBytes.isEmpty {
+                                    Text("RAW OPAQUE: \(evidence.opaqueBytesHex)")
+                                        .font(.caption2.monospaced())
+                                        .foregroundColor(.secondary)
+                                        .textSelection(.enabled)
+                                }
+                            }
                         }
                     }
                 }
