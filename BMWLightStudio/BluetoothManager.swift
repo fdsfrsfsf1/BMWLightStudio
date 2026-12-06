@@ -219,6 +219,7 @@ struct BMWECUIdentificationRecord {
     let option: UInt8?
     let status: BMWECUProbeStatus
     let timestamp: String
+    let durationMilliseconds: Int?
     let rawResponse: String
     let rawFrameHex: String
     let identifierHex: String
@@ -309,6 +310,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         command: String,
         option: UInt8? = nil,
         status: BMWECUProbeStatus,
+        durationMilliseconds: Int? = nil,
         rawResponse: String = "",
         frame: BMWKWPFrame? = nil,
         identifier: [UInt8] = []
@@ -318,6 +320,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             option: option,
             status: status,
             timestamp: timestamp(),
+            durationMilliseconds: durationMilliseconds,
             rawResponse: rawResponse.trimmingCharacters(in: .whitespacesAndNewlines),
             rawFrameHex: frame.map { BMWKWPCodec.hex($0.raw) } ?? "",
             identifierHex: BMWKWPCodec.hex(identifier),
@@ -1048,17 +1051,25 @@ final class BluetoothManager: NSObject, ObservableObject {
             self.stateText = "Ожидание ответа диагностического блока..."
 
             self.log("FRM TX: \(BMWFRMProbe.identificationCommand)")
+            let identificationStartedAt = DispatchTime.now().uptimeNanoseconds
 
             guard let response = await self.sendELMCommand(
                 BMWFRMProbe.identificationCommand,
                 timeoutNanoseconds: 5_000_000_000
             ) else {
-
-                self.recordECUProbe(command: "1A80", option: 0x80, status: .timeout)
+                let elapsed = Int((DispatchTime.now().uptimeNanoseconds - identificationStartedAt) / 1_000_000)
+                self.recordECUProbe(
+                    command: "1A80",
+                    option: 0x80,
+                    status: .timeout,
+                    durationMilliseconds: elapsed
+                )
                 self.log("FRM RX: тайм-аут")
                 self.stateText = "Ответ от FRM не получен"
                 return
             }
+
+            let identificationDuration = Int((DispatchTime.now().uptimeNanoseconds - identificationStartedAt) / 1_000_000)
 
             // Этап 5. Проверка полного KWP-кадра и чтение идентификаторов.
             // Все запросы ниже являются сервисами чтения (1A xx).
@@ -1082,7 +1093,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 } else {
                     self.stateText = "Ответ получен, но KWP-кадр не распознан"
                 }
-                self.recordECUProbe(command: "1A80", option: 0x80, status: .malformed, rawResponse: response)
+                self.recordECUProbe(command: "1A80", option: 0x80, status: .malformed, durationMilliseconds: identificationDuration, rawResponse: response)
                 self.log("Корректный полный KWP-кадр не обнаружен.")
                 self.log("Проверены HEX-последовательности внутри смешанного ответа ELM.")
                 self.log("Сохрани весь журнал для анализа.")
@@ -1102,7 +1113,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             guard frame.target == BMWFRMProbe.testerAddress,
                   frame.source == BMWFRMProbe.targetAddress else {
-                self.recordECUProbe(command: "1A80", option: 0x80, status: .addressMismatch, rawResponse: response, frame: frame)
+                self.recordECUProbe(command: "1A80", option: 0x80, status: .addressMismatch, durationMilliseconds: identificationDuration, rawResponse: response, frame: frame)
                 self.stateText = "Ответ получен от другого адреса"
                 self.log("Адрес ответа не совпал с ожидаемым.")
                 self.log("Ожидался источник 0x72 и получатель 0xF1.")
@@ -1111,7 +1122,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             guard BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw) else {
                 let status: BMWECUProbeStatus = frame.payload.starts(with: [0x7F, 0x1A]) ? .negative : .unexpectedResponse
-                self.recordECUProbe(command: "1A80", option: 0x80, status: status, rawResponse: response, frame: frame)
+                self.recordECUProbe(command: "1A80", option: 0x80, status: status, durationMilliseconds: identificationDuration, rawResponse: response, frame: frame)
                 self.stateText = "ECU 0x72 ответил, но 1A 80 не подтверждён"
                 self.log("Ожидался положительный ответ 5A 80.")
                 if frame.payload.starts(with: [0x7F, 0x1A]) {
@@ -1124,6 +1135,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 command: "1A80",
                 option: 0x80,
                 status: .positive,
+                durationMilliseconds: identificationDuration,
                 rawResponse: response,
                 frame: frame,
                 identifier: Array(frame.payload.dropFirst(2))
@@ -1147,23 +1159,31 @@ final class BluetoothManager: NSObject, ObservableObject {
                 if Task.isCancelled { return }
 
                 self.log("IDENT TX: \(probe.command)")
+                let probeStartedAt = DispatchTime.now().uptimeNanoseconds
 
                 guard let raw = await self.sendELMCommand(
                     probe.command,
                     timeoutNanoseconds: 5_000_000_000
                 ) else {
-                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .timeout)
+                    let elapsed = Int((DispatchTime.now().uptimeNanoseconds - probeStartedAt) / 1_000_000)
+                    self.recordECUProbe(
+                        command: probe.command,
+                        option: probe.expected,
+                        status: .timeout,
+                        durationMilliseconds: elapsed
+                    )
                     self.log("IDENT \(String(format: "%02X", probe.expected)) TIMEOUT")
                     continue
                 }
 
+                let probeDuration = Int((DispatchTime.now().uptimeNanoseconds - probeStartedAt) / 1_000_000)
                 let normalized = raw
                     .uppercased()
                     .filter { !$0.isWhitespace && $0 != ">" }
 
                 guard let probeBytes = self.extractKWPFrame(from: raw),
                       let probeFrame = try? BMWKWPCodec.parseFrame(probeBytes) else {
-                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .malformed, rawResponse: raw)
+                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .malformed, durationMilliseconds: probeDuration, rawResponse: raw)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): KWP FRAME INVALID")
                     self.log("IDENT RAW \(probe.command): \(raw)")
                     continue
@@ -1171,7 +1191,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
                 guard probeFrame.target == BMWFRMProbe.testerAddress,
                       probeFrame.source == BMWFRMProbe.targetAddress else {
-                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .addressMismatch, rawResponse: raw, frame: probeFrame)
+                    self.recordECUProbe(command: probe.command, option: probe.expected, status: .addressMismatch, durationMilliseconds: probeDuration, rawResponse: raw, frame: probeFrame)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): ADDRESS MISMATCH")
                     self.log("IDENT FRAME: \(BMWKWPCodec.hex(probeFrame.raw))")
                     continue
@@ -1182,7 +1202,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                     option: probe.expected
                 ) else {
                     let status: BMWECUProbeStatus = probeFrame.payload.starts(with: [0x7F, 0x1A]) ? .negative : .unexpectedResponse
-                    self.recordECUProbe(command: probe.command, option: probe.expected, status: status, rawResponse: raw, frame: probeFrame)
+                    self.recordECUProbe(command: probe.command, option: probe.expected, status: status, durationMilliseconds: probeDuration, rawResponse: raw, frame: probeFrame)
                     self.log("IDENT \(String(format: "%02X", probe.expected)): NO POSITIVE RESPONSE")
                     self.log("IDENT PAYLOAD: \(BMWKWPCodec.hex(probeFrame.payload))")
                     continue
@@ -1193,6 +1213,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                     command: probe.command,
                     option: probe.expected,
                     status: .positive,
+                    durationMilliseconds: probeDuration,
                     rawResponse: raw,
                     frame: probeFrame,
                     identifier: identifier
