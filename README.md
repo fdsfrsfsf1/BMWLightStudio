@@ -50,3 +50,25 @@ A positive KWP response from address `0x72` confirms that an ECU at that address
 ## Build
 
 The GitHub Actions workflow builds an unsigned ARM64 iOS IPA with a minimum deployment target of iOS 16.0. The unsigned IPA is not directly installable until it is signed for a device. A valid Apple signing certificate and a matching provisioning profile are required; building the IPA on GitHub Actions does not remove this requirement.
+
+
+## Signed installation without a local Mac
+
+The repository includes a separate GitHub Actions workflow, `Build signed iOS IPA`. It builds and signs the app on a hosted macOS runner, so a Mac is not required on the user's side.
+
+Before running it, add these values under GitHub repository **Settings → Secrets and variables → Actions**:
+
+- `APPLE_TEAM_ID`: the 10-character Apple Developer Team ID.
+- `IOS_CERTIFICATE_BASE64`: Base64 contents of the signing certificate exported as a `.p12` file.
+- `IOS_CERTIFICATE_PASSWORD`: password used when exporting that `.p12`.
+- `IOS_PROVISIONING_PROFILE_BASE64`: Base64 contents of the matching `.mobileprovision` profile.
+- `IOS_KEYCHAIN_PASSWORD`: a temporary password chosen for the workflow keychain.
+
+Then open **Actions → Build signed iOS IPA → Run workflow** and choose the matching export method:
+
+- `ad-hoc`: requires an Apple Distribution certificate and an Ad Hoc provisioning profile that includes the target iPhone's registered UDID.
+- `development`: requires an Apple Development certificate and a Development provisioning profile that includes the target iPhone.
+
+The certificate, profile, Team ID, bundle ID, and export method must match. The workflow checks the profile's Team ID and application identifier before archiving. Signing assets belong in GitHub Actions secrets, never in the repository.
+
+This workflow does not create an Apple signing identity or provisioning profile. Those must first be issued through an Apple Developer account. A successful unsigned build alone cannot be installed on an iPhone.
