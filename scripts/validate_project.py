@@ -57,6 +57,10 @@ assert "commandsVerified = true" not in manager, (
 print("PASS: 11 front + 9 rear light functions")
 print("PASS: all 20 identifiers and titles are unique")
 print("PASS: real light controls require both FRM and command verification")
+assert "func updateFRMVerification(_ verified: Bool)" in manager
+assert "lightCommands.updateFRMVerification(" in home
+assert "$0.confirmsKnownBMWFRMPartNumber" in home
+assert "commandsVerified = false" in manager
 print("PASS: command verification remains locked")
 
 bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
