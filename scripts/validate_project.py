@@ -258,6 +258,9 @@ assert "STATUS_LAMPEN_DIGITAL" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
 assert 'String(format: "30%02X01", localIdentifier)' in bluetooth
+assert "Control option 0x01 means ReportCurrentState" in bluetooth
+assert "0x07 is ShortTermAdjustment" in bluetooth
+assert "private let frm87OutputControlVerified = false" in bluetooth
 assert "await self.runFRM87StatusProbes()" in bluetooth
 assert "self.frm87ServiceRecords.removeAll()" in bluetooth
 assert "self.frm87LampSnapshot = .empty" in bluetooth
