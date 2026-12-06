@@ -260,9 +260,18 @@ struct LightShowEditorView: View {
                     .font(.subheadline)
                     .lineLimit(2)
 
-                Text("\(step.durationMilliseconds) мс")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Menu {
+                    ForEach([100, 150, 200, 300, 500, 750, 1000, 1500, 2000], id: \.self) { duration in
+                        Button("\(duration) мс") {
+                            setDuration(duration, for: step)
+                        }
+                    }
+                } label: {
+                    Text("\(step.durationMilliseconds) мс · изменить")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .disabled(isPlaying)
             }
 
             Menu {
@@ -460,6 +469,17 @@ struct LightShowEditorView: View {
                 durationMilliseconds: speed.durationMilliseconds
             )
         )
+    }
+
+    private func setDuration(
+        _ milliseconds: Int,
+        for step: BMWLightEditorStep
+    ) {
+        guard !isPlaying,
+              let index = steps.firstIndex(where: { $0.id == step.id }) else {
+            return
+        }
+        steps[index].durationMilliseconds = UInt64(milliseconds)
     }
 
     private func toggleElement(
