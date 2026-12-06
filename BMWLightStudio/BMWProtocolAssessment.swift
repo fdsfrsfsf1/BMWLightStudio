@@ -114,7 +114,7 @@ struct BMWProtocolAssessment {
                     ? "Дополнительные идентификаторы см. в журнале."
                     : identifiers.joined(separator: "\n"))
         } else if framePresent {
-            frmDetails = "KWP-кадр обнаружен, но не выполнены все условия подтверждения FRM. Проверь адреса, положительный ответ и checksum."
+            frmDetails = "KWP-кадр обнаружен, но не выполнены все условия подтверждения ответа ECU 0x72. Проверь адреса, положительный ответ и checksum."
         } else {
             frmDetails = "Проверенный ответ ECU 0x72 пока не найден в журнале."
         }
