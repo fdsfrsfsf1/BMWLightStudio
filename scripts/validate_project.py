@@ -130,6 +130,26 @@ assert 'case .confirmed: frmStatus = "ОТВЕТ ECU ПОДТВЕРЖДЁН"' in
 
 print("PASS: ECU 0x72 response is reported separately from FRM family identity")
 
+# Preserve each read-only ECU identification request as a structured result.
+assert "struct BMWECUIdentificationRecord" in bluetooth
+assert "enum BMWECUProbeStatus" in bluetooth
+assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
+for status in (".positive", ".negative", ".timeout", ".malformed", ".addressMismatch", ".unexpectedResponse"):
+    assert f"status: {status}" in bluetooth or f"? {status} :" in bluetooth, (
+        f"ECU identification status {status} is not recorded"
+    )
+assert "recordECUProbe(" in bluetooth
+assert "================ РЕЗУЛЬТАТЫ ECU IDENTIFICATION =================" in report
+for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifierHex",
+              "record.targetAddress", "record.sourceAddress", "record.checksumValid"):
+    assert field in report, f"Diagnostic report omits structured field {field}"
+assert "Семейство FRM: НЕ ПОДТВЕРЖДЕНО" in report, (
+    "Raw identification bytes must not be presented as confirmed FRM family identity"
+)
+
+print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
+
+
 
 
 
