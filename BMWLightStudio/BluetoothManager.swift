@@ -801,6 +801,9 @@ final class BluetoothManager: NSObject, ObservableObject {
     func lampStatusSummary(for function: LightFunction) -> String? {
         let channels = function.frm87LampChannelIDs
         guard !channels.isEmpty else { return "Канал FRM_87 не сопоставлен" }
+        guard frm87LampSnapshot.digitalStates != nil else {
+            return "Статус FRM_87 ещё не считан"
+        }
         let states = channels.compactMap {
             frm87LampSnapshot.digitalState(for: $0)
         }
