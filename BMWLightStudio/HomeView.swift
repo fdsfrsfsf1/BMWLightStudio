@@ -135,6 +135,13 @@ struct HomeView: View {
         .onChange(of: bluetooth.bmwGT1ProfileReady) { ready in
             diagnostic.updateAdapterProfile(isReady: ready)
         }
+        .onChange(of: bluetooth.ecuIdentificationRecords.count) { _ in
+            lightCommands.updateFRMVerification(
+                bluetooth.ecuIdentificationRecords.contains {
+                    $0.confirmsKnownBMWFRMPartNumber
+                }
+            )
+        }
     }
 
     // MARK: - Connection Card
