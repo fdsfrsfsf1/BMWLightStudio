@@ -452,11 +452,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 continue
             }
 
-            guard BMWFRM1Diagnostic.isFRMAddressResponse(
-                frame.raw,
-                target: 0xF1,
-                source: 0x72
-            ) else {
+            guard BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw) else {
                 recordFRM87Service(
                     command: command,
                     localIdentifier: probe.localIdentifier,
