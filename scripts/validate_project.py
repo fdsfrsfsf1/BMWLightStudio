@@ -119,5 +119,17 @@ assert "probeFrame.payload.starts(with: [0x5A, probe.expected])" not in bluetoot
 
 print("PASS: positive ECU identification validates exact echoed option and frame integrity")
 
+# ECU address response and ECU family identity are separate evidence levels.
+assert "let frmIdentity: BMWEvidenceLevel = .unavailable" in assessment, (
+    "FRM family identity must remain unconfirmed until a structured identifier is validated"
+)
+assert "Семейство FRM не подтверждено" in assessment
+assert "Ответ ECU 0x72: \\(frmStatus)" in report
+assert "Семейство FRM: НЕ ПОДТВЕРЖДЕНО" in report
+assert 'case .confirmed: frmStatus = "ОТВЕТ ECU ПОДТВЕРЖДЁН"' in report
+
+print("PASS: ECU 0x72 response is reported separately from FRM family identity")
+
+
 
 
