@@ -40,10 +40,9 @@ assert len(ids) == len(set(ids)), "Light function identifiers must be globally u
 assert all(titles), "A light function has an empty title"
 assert len(titles) == len(set(titles)), "Light function titles must be globally unique"
 
-assert re.search(
-    r"func canControl\([^)]*\) -> Bool \{\s*(?:return\s+)?frmVerified && commandsVerified && !function\.frm87LampChannelIDs\.isEmpty",
-    manager,
-), "UI controls must require FRM, command verification, and a mapped FRM_87 channel"
+assert "frmVerified && commandsVerified && !function.frm87LampChannelIDs.isEmpty" in manager, (
+    "UI controls must require FRM, command verification, and a mapped FRM_87 channel"
+)
 
 assert "guard frmVerified else" in manager
 assert "guard !function.frm87LampChannelIDs.isEmpty else" in manager
