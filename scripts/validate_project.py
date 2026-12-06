@@ -216,6 +216,7 @@ assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeV
 assert "FRM_87 · READ-ONLY STATUS" in report
 assert "Команды активации и сброса короткого замыкания сюда не включаются." in report
 assert "Постоянное управление светом: ЗАБЛОКИРОВАНО" in report
+assert "Блокировка безопасности:" in report
 assert "30%02X01" in bluetooth
 assert "300107" not in bluetooth
 assert "30 01 07" not in bluetooth
