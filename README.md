@@ -31,6 +31,15 @@ The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table f
 Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid=2551425#page=1
 
+### Read-only FRM_87 lamp status
+
+After the hardware number confirms the FRM_87 profile, the app requests the SGBD `ReportCurrentState` records for:
+- `0x02`: digital lamp output states
+- `0x14`: short-circuit flags
+- `0x16`: short-circuit counters
+
+The parser accepts a status record only when the response is addressed correctly, checksum-valid, echoes the expected local identifier, and contains exactly 32 channel values. If the response differs, the raw payload is retained and no channel state is inferred.
+
 ### Why live activation is still locked
 
 KWP2000 defines a generic Input/Output Control service (`0x30`), but that standard does not provide the FRM_87-specific local identifier, control record, duration, or safe return-to-ECU procedure. BMW ISTA exposes a separate FRM component-actuation function, but the public documentation does not expose the raw request bytes. The `LampNrTexte` channel IDs above are not enough to construct that request.
