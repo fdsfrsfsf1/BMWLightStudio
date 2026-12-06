@@ -112,6 +112,8 @@ struct LightShowEditorView: View {
 
     @State private var scenarioName = ""
     @State private var showSaveAlert = false
+    @State private var scenarioPendingDeletion: UUID?
+    @State private var showDeleteScenarioConfirmation = false
     @State private var errorMessage: String?
     @State private var showError = false
 
@@ -161,6 +163,23 @@ struct LightShowEditorView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "Неизвестная ошибка")
+        }
+        .confirmationDialog(
+            "Удалить сохранённый сценарий?",
+            isPresented: $showDeleteScenarioConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Удалить", role: .destructive) {
+                if let id = scenarioPendingDeletion {
+                    library.delete(id: id)
+                }
+                scenarioPendingDeletion = nil
+            }
+            Button("Отмена", role: .cancel) {
+                scenarioPendingDeletion = nil
+            }
+        } message: {
+            Text("Сценарий будет удалён из памяти приложения.")
         }
     }
 
@@ -416,6 +435,15 @@ struct LightShowEditorView: View {
                             Label("Загрузить", systemImage: "arrow.down.to.line")
                                 .font(.caption.bold())
                                 .foregroundStyle(.orange)
+                        }
+                        .disabled(isPlaying)
+
+                        Button(role: .destructive) {
+                            scenarioPendingDeletion = scenario.id
+                            showDeleteScenarioConfirmation = true
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.caption.bold())
                         }
                         .disabled(isPlaying)
                     }
