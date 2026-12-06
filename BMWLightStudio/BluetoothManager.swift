@@ -539,9 +539,11 @@ final class BluetoothManager: NSObject, ObservableObject {
             frame: frame,
             values: values
         )
-        log("FRM_87 \(name): POSITIVE, \(values.count) channel values parsed, \(elapsed) ms")
         if values.isEmpty {
+            log("FRM_87 \(name): VALID POSITIVE RESPONSE, CHANNEL LAYOUT NOT DECODED, \(elapsed) ms")
             log("FRM_87 RAW PAYLOAD: \(BMWKWPCodec.hex(frame.payload))")
+        } else {
+            log("FRM_87 \(name): POSITIVE, \(values.count) channel values parsed, \(elapsed) ms")
         }
         return record
     }
