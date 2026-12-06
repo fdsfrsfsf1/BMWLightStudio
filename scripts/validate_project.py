@@ -261,6 +261,8 @@ assert "BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()" in bluetooth
 assert "Ответ адаптера: \\(record.rawResponse.isEmpty ? \"нет\" : record.rawResponse)" in report
 assert "record.rawStatusEvidence?.indexedRecordsSummary" in report
 assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "private func statusSummary(for record: BMWFRM87ServiceRecord)" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "индексированных записей выделено · значения RAW" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
 assert "Output activation stays hard-disabled" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
