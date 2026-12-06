@@ -449,6 +449,8 @@ assert "message.range(of: \"] \")" in analyzer_view
 assert "message.hasPrefix(\"[\")" in analyzer_view
 assert "return Array(results.suffix(30))" in analyzer_view
 assert "BMWDiagnosticResponseAnalyzer.analyze($0)" in analyzer_view
+assert "BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()" in analyzer_view
+assert "Структуры статусов FRM_87" in analyzer_view
 assert "self.appendAnalyzedDiagnosticResponse(raw)" in bluetooth
 assert "appendAnalyzedDiagnosticResponse(raw)" in bluetooth
 assert bluetooth.count("appendAnalyzedDiagnosticResponse(raw)") >= 2
