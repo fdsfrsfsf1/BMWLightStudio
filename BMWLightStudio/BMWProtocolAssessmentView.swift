@@ -94,6 +94,21 @@ struct BMWProtocolAssessmentView: View {
                                     .foregroundColor(.secondary)
                                 Spacer()
                             }
+                            if let partNumber = record.decodedBMWManufacturerPartNumber {
+                                Text("BMW OEM: 6135\(partNumber)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                            if let hardwareNumber = record.decodedECUHardwareNumber {
+                                Text("HW: \(hardwareNumber)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                            if let serial = record.decodedSupplierSerial {
+                                Text("S/N: \(serial)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
                             if !record.identifierHex.isEmpty {
                                 Text("HEX: \(record.identifierHex)")
                                     .font(.caption2.monospaced())
