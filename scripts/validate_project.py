@@ -136,10 +136,16 @@ print("PASS: ECU 0x72 response is reported separately from FRM family identity")
 assert "struct BMWECUIdentificationRecord" in bluetooth
 assert "enum BMWECUProbeStatus" in bluetooth
 assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
-for status in (".positive", ".negative", ".timeout", ".malformed", ".addressMismatch", ".unexpectedResponse"):
-    assert f"status: {status}" in bluetooth or f"? {status} :" in bluetooth, (
-        f"ECU identification status {status} is not recorded"
-    )
+status_markers = {
+    ".positive": "status: .positive",
+    ".negative": "? .negative :",
+    ".timeout": "status: .timeout",
+    ".malformed": "status: .malformed",
+    ".addressMismatch": "status: .addressMismatch",
+    ".unexpectedResponse": ": .unexpectedResponse",
+}
+for status, marker in status_markers.items():
+    assert marker in bluetooth, f"ECU identification status {status} is not recorded"
 assert "recordECUProbe(" in bluetooth
 assert "================ РЕЗУЛЬТАТЫ ECU IDENTIFICATION =================" in report
 for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifierHex",
