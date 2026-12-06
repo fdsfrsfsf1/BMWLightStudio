@@ -324,6 +324,9 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var frm87LampSnapshot: BMWFRM87LampSnapshot = .empty
     @Published private(set) var lightTestRunning = false
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
+    // Output activation stays hard-disabled until status layouts and the exact
+    // FRM_87 control/restore sequence are independently verified on the vehicle.
+    private let frm87OutputControlVerified = false
     private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
     @Published private(set) var frm87OutputSafetyLockout = UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")
 
@@ -659,6 +662,9 @@ final class BluetoothManager: NSObject, ObservableObject {
     }
 
     func canRunFRM87Test(for function: LightFunction) -> Bool {
+        // Identification and a positive KWP reply do not verify actuator safety.
+        // This release intentionally exposes no output-control command.
+        guard frm87OutputControlVerified else { return false }
         let channels = function.frm87LampChannelIDs
         guard isConnected,
               !lightTestRunning,
@@ -682,7 +688,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     func performFRM87LampPulse(for function: LightFunction) async {
         guard canRunFRM87Test(for: function) else {
-            lastLampTestMessage = "Тест недоступен: проверь FRM_87, статусы каналов и флаги короткого замыкания."
+            lastLampTestMessage = "Тест заблокирован: протокол управления и структура статусов FRM_87 ещё не подтверждены."
             return
         }
 
