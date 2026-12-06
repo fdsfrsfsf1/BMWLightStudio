@@ -124,8 +124,7 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Проверка контрольной суммы",
                 corrupted.type == .checksumError,
                 "Последний байт изменён с 79 на 78"
-            )
-            ,
+            ),
             (
                 "Расширенный KWP-кадр",
                 extended.type == .kwpFrame,
