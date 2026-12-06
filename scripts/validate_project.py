@@ -245,6 +245,9 @@ assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
 editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
 assert "private func toggleElement(" in editor
+assert "private func setDuration(" in editor
+assert "setDuration(duration, for: step)" in editor
+assert "100, 150, 200, 300, 500, 750, 1000, 1500, 2000" in editor
 assert "steps[index].enabledLights.insert(element)" in editor
 assert "steps[index].enabledLights.remove(element)" in editor
 assert "nanoseconds: step.durationMilliseconds * 1_000_000" in editor
