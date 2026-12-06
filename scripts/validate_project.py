@@ -5,6 +5,10 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+obsolete_catalog = ROOT / "BMWLightStudio/LightCatalog.swift"
+assert not obsolete_catalog.exists(), (
+    "Obsolete duplicate LightCatalog.swift must not return; Models.swift is the canonical catalog"
+)
 models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
