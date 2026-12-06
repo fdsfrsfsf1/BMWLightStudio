@@ -14,6 +14,11 @@ manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 
+swift_sources = list((ROOT / "BMWLightStudio").glob("*.swift"))
+assert all("frm87LampChannelIDs" not in path.read_text(encoding="utf-8") for path in swift_sources), (
+    "Old channel-ID property name must not remain in Swift sources"
+)
+
 
 def parse_catalog(section: str):
     match = re.search(
