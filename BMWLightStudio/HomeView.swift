@@ -98,7 +98,7 @@ struct HomeView: View {
                         } label: {
                             MenuTile(
                                 title: "Виртуальная панель",
-                                detail: "20 элементов · офлайн-режим",
+                                detail: "21 элемент · офлайн-режим",
                                 symbol: "lightbulb"
                             )
                         }
