@@ -221,7 +221,11 @@ assert "Output activation stays hard-disabled" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
 assert 'guard frm87OutputControlVerified else {' in bluetooth
-assert 'BLOCKED: FRM output-control protocol is not verified' in bluetooth
+assert 'ЗАБЛОКИРОВАНО: команда не отправлена.' in bluetooth
+assert 'requestHex: ""' in bluetooth
+assert 'status: .blocked' in bluetooth
+assert 'case blocked = "ЗАБЛОКИРОВАНО · КОМАНДА НЕ ОТПРАВЛЕНА"' in bluetooth
+assert 'Результат / примечание:' in report
 assert "STATUS_LAMPEN_DIGITAL" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
