@@ -525,7 +525,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         let states = channels.compactMap { channel -> UInt8? in
-            guard channel < digitalStates.count else { return nil }
+            guard Int(channel) < digitalStates.count else { return nil }
             return digitalStates[Int(channel)]
         }
         guard states.count == channels.count,
@@ -544,7 +544,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         let shortCircuitValues = channels.compactMap { channel -> UInt8? in
             guard let flags = frm87LampSnapshot.shortCircuitFlags,
-                  channel < flags.count else { return nil }
+                  Int(channel) < flags.count else { return nil }
             return flags[Int(channel)]
         }
         let shortCircuitText: String
@@ -1461,7 +1461,12 @@ final class BluetoothManager: NSObject, ObservableObject {
 
             if self.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
                 await self.runFRM87StatusProbes()
-                self.stateText = "FRM_87 идентифицирован; статусы ламп считаны"
+                let parsedStatusCount = self.frm87ServiceRecords.filter {
+                    $0.status == .positive && $0.parsedValueCount == 32
+                }.count
+                self.stateText = parsedStatusCount == 3
+                    ? "FRM_87 идентифицирован; 3 статуса ламп считаны"
+                    : "FRM_87 идентифицирован; статусы ламп доступны частично"
             } else {
                 self.stateText = "Идентификация ECU 0x72 завершена; тип блока не подтверждён"
             }
