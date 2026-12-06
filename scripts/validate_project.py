@@ -434,6 +434,9 @@ assert "message.range(of: \"] \")" in analyzer_view
 assert "message.hasPrefix(\"[\")" in analyzer_view
 assert "return Array(results.suffix(30))" in analyzer_view
 assert "BMWDiagnosticResponseAnalyzer.analyze($0)" in analyzer_view
+assert "self.appendAnalyzedDiagnosticResponse(raw)" in bluetooth
+assert "appendAnalyzedDiagnosticResponse(raw)" in bluetooth
+assert bluetooth.count("appendAnalyzedDiagnosticResponse(raw)") >= 2
 protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 for raw_evidence_field in (
     "record.rawResponse",
