@@ -18,6 +18,7 @@ enum BMWLightElement: String, CaseIterable, Identifiable {
     case rearPositionLights
     case brakeLights
     case thirdBrakeLight
+    case brakeForceDisplay
     case rearLeftTurnSignal
     case rearRightTurnSignal
     case rearHazardLights
@@ -43,6 +44,7 @@ enum BMWLightElement: String, CaseIterable, Identifiable {
         case .rearPositionLights: return "Задние габариты"
         case .brakeLights: return "Стоп-сигналы"
         case .thirdBrakeLight: return "Третий стоп-сигнал"
+        case .brakeForceDisplay: return "Дополнительные стоп-сигналы BFD"
         case .rearLeftTurnSignal: return "Левый задний поворотник"
         case .rearRightTurnSignal: return "Правый задний поворотник"
         case .rearHazardLights: return "Задняя аварийная сигнализация"
