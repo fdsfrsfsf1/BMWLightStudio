@@ -405,7 +405,9 @@ final class BluetoothManager: NSObject, ObservableObject {
             frm87ServiceRecords.removeFirst(frm87ServiceRecords.count - 12)
         }
         if status == .positive, !values.isEmpty {
-            frm87LampSnapshot.update(localIdentifier: localIdentifier, values: values)
+            var updatedSnapshot = frm87LampSnapshot
+            updatedSnapshot.update(localIdentifier: localIdentifier, values: values)
+            frm87LampSnapshot = updatedSnapshot
         }
     }
 
