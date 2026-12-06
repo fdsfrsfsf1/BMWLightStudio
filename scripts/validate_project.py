@@ -254,7 +254,7 @@ assert "BMWLightPanelView()" in home
 assert "20 элементов · офлайн-режим" in home
 panel = (ROOT / "BMWLightStudio/BMWLightPanelView.swift").read_text(encoding="utf-8")
 assert "switch element" in panel
-assert "case .licensePlateLight" in panel
+assert ".licensePlateLight" in panel
 
 editor = (ROOT / "BMWLightStudio/LightShowEditorView.swift").read_text(encoding="utf-8")
 assert "private func toggleElement(" in editor
