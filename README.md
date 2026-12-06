@@ -24,6 +24,12 @@ The captured E90 session includes a positive `1A 91` response whose 18 identifie
 
 This identifies the responding hardware part number, not the exact FRM generation, software version, vehicle coding, or compatibility with any output-control command. Unknown payloads remain raw HEX and are not guessed.
 
+## FRM_87 lamp-channel reference
+
+The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table for the functions whose mapping is documented. Unmapped functions remain explicitly unmapped. These IDs are used in reference material for lamp-channel diagnostics such as short-circuit counters; they are **not** actuator commands and the app does not send them to the vehicle.
+
+Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
+
 ## Safety boundary
 
 A positive KWP response from address `0x72` confirms that an ECU at that address responded. It does not, by itself, prove the ECU model or prove that a lighting-control command is safe. The app must not send unverified output-control or coding commands.
