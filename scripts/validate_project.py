@@ -102,10 +102,9 @@ print("PASS: FRM responses require a valid KWP address mode")
 
 # All positive identification responses must pass the shared frame/address/
 # checksum validator and echo the exact requested identification option.
-assert re.search(
-    r"guard isFRMAddressResponse\\(frame\\) else",
-    transport,
-), "Positive identification must validate frame length, checksum, and ECU addresses"
+assert "guard isFRMAddressResponse(frame) else" in transport, (
+    "Positive identification must validate frame length, checksum, and ECU addresses"
+)
 assert "payload.starts(with: [0x5A, option])" in transport, (
     "Positive identification must echo the exact requested option"
 )
