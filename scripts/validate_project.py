@@ -216,6 +216,8 @@ assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
 assert "Output activation stays hard-disabled" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
+assert 'guard frm87OutputControlVerified else {' in bluetooth
+assert 'BLOCKED: FRM output-control protocol is not verified' in bluetooth
 assert "STATUS_LAMPEN_DIGITAL" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
