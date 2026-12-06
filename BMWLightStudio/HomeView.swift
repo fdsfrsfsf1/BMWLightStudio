@@ -88,7 +88,7 @@ struct HomeView: View {
                         } label: {
                             MenuTile(
                                 title: "Live Control",
-                                detail: "Статусы и краткие тесты",
+                                detail: "Чтение статусов FRM_87",
                                 symbol: "slider.horizontal.3"
                             )
                         }
@@ -111,7 +111,7 @@ struct HomeView: View {
 
                     Text(
                         "BMWLightStudio · FRM_87. " +
-                        "Статусы и краткие тесты каналов."
+                        "Идентификация и чтение FRM_87. Управление выходами заблокировано."
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
