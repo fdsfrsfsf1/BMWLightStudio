@@ -130,6 +130,8 @@ assert "shortPayloadLength = Int(format & 0x3F)" in bluetooth
 assert "expectedLength = 5 + payloadLength" in bluetooth
 assert "KWP EXTENDED-LENGTH TEST: PASSED" in bluetooth
 assert "KWP EXTENDED CHECKSUM REJECTION TEST: PASSED" in bluetooth
+assert "VALID POSITIVE RESPONSE, CHANNEL LAYOUT NOT DECODED" in bluetooth
+assert "Разбор каналов:" in report
 assert "BMWKWPCodec.parseFrame(frame)" in transport
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
 
