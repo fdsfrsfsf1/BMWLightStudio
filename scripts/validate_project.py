@@ -155,7 +155,8 @@ assert "Семейство FRM: НЕ ПОДТВЕРЖДЕНО" in report, (
     "Raw identification bytes must not be presented as confirmed FRM family identity"
 )
 
-print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")\n
+print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
+
 protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "Последние запросы ECU" in protocol_view
 assert "manager.ecuIdentificationRecords" in protocol_view
