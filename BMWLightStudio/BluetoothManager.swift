@@ -1304,6 +1304,12 @@ final class BluetoothManager: NSObject, ObservableObject {
     }
 
     func disconnect() {
+        guard !lightTestRunning else {
+            lastLampTestMessage = "Отключение заблокировано до завершения теста и возврата управления FRM."
+            log("BLE disconnect blocked while FRM_87 output test is running")
+            return
+        }
+
         testTask?.cancel()
         testTask = nil
 
