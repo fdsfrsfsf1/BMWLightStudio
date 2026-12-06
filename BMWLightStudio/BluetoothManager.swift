@@ -558,6 +558,19 @@ final class BluetoothManager: NSObject, ObservableObject {
         positiveResponsePrefix: [UInt8]
     ) async -> BMWFRM87ServiceRecord {
         let command = BMWFRM87OutputControl.hexCommand(request)
+        guard frm87OutputControlVerified else {
+            let message = "BLOCKED: FRM output-control protocol is not verified"
+            log("FRM_87 CONTROL \(name): \(message)")
+            return recordFRM87Service(
+                command: name,
+                requestHex: command,
+                localIdentifier: localIdentifier,
+                status: .unexpectedResponse,
+                durationMilliseconds: 0,
+                rawResponse: message,
+                frame: nil
+            )
+        }
         let startedAt = DispatchTime.now().uptimeNanoseconds
 
         guard let raw = await sendELMCommand(
