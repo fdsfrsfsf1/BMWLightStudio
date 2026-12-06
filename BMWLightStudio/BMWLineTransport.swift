@@ -282,6 +282,15 @@ struct BMWFRM87LampSnapshot {
         }
     }
 
+    mutating func clear(localIdentifier: UInt8) {
+        switch localIdentifier {
+        case 0x02: digitalStates = nil
+        case 0x14: shortCircuitFlags = nil
+        case 0x16: shortCircuitCounters = nil
+        default: break
+        }
+    }
+
     private func statusIndex(for channel: UInt8, valueCount: Int) -> Int? {
         guard channel < 32 else { return nil }
         if valueCount == 32 {
