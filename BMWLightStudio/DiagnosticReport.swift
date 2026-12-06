@@ -151,6 +151,9 @@ extension BluetoothManager {
                 Расшифровка каналов: ОТКЛЮЧЕНА (формат FRM_87 не подтверждён)
                 KWP frame HEX: \(record.rawFrameHex.isEmpty ? "нет" : record.rawFrameHex)
                 Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
+                Структура RAW: \(record.rawStatusEvidence?.structureDescription ?? "не распознана")
+                Индексированные RAW-значения: \(record.rawStatusEvidence?.indexedRecordsSummary ?? "нет")
+                Непрозрачный остаток HEX: \(record.rawStatusEvidence?.opaqueBytesHex ?? "нет")
                 """
             }.joined(separator: "\n")
 
