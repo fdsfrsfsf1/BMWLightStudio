@@ -91,6 +91,18 @@ assert "frm87LampReferenceIDs" not in next(
 
 print("PASS: 11 front + 10 rear light functions")
 print("PASS: all 21 identifiers and titles are unique")
+
+# Reference IDs must never be presented as verified live FRM output states.
+status_summary = bluetooth[bluetooth.index("func lampStatusSummary(for function: LightFunction)"):]
+status_summary = status_summary[:status_summary.index("\n    // MARK: - Logging")]
+assert "Справочные ID LampNrTexte:" in status_summary
+assert "live-каналы не подтверждены" in status_summary
+assert "frm87LampSnapshot.digitalState(for:" not in status_summary
+assert "frm87LampSnapshot.shortCircuitFlag(for:" not in status_summary
+assert "frm87LampSnapshot.shortCircuitCounter(for:" not in status_summary
+assert "Показаны справочные ID LampNrTexte." in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+print("PASS: LampNrTexte reference IDs are not displayed as live output states")
+
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: LampNrTexte identifiers are explicitly reference-only")
 print("PASS: command verification remains locked")
