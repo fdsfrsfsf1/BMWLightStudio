@@ -441,7 +441,8 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
 
             let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
-            guard let frame = extractKWPFrame(from: raw) else {
+            guard let frameBytes = extractKWPFrame(from: raw),
+                  let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
                 recordFRM87Service(
                     command: command,
                     localIdentifier: probe.localIdentifier,
