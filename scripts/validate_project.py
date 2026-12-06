@@ -186,6 +186,10 @@ protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_t
 assert "Последние запросы ECU" in protocol_view
 assert "manager.ecuIdentificationRecords" in protocol_view
 assert "record.status.rawValue" in protocol_view
+assert "durationMilliseconds: Int?" in bluetooth
+assert "let probeDuration = Int(" in bluetooth
+assert "record.durationMilliseconds" in report
+assert "record.durationMilliseconds" in protocol_view
 assert "record.identifierHex" in protocol_view
 assert "Аппаратная идентификация FRM" in protocol_view
 assert "identificationRecords: manager.ecuIdentificationRecords" in protocol_view
