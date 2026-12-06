@@ -156,6 +156,10 @@ assert "BMWECUIdentificationPayload.parse" in formatter, (
 )
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
 print("PASS: diagnostic analyzer uses shared KWP validation and decodes wrapped negative/identification responses")
+analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
+for fixture in ("C0F172035A800000", "83F1727F1A1190", "C0F172035A800001"):
+    assert fixture in analyzer_view, f"Missing KWP analyzer regression fixture: {fixture}"
+print("PASS: analyzer includes extended-frame, wrapped-negative, and bad-checksum regression fixtures")
 
 # All positive identification responses must pass the shared frame/address/
 # checksum validator and echo the exact requested identification option.
