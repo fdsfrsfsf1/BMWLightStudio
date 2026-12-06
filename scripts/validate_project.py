@@ -242,6 +242,9 @@ assert "Доступны статусы и краткие тесты канал�
 assert "Ответы статусов доступны только в сыром виде" in home
 assert "расшифровка каналов и управление лампами заблокированы" in home
 assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
+assert "LightShowEditorView()" in home
+assert "PlaceholderView(\n                                title: \"Световые шоу\"" not in home
+assert "Конструктор и предпросмотр · офлайн" in home
 assert "Поделиться отчётом" in home
 assert "updatedSnapshot.update(localIdentifier:" in bluetooth
 assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
