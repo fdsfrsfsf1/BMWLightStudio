@@ -45,9 +45,9 @@ struct BMWDiagnosticAnalyzerView: View {
             let candidate = String(message[resultEnd.upperBound...])
                 .uppercased()
                 .replacingOccurrences(of: " ", with: "")
-                .replacingOccurrences(of: "\\t", with: "")
-                .replacingOccurrences(of: "\\r", with: "")
-                .replacingOccurrences(of: "\\n", with: "")
+                .replacingOccurrences(of: "\t", with: "")
+                .replacingOccurrences(of: "\r", with: "")
+                .replacingOccurrences(of: "\n", with: "")
                 .replacingOccurrences(of: ">", with: "")
 
             guard candidate.count >= 4,
