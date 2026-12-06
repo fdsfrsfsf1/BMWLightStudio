@@ -226,7 +226,7 @@ assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "func performFRM87LampPulse(for function: LightFunction) async" in bluetooth
 assert "Task.sleep(nanoseconds: 1_000_000_000)" in bluetooth
-assert "frm87OutputSafetyLockout = true" in bluetooth
+assert "setFRM87OutputSafetyLockout(true)" in bluetooth
 assert 'UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")' in bluetooth
 assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
 assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
