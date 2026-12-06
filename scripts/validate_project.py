@@ -230,7 +230,7 @@ assert "returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]" in transport
 assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "func performFRM87LampPulse(for function: LightFunction) async" in bluetooth
-assert "Task.sleep(nanoseconds: 1_000_000_000)" in bluetooth
+assert "Task.sleep(nanoseconds: 2_000_000_000)" in bluetooth
 assert "setFRM87OutputSafetyLockout(true)" in bluetooth
 assert 'UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")' in bluetooth
 assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
