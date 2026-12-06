@@ -299,7 +299,7 @@ struct HomeView: View {
                         bluetooth.ecuIdentificationRecords.contains {
                             $0.confirmsKnownBMWFRMPartNumber
                         }
-                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Доступны статусы и краткие тесты каналов без постоянного управления."
+                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Ответы статусов доступны только в сыром виде; расшифровка каналов и управление лампами заблокированы."
                         : (bluetooth.bmwGT1ProfileReady
                             ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM_87 ещё не подтверждена."
                             : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды активации не отправляются.")
