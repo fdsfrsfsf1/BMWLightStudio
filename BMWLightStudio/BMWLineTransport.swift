@@ -261,16 +261,18 @@ struct BMWFRM87LampSnapshot {
     )
 
     static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]? {
-        guard payload.count == 34,
+        guard (payload.count == 33 || payload.count == 34),
               payload[0] == 0x70,
               payload[1] == localIdentifier else {
             return nil
         }
-        return Array(payload.dropFirst(2))
+        let values = Array(payload.dropFirst(2))
+        guard values.count == 31 || values.count == 32 else { return nil }
+        return values
     }
 
     mutating func update(localIdentifier: UInt8, values: [UInt8]) {
-        guard values.count == 32 else { return }
+        guard values.count == 31 || values.count == 32 else { return }
         switch localIdentifier {
         case 0x02: digitalStates = values
         case 0x14: shortCircuitFlags = values
@@ -279,19 +281,40 @@ struct BMWFRM87LampSnapshot {
         }
     }
 
+    private func statusIndex(for channel: UInt8, valueCount: Int) -> Int? {
+        guard channel < 32 else { return nil }
+        if valueCount == 32 {
+            return Int(channel)
+        }
+        if valueCount == 31 {
+            guard channel != 0x0C else { return nil }
+            return Int(channel) - (channel > 0x0C ? 1 : 0)
+        }
+        return nil
+    }
+
     func digitalState(for channel: UInt8) -> UInt8? {
-        guard channel < 32, let digitalStates else { return nil }
-        return digitalStates[Int(channel)]
+        guard let digitalStates,
+              let index = statusIndex(for: channel, valueCount: digitalStates.count) else {
+            return nil
+        }
+        return digitalStates[index]
     }
 
     func shortCircuitFlag(for channel: UInt8) -> UInt8? {
-        guard channel < 32, let shortCircuitFlags else { return nil }
-        return shortCircuitFlags[Int(channel)]
+        guard let shortCircuitFlags,
+              let index = statusIndex(for: channel, valueCount: shortCircuitFlags.count) else {
+            return nil
+        }
+        return shortCircuitFlags[index]
     }
 
     func shortCircuitCounter(for channel: UInt8) -> UInt8? {
-        guard channel < 32, let shortCircuitCounters else { return nil }
-        return shortCircuitCounters[Int(channel)]
+        guard let shortCircuitCounters,
+              let index = statusIndex(for: channel, valueCount: shortCircuitCounters.count) else {
+            return nil
+        }
+        return shortCircuitCounters[index]
     }
 }
 
