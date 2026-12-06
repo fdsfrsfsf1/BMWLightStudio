@@ -149,6 +149,7 @@ extension BluetoothManager {
                 Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
                 Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
                 Значений: \(record.parsedValueCount)
+                Разбор каналов: \(record.parsedValueCount > 0 ? "декодирован" : "не декодирован; сырой ответ сохранён")
                 Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
                 """
             }.joined(separator: "\n")
