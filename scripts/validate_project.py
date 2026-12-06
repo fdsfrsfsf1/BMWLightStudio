@@ -231,6 +231,10 @@ assert "[0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]" in transport
 assert "returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]" in transport
 assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
+assert "let requestHex: String" in bluetooth
+assert "requestHex: command" in bluetooth
+assert "Request HEX:" in report
+assert 'Text("REQ: \\(record.requestHex.isEmpty ? "—" : record.requestHex)")' in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "func performFRM87LampPulse(for function: LightFunction) async" in bluetooth
 assert "Тест лампы ещё выполняется; параллельная диагностика заблокирована" in bluetooth
 assert "BLE disconnect blocked while FRM_87 output test is running" in bluetooth
