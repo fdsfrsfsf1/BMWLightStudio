@@ -358,8 +358,8 @@ assert "Управление выходами заблокировано." in ho
 
 project = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
 assert project.count('INFOPLIST_KEY_CFBundleDisplayName = "BMW Light Studio"') == 2
-assert project.count("INFOPLIST_KEY_CFBundleShortVersionString = 1.0") == 2
-assert project.count("INFOPLIST_KEY_CFBundleVersion = 1") == 2
+assert project.count("MARKETING_VERSION = 1.0") == 2
+assert project.count("CURRENT_PROJECT_VERSION = 1") == 2
 assert project.count("TARGETED_DEVICE_FAMILY = 1") == 2
 
 print("PASS: positive FRM_87 replies are not misreported as decoded lamp states")
