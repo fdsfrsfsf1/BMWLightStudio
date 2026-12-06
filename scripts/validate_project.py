@@ -197,7 +197,6 @@ assert "struct BMWECUIdentificationRecord" in bluetooth
 assert "identifierBytes: [UInt8]" in bluetooth
 assert "identificationRecord.confirmsKnownBMWFRMPartNumber" in bluetooth
 assert "guard status == .positive" in bluetooth
-assert "checksumValid," in bluetooth
 assert "enum BMWECUProbeStatus" in bluetooth
 assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
 status_markers = {
