@@ -428,6 +428,19 @@ assert "$0.confirmsKnownBMWFRMPartNumber" in home
 assert "commandsVerified = false" in manager
 assert "title: \"Live Control\"" in home
 assert "items: LightCatalog.all" in home
+assert "BMWDiagnosticAnalyzerView(manager: bluetooth)" in home
+protocol_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+for raw_evidence_field in (
+    "record.rawResponse",
+    "record.rawFrameHex",
+    "record.payloadHex",
+    "record.checksumValid",
+    "record.targetAddress",
+    "record.sourceAddress",
+):
+    assert raw_evidence_field in protocol_view, (
+        f"FRM status evidence panel is missing {raw_evidence_field}"
+    )
 assert "manager: lightCommands" in home
 
 print("PASS: Live Control lists all 21 front and rear functions behind both safety gates")
