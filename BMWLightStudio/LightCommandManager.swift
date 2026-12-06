@@ -18,6 +18,16 @@ final class LightCommandManager: ObservableObject {
         enabledIDs.contains(id)
     }
 
+    /// FRM hardware identity can be updated independently from output-command verification.
+    /// Identifying the module never unlocks actuator commands by itself.
+    func updateFRMVerification(_ verified: Bool) {
+        frmVerified = verified
+        enabledIDs.removeAll()
+        lastMessage = verified
+            ? "Аппаратный номер BMW FRM подтверждён. Команды управления ещё не проверены."
+            : "Ожидается подтверждение аппаратного номера FRM."
+    }
+
     func canControl(_ function: LightFunction) -> Bool {
         frmVerified && commandsVerified
     }
