@@ -229,6 +229,7 @@ enum BMWECUProbeStatus: String {
     case malformed = "НЕКОРРЕКТНЫЙ KWP-КАДР"
     case addressMismatch = "НЕСОВПАДЕНИЕ АДРЕСОВ"
     case unexpectedResponse = "НЕОЖИДАННЫЙ ОТВЕТ"
+    case blocked = "ЗАБЛОКИРОВАНО · КОМАНДА НЕ ОТПРАВЛЕНА"
 }
 
 struct BMWECUIdentificationRecord {
@@ -559,13 +560,13 @@ final class BluetoothManager: NSObject, ObservableObject {
     ) async -> BMWFRM87ServiceRecord {
         let command = BMWFRM87OutputControl.hexCommand(request)
         guard frm87OutputControlVerified else {
-            let message = "BLOCKED: FRM output-control protocol is not verified"
+            let message = "ЗАБЛОКИРОВАНО: команда не отправлена. Кандидат HEX: \(command). Протокол управления FRM не подтверждён."
             log("FRM_87 CONTROL \(name): \(message)")
             return recordFRM87Service(
                 command: name,
-                requestHex: command,
+                requestHex: "",
                 localIdentifier: localIdentifier,
-                status: .unexpectedResponse,
+                status: .blocked,
                 durationMilliseconds: 0,
                 rawResponse: message,
                 frame: nil
