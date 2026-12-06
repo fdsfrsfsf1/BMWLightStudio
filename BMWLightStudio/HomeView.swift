@@ -52,7 +52,8 @@ struct HomeView: View {
                             LightListView(
                                 title: "Передняя оптика",
                                 items: LightCatalog.front,
-                                manager: lightCommands
+                                manager: lightCommands,
+                                bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
@@ -66,7 +67,8 @@ struct HomeView: View {
                             LightListView(
                                 title: "Задняя оптика",
                                 items: LightCatalog.rear,
-                                manager: lightCommands
+                                manager: lightCommands,
+                                bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
@@ -80,7 +82,8 @@ struct HomeView: View {
                             LightListView(
                                 title: "Live Control",
                                 items: LightCatalog.all,
-                                manager: lightCommands
+                                manager: lightCommands,
+                                bluetooth: bluetooth
                             )
                         } label: {
                             MenuTile(
@@ -418,6 +421,7 @@ struct LightListView: View {
     let items: [LightFunction]
 
     @ObservedObject var manager: LightCommandManager
+    @ObservedObject var bluetooth: BluetoothManager
 
     var body: some View {
         List {
@@ -431,6 +435,12 @@ struct LightListView: View {
                             Text(item.subtitle)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+
+                            if let status = bluetooth.lampStatusSummary(for: item) {
+                                Text(status)
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
                         }
 
                         Spacer()
@@ -463,13 +473,13 @@ struct LightListView: View {
                 Text("Световые функции")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Управление временно заблокировано.")
+                    Text("Показаны состояния каналов FRM_87, если они доступны.")
 
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
                     Text(
-                        "После идентификации блока и проверки команд переключатели станут доступны."
+                        "Проверка каналов выполняется только чтением. Команды активации пока не отправляются."
                     )
                     .foregroundStyle(.secondary)
                 }
