@@ -264,7 +264,7 @@ assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
 assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "bluetooth.performFRM87LampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert 'Button("Запустить тест", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "Не сворачивай приложение и не отключай адаптер" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "Тесты исполнительных выходов в этой версии заблокированы" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 
 
