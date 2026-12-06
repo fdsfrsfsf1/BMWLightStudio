@@ -38,7 +38,7 @@ After the hardware number confirms the FRM_87 profile, the app requests the SGBD
 - `0x14`: short-circuit flags
 - `0x16`: short-circuit counters
 
-The parser accepts a status record only when the response is addressed correctly, checksum-valid, echoes the expected local identifier, and contains exactly 32 channel values. If the response differs, the raw payload is retained and no channel state is inferred.
+The parser accepts a status record only when the response is addressed correctly, checksum-valid, echoes the expected local identifier, and contains 31 or 32 channel values. The reserved `0x0C` channel may be omitted by the SGBD layout; the parser maps both forms without shifting the channel IDs. If the response differs, the raw payload is retained and no channel state is inferred.
 
 ### Guarded FRM_87 lamp test
 
