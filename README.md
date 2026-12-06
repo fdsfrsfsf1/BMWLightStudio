@@ -10,15 +10,15 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
   - Transmit characteristic `2AF1`
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
 - Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
-- FRM_87 `ReportCurrentState` reads for digital lamp states, short-circuit flags, and counters.
-- User-confirmed two-second output tests on mapped FRM_87 channels, with explicit OFF, `ReturnControlToECU`, and session-end fallback.
+- FRM_87 read-only status requests; raw positive responses are retained, but channel values are not decoded because the captured payload layouts are not yet verified.
+- All lamp output activation is hard-disabled. No actuator command is sent until the status record layouts and safe output/restore sequence are verified on the vehicle.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
-- Live Control displays all 20 front/rear functions; only mapped FRM_87 channels with clear short-circuit status get a guarded test button. Permanent toggles remain locked.
+- Live Control displays all 20 front/rear functions; mapped channel IDs are reference-only. Output tests and permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 9 rear functions.
 - Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
 
-> Active output tests are currently limited to the confirmed FRM_87 profile / hardware number `9128184`. Other BMW E-series FRM variants remain read-only until their own SGBD mappings and return-control behavior are verified.
+> Output tests are disabled for every vehicle, including the identified E90 FRM profile. ECU identity alone is not evidence that output commands or restore behavior are safe.
 
 ## ECU hardware identification
 
@@ -37,31 +37,11 @@ E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid
 
 ### Read-only FRM_87 lamp status
 
-After the hardware number confirms the FRM_87 profile, the app requests the SGBD `ReportCurrentState` records for:
-- `0x02`: digital lamp output states
-- `0x14`: short-circuit flags
-- `0x16`: short-circuit counters
+The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The current E90 capture returned different payload shapes for these identifiers: indexed two-byte records for `0x02`, a short opaque payload for `0x14`, and indexed one-byte pairs for `0x16`. Their semantic meaning and channel alignment have not been independently verified. The app therefore stores the complete raw KWP responses and does not infer lamp state, short-circuit state, or counter values from them.
 
-The parser accepts a status record only when the response is addressed correctly, checksum-valid, echoes the expected local identifier, and contains 31 or 32 channel values. The reserved `0x0C` channel may be omitted by the SGBD layout; the parser maps both forms without shifting the channel IDs. If the response differs, the raw payload is retained and no channel state is inferred.
+### Output control
 
-### Guarded FRM_87 lamp test
-
-The FRM_87 SGBD documents `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local identifier `0x01`, `ShortTermAdjustment` control type `0x07`, then the `LampNrTexte` channel and `DigitalArgument` state (`1=ein`, `0=aus`). The app exposes this only as a user-confirmed two-second pulse:
-
-1. Require the exact FRM hardware number `9128184` and parsed 32-channel status records.
-2. Re-read the selected channels' short-circuit flags and current digital states; refuse the test if any flag is non-zero or a value is unknown.
-3. Send the documented short-term ON request for each mapped channel. Keep the app in the foreground and the adapter connected until OFF and return-control are complete.
-4. Send explicit OFF requests, then `30 01 00` (`ReturnControlToECU`).
-5. If return-control is not acknowledged, retry it and then try `0x20` (`StopDiagnosticSession`). If either return-control attempt fails, the app tries `0x20` (`StopDiagnosticSession`) as a fallback and immediately persists a safety lockout, even if the fallback is accepted. A failed release also persists the lockout. It can only be cleared after the user disconnects the adapter, switches the ignition off, and explicitly acknowledges the power cycle.
-6. Re-read the digital states and compare them with the pre-test state.
-
-Permanent toggles and long-term adjustment remain locked. The app does not reset short-circuit protection, code/program the FRM, or run tests on unmapped channels. A positive ECU response is not proof that the physical lamp illuminated; the user must observe the result on the stationary vehicle.
-
-References:
-- FRM_87 SGBD job definitions: https://github.com/emdzej/ediabasx-docs-sgbd/blob/b644de8fbfbb4b207f57794e3c7894dc1dc58627/docs/sgbd/FRM_87.md
-- DigitalArgument table: https://github.com/emdzej/ediabasx-docs-sgbd/blob/b644de8fbfbb4b207f57794e3c7894dc1dc58627/docs/sgbd/ISMASK.md
-- KWP2000 service definition: https://standards.iteh.ai/catalog/standards/iso/20c9a21d-a095-41d7-81fa-423494aa28e7/iso-14230-3-1999
-- BMW ISTA User Guide, FRM component-actuation tab: https://www.motodok.com/Documentation/Files/BMW/ICOM/ISTA_User_Guide_US.pdf#page=47
+All output-control commands are disabled. The presence of an FRM hardware number and a positive status response is not enough to prove the actuator command format, the meaning of its arguments, or reliable restoration of the previous state. No lamp activation, OFF command, return-control request, coding, programming, or short-circuit reset is sent by this build.
 
 ## Safety boundary
 
