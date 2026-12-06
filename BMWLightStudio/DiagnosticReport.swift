@@ -85,6 +85,29 @@ extension BluetoothManager {
 
         """)
         
+        let identificationLines = ecuIdentificationRecords.isEmpty
+            ? "Запросы идентификации в этой сессии не выполнялись."
+            : ecuIdentificationRecords.map { record in
+                """
+                Запрос: \(record.command)
+                Статус: \(record.status.rawValue)
+                Время: \(record.timestamp)
+                Адреса: target \(record.targetAddress.map { String(format: "%02X", $0) } ?? "—") / source \(record.sourceAddress.map { String(format: "%02X", $0) } ?? "—")
+                Контрольная сумма: \(record.checksumValid ? "ПРОВЕРЕНА" : "НЕ ПОДТВЕРЖДЕНА")
+                KWP HEX: \(record.rawFrameHex.isEmpty ? "нет корректного кадра" : record.rawFrameHex)
+                Данные идентификатора HEX: \(record.identifierHex.isEmpty ? "нет" : record.identifierHex)
+                Данные идентификатора ASCII (только справочно): \(record.identifierASCII.isEmpty ? "нет" : record.identifierASCII)
+                Ответ адаптера: \(record.rawResponse.isEmpty ? "нет" : record.rawResponse)
+                """
+            }.joined(separator: "\n\n")
+
+        sections.append("""
+        ================= РЕЗУЛЬТАТЫ ECU IDENTIFICATION =================
+
+        \(identificationLines)
+
+        """)
+
         sections.append("""
         ================= ИТОГОВЫЙ СТАТУС =================
 
