@@ -337,3 +337,30 @@ print("PASS: Live Control lists all 20 front and rear functions behind both safe
 
 
 
+
+
+# The FRM_87 response bytes are retained as raw evidence only. A positive
+# transport-level reply must never be reported as decoded lamp/channel status.
+assert "let positiveStatusIdentifiers = Set(" in bluetooth
+assert "получено ответов статусов:" in bluetooth
+assert "формат каналов не декодирован" in bluetooth
+for misleading_status in (
+    "состояния, флаги КЗ и счётчики считаны",
+    "состояния и флаги КЗ считаны",
+    "статусы ламп доступны частично",
+):
+    assert misleading_status not in bluetooth, (
+        f"Unverified FRM_87 payload was presented as decoded: {misleading_status}"
+    )
+assert "Статусы и краткие тесты" not in home
+assert "Чтение статусов FRM_87" in home
+assert "Управление выходами заблокировано." in home
+
+project = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+assert project.count('INFOPLIST_KEY_CFBundleDisplayName = "BMW Light Studio"') == 2
+assert project.count("INFOPLIST_KEY_CFBundleShortVersionString = 1.0") == 2
+assert project.count("INFOPLIST_KEY_CFBundleVersion = 1") == 2
+assert project.count("TARGETED_DEVICE_FAMILY = 1") == 2
+
+print("PASS: positive FRM_87 replies are not misreported as decoded lamp states")
+print("PASS: app bundle has an iPhone-only display name and version metadata")
