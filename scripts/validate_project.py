@@ -154,6 +154,8 @@ assert "struct BMWECUIdentificationPayload" in transport
 assert "option == 0x91, data.count == 18" in transport
 assert "groups.allSatisfy({ $0 == first })" in transport
 assert 'decodedBMWManufacturerPartNumber == "9128184"' in transport
+assert "decodedECUHardwareNumber" in transport
+assert "decodedSupplierSerial" in transport
 assert "identificationRecords: [BMWECUIdentificationRecord] = []" in assessment
 assert "hasConfirmedFRMPartNumber" in assessment
 assert "var hasValidAddressedKWPFrame: Bool" in bluetooth
@@ -165,6 +167,8 @@ assert "confirmsKnownBMWFRMPartNumber" in assessment
 assert "identificationRecords: ecuIdentificationRecords" in report
 assert "Аппаратная идентификация FRM: \\(frmIdentityStatus)" in report
 assert "record.decodedBMWManufacturerPartNumber" in report
+assert "record.decodedECUHardwareNumber" in report
+assert "record.decodedSupplierSerial" in report
 
 def decode_repeated_bcd_part_number(hex_payload):
     data = bytes.fromhex(hex_payload)
@@ -182,6 +186,7 @@ def decode_repeated_bcd_part_number(hex_payload):
     return number or None
 
 assert decode_repeated_bcd_part_number("000009128184" * 3) == "9128184"
+assert decode_repeated_bcd_part_number("000006945342" * 3) == "6945342"
 assert decode_repeated_bcd_part_number("000009128184000009128184000009128185") is None
 assert decode_repeated_bcd_part_number("00000912818A" * 3) is None
 
@@ -225,6 +230,9 @@ assert "let probeDuration = Int(" in bluetooth
 assert "record.durationMilliseconds" in report
 assert "record.durationMilliseconds" in protocol_view
 assert "record.identifierHex" in protocol_view
+assert "record.decodedBMWManufacturerPartNumber" in protocol_view
+assert "record.decodedECUHardwareNumber" in protocol_view
+assert "record.decodedSupplierSerial" in protocol_view
 assert "Аппаратная идентификация FRM" in protocol_view
 assert "identificationRecords: manager.ecuIdentificationRecords" in protocol_view
 assert "FRM контролирует электрические выходы" in protocol_view
