@@ -453,6 +453,7 @@ final class BluetoothManager: NSObject, ObservableObject {
               let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .malformed,
                 durationMilliseconds: elapsed,
@@ -466,6 +467,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         guard BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw) else {
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .addressMismatch,
                 durationMilliseconds: elapsed,
@@ -479,6 +481,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         if frame.payload.starts(with: [0x7F, 0x30]) {
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .negative,
                 durationMilliseconds: elapsed,
@@ -494,6 +497,7 @@ final class BluetoothManager: NSObject, ObservableObject {
               frame.payload[1] == localIdentifier else {
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .unexpectedResponse,
                 durationMilliseconds: elapsed,
@@ -541,6 +545,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .timeout,
                 durationMilliseconds: elapsed,
@@ -556,6 +561,7 @@ final class BluetoothManager: NSObject, ObservableObject {
               let frame = try? BMWKWPCodec.parseFrame(frameBytes) else {
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .malformed,
                 durationMilliseconds: elapsed,
@@ -569,6 +575,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         guard BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw) else {
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .addressMismatch,
                 durationMilliseconds: elapsed,
@@ -594,6 +601,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
         return recordFRM87Service(
             command: name,
+            requestHex: command,
             localIdentifier: localIdentifier,
             status: status,
             durationMilliseconds: elapsed,
