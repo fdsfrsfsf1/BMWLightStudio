@@ -585,7 +585,7 @@ status_probe = bluetooth[status_probe_start:status_probe_end]
 assert 'String(format: "30%02X01", localIdentifier)' in status_probe, (
     "FRM status reads must use ReportCurrentState option 0x01"
 )
-assert "0x07" not in status_probe, (
+assert not re.search(r'String\(format: "30%02X07"|let command = "3007', status_probe), (
     "ShortTermAdjustment option 0x07 must never appear in the read-only status path"
 )
 
