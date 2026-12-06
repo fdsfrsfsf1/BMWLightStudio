@@ -427,6 +427,7 @@ struct LightListView: View {
     @ObservedObject var manager: LightCommandManager
     @ObservedObject var bluetooth: BluetoothManager
     @State private var showPulseConfirmation = false
+    @State private var showSafetyResetConfirmation = false
     @State private var selectedFunction: LightFunction?
 
     var body: some View {
@@ -500,6 +501,16 @@ struct LightListView: View {
                         Text(bluetooth.lastLampTestMessage)
                             .foregroundStyle(.secondary)
                     }
+
+                    if bluetooth.frm87OutputSafetyLockout {
+                        Text("Блокировка безопасности активна. Выключи зажигание и отсоедини адаптер перед снятием блокировки.")
+                            .foregroundStyle(.red)
+                        Button("Снять блокировку после отключения питания") {
+                            showSafetyResetConfirmation = true
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(bluetooth.isConnected || bluetooth.lightTestRunning)
+                    }
                 }
             }
         }
@@ -523,6 +534,18 @@ struct LightListView: View {
             }
         } message: {
             Text("Автомобиль должен стоять на месте. Выбранные лампы будут активированы примерно на 1 секунду, затем выключены, после чего приложение запросит возврат управления FRM. Если состояние или возврат не подтвердятся, дальнейшие тесты будут заблокированы.")
+        }
+        .confirmationDialog(
+            "Снятие блокировки безопасности",
+            isPresented: $showSafetyResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Подтверждаю: зажигание выключено, адаптер отключён", role: .destructive) {
+                bluetooth.clearFRM87OutputSafetyLockoutAfterPowerCycle()
+            }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Снимать блокировку можно только после выключения зажигания и физического отключения OBD-адаптера.")
         }
     }
 }
