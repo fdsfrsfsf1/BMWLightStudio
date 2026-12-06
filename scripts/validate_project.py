@@ -540,7 +540,7 @@ for misleading_status in (
     )
 assert "Статусы и краткие тесты" not in home
 assert "Идентификация и сырые ответы" in home
-assert "Управление выходами заблокировано." in home
+assert "Управление заблокировано." in home
 
 project = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
 assert project.count('INFOPLIST_KEY_CFBundleDisplayName = "BMW Light Studio"') == 2
