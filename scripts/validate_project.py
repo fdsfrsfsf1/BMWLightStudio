@@ -245,7 +245,7 @@ assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
 
 light_elements = (ROOT / "BMWLightStudio/BMWLightCommand.swift").read_text(encoding="utf-8")
-element_block = re.search(r"enum BMWLightElement:[\\s\\S]*?^}", light_elements, re.MULTILINE)
+element_block = re.search(r"enum BMWLightElement:[\s\S]*?^}", light_elements, re.MULTILINE)
 assert element_block, "Virtual light element catalog was not found"
 element_cases = re.findall(r"^    case ([A-Za-z0-9_]+)$", element_block.group(0), re.MULTILINE)
 assert len(element_cases) == 20, f"Expected 20 virtual light elements, found {len(element_cases)}"
