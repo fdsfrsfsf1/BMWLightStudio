@@ -426,6 +426,8 @@ struct LightListView: View {
 
     @ObservedObject var manager: LightCommandManager
     @ObservedObject var bluetooth: BluetoothManager
+    @State private var showPulseConfirmation = false
+    @State private var selectedFunction: LightFunction?
 
     var body: some View {
         List {
@@ -449,7 +451,9 @@ struct LightListView: View {
 
                         Spacer()
 
-                        if manager.canControl(item) {
+                        if bluetooth.lightTestRunning {
+                            ProgressView()
+                        } else if manager.canControl(item) {
                             Toggle(
                                 "",
                                 isOn: Binding(
@@ -465,6 +469,13 @@ struct LightListView: View {
                                 )
                             )
                             .labelsHidden()
+                        } else if bluetooth.canRunFRM87Test(for: item) {
+                            Button("Проверить") {
+                                selectedFunction = item
+                                showPulseConfirmation = true
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                         } else {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 14))
@@ -482,10 +493,13 @@ struct LightListView: View {
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text(
-                        "Проверка каналов выполняется только чтением. Команды активации пока не отправляются."
-                    )
-                    .foregroundStyle(.secondary)
+                    Text("Для каналов FRM_87 доступен только краткий тест с автоматическим возвратом управления. Постоянные переключатели заблокированы.")
+                        .foregroundStyle(.secondary)
+
+                    if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
+                        Text(bluetooth.lastLampTestMessage)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -495,6 +509,21 @@ struct LightListView: View {
         )
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Краткий тест FRM_87", isPresented: $showPulseConfirmation) {
+            Button("Отмена", role: .cancel) {
+                selectedFunction = nil
+            }
+            Button("Запустить тест", role: .destructive) {
+                if let function = selectedFunction {
+                    Task {
+                        await bluetooth.performFRM87LampPulse(for: function)
+                    }
+                }
+                selectedFunction = nil
+            }
+        } message: {
+            Text("Автомобиль должен стоять на месте. Выбранные лампы будут активированы примерно на 1 секунду, затем выключены, после чего приложение запросит возврат управления FRM. Если состояние или возврат не подтвердятся, дальнейшие тесты будут заблокированы.")
+        }
     }
 }
 
