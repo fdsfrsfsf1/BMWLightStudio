@@ -162,6 +162,7 @@ assert "Последние запросы ECU" in protocol_view
 assert "manager.ecuIdentificationRecords" in protocol_view
 assert "record.status.rawValue" in protocol_view
 assert "record.identifierHex" in protocol_view
+assert "FRM контролирует электрические выходы" in protocol_view
 
 print("PASS: live protocol panel displays recent ECU identification results")
 
