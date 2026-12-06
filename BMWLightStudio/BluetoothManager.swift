@@ -306,7 +306,8 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var frm87LampSnapshot: BMWFRM87LampSnapshot = .empty
     @Published private(set) var lightTestRunning = false
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
-    @Published private(set) var frm87OutputSafetyLockout = false
+    private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
+    @Published private(set) var frm87OutputSafetyLockout = UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")
 
     @Published private(set) var selectedBMWProtocol =
         "BMW GT1 / KWP Fast Init"
@@ -607,6 +608,20 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
     }
 
+    private func setFRM87OutputSafetyLockout(_ locked: Bool) {
+        frm87OutputSafetyLockout = locked
+        UserDefaults.standard.set(locked, forKey: frm87SafetyLockoutKey)
+    }
+
+    func clearFRM87OutputSafetyLockoutAfterPowerCycle() {
+        guard !isConnected, !lightTestRunning else {
+            lastLampTestMessage = "Сначала отключи адаптер и дождись завершения теста."
+            return
+        }
+        setFRM87OutputSafetyLockout(false)
+        lastLampTestMessage = "Блокировка снята после подтверждённого отключения зажигания и адаптера."
+    }
+
     func canRunFRM87Test(for function: LightFunction) -> Bool {
         let channels = function.frm87LampChannelIDs
         guard isConnected,
@@ -747,7 +762,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
 
             guard releaseSuccess else {
-                frm87OutputSafetyLockout = true
+                setFRM87OutputSafetyLockout(true)
                 lastLampTestMessage = "КРИТИЧНО: не подтверждён возврат управления FRM. Новые тесты заблокированы. Выключи зажигание и отсоедини адаптер."
                 return
             }
@@ -774,7 +789,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             } else if restored {
                 lastLampTestMessage = "Тест \(function.title) завершён и исходное состояние восстановлено, но не все ответы активации/выключения подтверждены."
             } else {
-                frm87OutputSafetyLockout = true
+                setFRM87OutputSafetyLockout(true)
                 lastLampTestMessage = "ВНИМАНИЕ: состояние каналов после теста отличается от исходного или не считано. Новые тесты заблокированы."
             }
         }
