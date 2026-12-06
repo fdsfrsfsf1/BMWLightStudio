@@ -235,9 +235,8 @@ struct BMWECUIdentificationPayload {
 
 // MARK: - FRM_87 lamp status snapshots
 
-/// Read-only FRM_87 InputOutputControlByLocalIdentifier result data.
-/// The SGBD table has channel IDs 0x00...0x1F; reserved channel 0x0C
-/// may be omitted, so 31- or 32-value response layouts are accepted.
+/// Placeholder for future verified FRM_87 status decoding.
+/// Captured response layouts are not yet understood, so these values remain nil.
 struct BMWFRM87LampSnapshot {
     var digitalStates: [UInt8]?
     var shortCircuitFlags: [UInt8]?
@@ -257,14 +256,10 @@ struct BMWFRM87LampSnapshot {
         return nil
     }
 
+    /// Deliberately does not populate status fields until the response schema
+    /// and channel indexing are verified against the exact FRM_87 SGBD.
     mutating func update(localIdentifier: UInt8, values: [UInt8]) {
-        guard values.count == 31 || values.count == 32 else { return }
-        switch localIdentifier {
-        case 0x02: digitalStates = values
-        case 0x14: shortCircuitFlags = values
-        case 0x16: shortCircuitCounters = values
-        default: break
-        }
+        // Raw response bytes are retained in BMWFRM87ServiceRecord instead.
     }
 
     mutating func clear(localIdentifier: UInt8) {
