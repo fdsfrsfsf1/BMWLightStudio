@@ -72,25 +72,16 @@ struct BMWProtocolAssessment {
         let obd: BMWEvidenceLevel =
             obdResponded ? .confirmed : .unavailable
 
-        // Нельзя подтверждать FRM только по строке "5A80":
-        // проверяем направление адресов, положительный ответ,
-        // целостность KWP и наличие полного кадра в журнале.
-        let addressesOK =
-            (text.contains("SOURCE: 72") && text.contains("TARGET: F1")) ||
-            text.contains("RESPONSE TARGET: F1 SOURCE: 72") ||
-            text.contains("FRM RX FRAME: 9F F1 72") ||
-            text.contains("KWP RX FRAME: 9F F1 72")
-        let positive =
-            text.contains("POSITIVE IDENTIFICATION RESPONSE") ||
-            text.contains("ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ 5A 80 ПОЛУЧЕН")
-        let checksumOK =
-            text.contains("KWP CHECKSUM: OK") || text.contains("CHECKSUM: OK")
-        let framePresent =
-            text.contains("FRM RX FRAME") || text.contains("KWP RX FRAME")
-
-        let confirmed = addressesOK && positive && checksumOK && framePresent
+        // ECU 0x72 evidence is derived from the validated probe record,
+        // not from log text. The record already carries the KWP checksum and addresses.
+        let hasAddressedECUFrame = identificationRecords.contains {
+            $0.command == "1A80" && $0.hasValidAddressedKWPFrame
+        }
+        let confirmed = identificationRecords.contains {
+            $0.confirmsECUAddressResponse
+        }
         let frm: BMWEvidenceLevel =
-            confirmed ? .confirmed : (framePresent ? .detected : .unavailable)
+            confirmed ? .confirmed : (hasAddressedECUFrame ? .detected : .unavailable)
 
         let hasConfirmedFRMPartNumber = identificationRecords.contains {
             $0.confirmsKnownBMWFRMPartNumber
@@ -130,15 +121,15 @@ struct BMWProtocolAssessment {
 
         let frmDetails: String
         if confirmed {
-            frmDetails = "ECU по адресу 0x72 ответил на 1A 80 положительным 5A 80. Адреса 72/F1 совпали, KWP-контрольная сумма прошла проверку.\n" +
-                frmIdentityDetails + "\n" +
-                (identifiers.isEmpty
+            frmDetails = "Получен положительный ответ 1A 80 от ECU 0x72. KWP checksum и адреса target 0xF1 / source 0x72 подтверждены структурированной записью."
+                + "\\n" + frmIdentityDetails + "\\n"
+                + (identifiers.isEmpty
                     ? "Дополнительные идентификаторы см. в структурированном отчёте."
-                    : identifiers.joined(separator: "\n"))
-        } else if framePresent {
-            frmDetails = "KWP-кадр обнаружен, но не выполнены все условия подтверждения ответа ECU 0x72. Проверь адреса, положительный ответ и checksum."
+                    : identifiers.joined(separator: "\\n"))
+        } else if hasAddressedECUFrame {
+            frmDetails = "Получен корректный KWP-кадр с адресами target 0xF1 / source 0x72, но положительный ответ 1A 80 не подтверждён."
         } else {
-            frmDetails = "Проверенный ответ ECU 0x72 пока не найден в журнале."
+            frmDetails = "Проверенный ответ ECU 0x72 пока не получен."
         }
 
         return BMWProtocolAssessment(
