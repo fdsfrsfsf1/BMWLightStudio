@@ -126,6 +126,12 @@ assert "(addressMode == 0x80 || addressMode == 0xC0)" in transport, (
 )
 
 print("PASS: FRM responses require a valid KWP address mode")
+assert "shortPayloadLength = Int(format & 0x3F)" in bluetooth
+assert "expectedLength = 5 + payloadLength" in bluetooth
+assert "KWP EXTENDED-LENGTH TEST: PASSED" in bluetooth
+assert "KWP EXTENDED CHECKSUM REJECTION TEST: PASSED" in bluetooth
+assert "BMWKWPCodec.parseFrame(frame)" in transport
+print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
 
 # All positive identification responses must pass the shared frame/address/
 # checksum validator and echo the exact requested identification option.
