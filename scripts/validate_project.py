@@ -107,6 +107,12 @@ assert "frm87LampSnapshot.digitalState(for:" not in status_summary
 assert "frm87LampSnapshot.shortCircuitFlag(for:" not in status_summary
 assert "frm87LampSnapshot.shortCircuitCounter(for:" not in status_summary
 assert "Показаны справочные ID LampNrTexte." in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+home_source = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'title: "Диагностика FRM_87"' in home_source
+assert 'detail: "Идентификация и сырые ответы"' in home_source
+assert 'title: "Live Control"' not in home_source
+print("PASS: FRM screen is labelled as diagnostics, not live control")
+
 print("PASS: LampNrTexte reference IDs are not displayed as live output states")
 
 
