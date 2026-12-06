@@ -836,7 +836,14 @@ final class BluetoothManager: NSObject, ObservableObject {
             shortCircuitText = "КЗ: статус не распознан"
         }
 
-        return "\(outputText) · \(shortCircuitText)"
+        let counterValues = channels.compactMap {
+            frm87LampSnapshot.shortCircuitCounter(for: $0)
+        }
+        let counterText = counterValues.count == channels.count
+            ? " · счётчик КЗ: \(counterValues.max() ?? 0)"
+            : ""
+
+        return "\(outputText) · \(shortCircuitText)\(counterText)"
     }
 
     // MARK: - Logging
