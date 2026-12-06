@@ -153,9 +153,27 @@ struct BMWProtocolAssessmentView: View {
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             }
-                            if record.parsedValueCount == 0, !record.payloadHex.isEmpty {
-                                Text("RAW: \(record.payloadHex)")
+                            if !record.rawResponse.isEmpty {
+                                Text("RX: \(record.rawResponse)")
                                     .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            if !record.rawFrameHex.isEmpty {
+                                Text("KWP: \(record.rawFrameHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            if !record.payloadHex.isEmpty {
+                                Text("PAYLOAD: \(record.payloadHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                            if record.checksumValid {
+                                Text("Адреса ECU: \(record.targetAddress.map { String(format: "%02X", $0) } ?? "—") ← \(record.sourceAddress.map { String(format: "%02X", $0) } ?? "—") · checksum OK")
+                                    .font(.caption2)
                                     .foregroundColor(.secondary)
                             }
                         }
