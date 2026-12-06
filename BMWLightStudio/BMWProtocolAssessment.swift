@@ -10,14 +10,18 @@ struct BMWProtocolAssessment {
     let bluetooth: BMWEvidenceLevel
     let adapter: BMWEvidenceLevel
     let obd: BMWEvidenceLevel
+    // .confirmed here means a valid ECU 0x72 identification response,
+    // not proof of the ECU family or hardware variant.
     let frm: BMWEvidenceLevel
+    let frmIdentity: BMWEvidenceLevel
+    let frmIdentityDetails: String
     let adapterDetails: String
     let obdDetails: String
     let frmDetails: String
 
     var summary: String {
         if frm == .confirmed {
-            return "Получен и проверен KWP-ответ от ECU 0x72. Тип блока и номер детали требуют сверки."
+            return "Получен проверенный ответ ECU 0x72 на запрос 1A 80. Семейство и вариант блока не подтверждены."
         }
         if frm == .detected {
             return "KWP-ответ обнаружен, но тип блока ещё не установлен."
@@ -81,6 +85,11 @@ struct BMWProtocolAssessment {
         let frm: BMWEvidenceLevel =
             confirmed ? .confirmed : (framePresent ? .detected : .unavailable)
 
+        // A positive 1A 80 response confirms communication only. The current
+        // parser does not yet validate a documented FRM family identifier.
+        let frmIdentity: BMWEvidenceLevel = .unavailable
+        let frmIdentityDetails = "Семейство FRM не подтверждено: требуется разбор и проверка структурированного идентификатора ECU."
+
         let adapterDetails = adapter == .confirmed
             ? "Адаптер отвечает на команды ELM327; BLE-канал работает."
             : adapter == .detected
@@ -115,6 +124,8 @@ struct BMWProtocolAssessment {
             adapter: adapter,
             obd: obd,
             frm: frm,
+            frmIdentity: frmIdentity,
+            frmIdentityDetails: frmIdentityDetails,
             adapterDetails: adapterDetails,
             obdDetails: obdDetails,
             frmDetails: frmDetails
