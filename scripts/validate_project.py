@@ -156,7 +156,7 @@ print("PASS: ECU identification requests remain read-only")
 print("PASS: generic unverified K-Line transport remains disabled")
 
 assert re.search(
-    r"let addressMode = format & 0xC0\\s*//?[^\\n]*",
+    r"let addressMode = format & 0xC0\\s*//?[^\n]*",
     transport,
 ) or "let addressMode = format & 0xC0" in transport, (
     "FRM response validation must inspect the KWP address mode"
@@ -569,7 +569,7 @@ print("PASS: app bundle has an iPhone-only display name and version metadata")
 # Enforce the FRM actuator lockout by control-flow order, not just by
 # checking that a lockout string exists somewhere in the source.
 control_sender_start = bluetooth.index("private func sendFRM87ControlRequest(")
-control_sender_end = bluetooth.index("\\n    /// Reads only FRM_87", control_sender_start)
+control_sender_end = bluetooth.index("\n    /// Reads only FRM_87", control_sender_start)
 control_sender = bluetooth[control_sender_start:control_sender_end]
 lock_position = control_sender.index("guard frm87OutputControlVerified else {")
 send_position = control_sender.index("await sendELMCommand(")
@@ -580,7 +580,7 @@ assert 'requestHex: ""' in control_sender
 assert "status: .blocked" in control_sender
 
 status_probe_start = bluetooth.index("private func readFRM87StatusProbe(")
-status_probe_end = bluetooth.index("\\n    private func sendFRM87ControlRequest(", status_probe_start)
+status_probe_end = bluetooth.index("\n    private func sendFRM87ControlRequest(", status_probe_start)
 status_probe = bluetooth[status_probe_start:status_probe_end]
 assert 'String(format: "30%02X01", localIdentifier)' in status_probe, (
     "FRM status reads must use ReportCurrentState option 0x01"
@@ -590,7 +590,7 @@ assert "0x07" not in status_probe, (
 )
 
 pulse_start = bluetooth.index("func performFRM87LampPulse(for function: LightFunction) async")
-pulse_end = bluetooth.index("\\n    private func ", pulse_start)
+pulse_end = bluetooth.index("\n    private func ", pulse_start)
 pulse = bluetooth[pulse_start:pulse_end]
 pulse_guard = pulse.index("guard canRunFRM87Test(for: function) else {")
 first_control_call = pulse.index("sendFRM87ControlRequest(")
