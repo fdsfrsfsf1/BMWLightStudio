@@ -206,7 +206,8 @@ assert "BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw)" in bluetooth
 assert "frame.payload.starts(with: [0x7F, 0x30])" in bluetooth
 assert "@ObservedObject var bluetooth: BluetoothManager" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "frm87LampSnapshot.update" in bluetooth
+assert "updatedSnapshot.update(localIdentifier:" in bluetooth
+assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "FRM_87 · READ-ONLY STATUS" in report
 assert "Команды активации и сброса короткого замыкания не отправляются." in report
