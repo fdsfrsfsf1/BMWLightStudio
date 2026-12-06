@@ -96,6 +96,10 @@ struct BMWProtocolAssessmentView: View {
             Text("Важно: ответ ECU 0x72 ещё не доказывает, что это FRM1. Для точной идентификации нужен аппаратный номер блока.")
                 .font(.caption)
                 .foregroundColor(.secondary)
+
+            Text("FRM контролирует электрические выходы и может отключить цепь при коротком замыкании. Перед любыми тестами активации нужно проверить проводку и нагрузку. Команды остаются заблокированы до проверки точного варианта блока и диагностических процедур.")
+                .font(.caption)
+                .foregroundColor(.secondary)
         }
         .padding()
         .background(Color(.secondarySystemBackground))
