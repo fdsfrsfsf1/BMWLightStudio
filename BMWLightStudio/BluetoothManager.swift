@@ -1033,8 +1033,21 @@ final class BluetoothManager: NSObject, ObservableObject {
                 continue
             }
 
-            let expectedLength = 4 + Int(format & 0x3F)
-            guard expectedLength >= 5, bytes.count >= expectedLength else {
+            let shortPayloadLength = Int(format & 0x3F)
+            let expectedLength: Int
+
+            if shortPayloadLength > 0 {
+                expectedLength = 4 + shortPayloadLength
+            } else {
+                // Extended KWP frames carry the payload length after
+                // the two address bytes (byte index 3).
+                guard bytes.count >= 6, bytes[3] > 0 else {
+                    continue
+                }
+                expectedLength = 5 + Int(bytes[3])
+            }
+
+            guard expectedLength >= 6, bytes.count >= expectedLength else {
                 continue
             }
 
@@ -1239,6 +1252,16 @@ final class BluetoothManager: NSObject, ObservableObject {
                 throw BMWKWPCodecError.invalidChecksum
             }
             log("KWP EXTENDED CHECKSUM REJECTION TEST: PASSED")
+
+            let extendedStreamFixture = "BUS INIT: OK\\r\\n" +
+                BMWKWPCodec.hex(extendedFrame).replacingOccurrences(of: " ", with: "") +
+                "\\r\\n>"
+            guard let extractedExtended = extractKWPFrame(from: extendedStreamFixture),
+                  extractedExtended == extendedFrame else {
+                log("KWP EXTENDED STREAM EXTRACTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP EXTENDED STREAM EXTRACTION TEST: PASSED")
 
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
