@@ -146,10 +146,16 @@ struct HomeView: View {
             diagnostic.updateAdapterProfile(isReady: ready)
         }
         .onChange(of: bluetooth.ecuIdentificationRecords.count) { _ in
-            lightCommands.updateFRMVerification(
-                bluetooth.ecuIdentificationRecords.contains {
-                    $0.confirmsKnownBMWFRMPartNumber
-                }
+            let records = bluetooth.ecuIdentificationRecords
+            let frmIdentityConfirmed = records.contains {
+                $0.confirmsKnownBMWFRMPartNumber
+            }
+            lightCommands.updateFRMVerification(frmIdentityConfirmed)
+            diagnostic.updateFRMIdentification(
+                addressResponded: records.contains {
+                    $0.hasValidAddressedKWPFrame
+                },
+                identityConfirmed: frmIdentityConfirmed
             )
         }
     }

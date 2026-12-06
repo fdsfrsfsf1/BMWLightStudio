@@ -1,4 +1,3 @@
-
 import Foundation
 
 enum BMWDiagnosticResponseType: String {
@@ -26,27 +25,19 @@ enum BMWDiagnosticResponseAnalyzer {
         let upper = trimmed.uppercased()
 
         guard !trimmed.isEmpty else {
-            return result(
-                .empty,
-                "",
-                "Строка не содержит данных."
-            )
+            return result(.empty, "", "Строка не содержит данных.")
         }
 
-        if upper.contains("ELM327") {
+        if upper.contains("ELM327") || upper.contains("VLINKER") {
             return result(
                 .adapter,
                 trimmed,
-                "Адаптер вернул информацию о своей версии. Это не ответ блока автомобиля."
+                "Адаптер вернул служебную информацию. Это не ответ блока автомобиля."
             )
         }
 
         if upper == "OK" {
-            return result(
-                .adapter,
-                "OK",
-                "Адаптер подтвердил выполнение AT-команды."
-            )
+            return result(.adapter, "OK", "Адаптер подтвердил выполнение AT-команды.")
         }
 
         let compact = upper
@@ -56,127 +47,136 @@ enum BMWDiagnosticResponseAnalyzer {
             .replacingOccurrences(of: "\n", with: "")
             .replacingOccurrences(of: ">", with: "")
 
-        guard compact.count % 2 == 0,
-              !compact.isEmpty,
+        guard !compact.isEmpty,
+              compact.count % 2 == 0,
               compact.allSatisfy({ $0.isHexDigit }),
               let bytes = makeBytes(compact) else {
-            return result(
-                .unknown,
-                trimmed,
-                "Не удалось распознать строку как HEX-ответ."
-            )
+            return result(.unknown, trimmed, "Не удалось распознать строку как HEX-ответ.")
         }
 
-        if bytes.count >= 3,
-           bytes[0] == 0x7F {
-            let service = hex(bytes[1])
-            let error = hex(bytes[2])
+        // Raw OBD-II responses may arrive without a KWP transport header.
+        if bytes.count >= 2, bytes[0] == 0x41 {
+            return analyzeRawOBD(bytes, compact: compact)
+        }
 
+        // A raw negative response is retained for adapters that strip the KWP header.
+        if bytes.count >= 3, bytes[0] == 0x7F {
             return result(
                 .negative,
                 compact,
-                "Отрицательный диагностический ответ. Сервис: \(service), код ответа: \(error). Это ещё не идентификация блока."
+                "Отрицательный диагностический ответ. Отклонённый сервис: \(hex(bytes[1])); код причины (NRC): \(hex(bytes[2]))."
             )
         }
 
-        guard bytes.count >= 5 else {
-            return result(
-                .unknown,
-                compact,
-                "Недостаточно байтов для анализа диагностического кадра."
-            )
-        }
-
-        let formatByte = bytes[0]
-
-        guard formatByte & 0x80 != 0 else {
-            if bytes.count >= 2,
-               bytes[0] == 0x41 {
-                return result(
-                    .obd,
-                    compact,
-                    "Обнаружен ответ стандартного OBD-II. Для полного декодирования нужен заголовок и остальные байты ответа."
-                )
-            }
-
-            return result(
-                .possibleFrame,
-                compact,
-                "Получена HEX-последовательность. Формат KWP с указанной структурой не подтверждён."
-            )
-        }
-
-        let declaredLength = Int(formatByte & 0x3F)
-        let expectedLength = declaredLength + 4
-
-        guard bytes.count == expectedLength else {
-            return result(
-                .possibleFrame,
-                compact,
-                "Похоже на кадр KWP с заголовком, но фактическая длина \(bytes.count) байт не совпадает с ожидаемой \(expectedLength) байт."
-            )
-        }
-
-        let targetAddress = bytes[1]
-        let sourceAddress = bytes[2]
-
-        let payloadStart = 3
-        let payloadEnd = payloadStart + declaredLength
-
-        let payload = Array(bytes[payloadStart..<payloadEnd])
-        let receivedChecksum = bytes.last ?? 0
-
-        let calculatedChecksum = bytes.dropLast().reduce(0) {
-            ($0 + Int($1)) & 0xFF
-        }
-
-        let checksumValid = calculatedChecksum == Int(receivedChecksum)
-
-        let headerDescription =
-            "Адрес назначения: \(hex(targetAddress)); " +
-            "адрес источника: \(hex(sourceAddress)); " +
-            "длина данных: \(declaredLength) байт."
-
-        let checksumDescription =
-    "Контрольная сумма: получена \(hex(receivedChecksum)), " +
-    "рассчитана \(String(format: "%02X", calculatedChecksum))."
-
-        guard checksumValid else {
+        do {
+            let frame = try BMWKWPCodec.parseFrame(bytes)
+            return analyzeKWPFrame(frame, compact: compact)
+        } catch BMWKWPCodecError.invalidChecksum {
             return result(
                 .checksumError,
                 compact,
-                "Структура похожа на KWP, но контрольная сумма не совпадает. \(headerDescription) \(checksumDescription)"
+                "Кадр имеет структуру KWP, но контрольная сумма не совпадает. Запрос не считается подтверждённым."
+            )
+        } catch BMWKWPCodecError.invalidLength {
+            return result(
+                .possibleFrame,
+                compact,
+                "Последовательность похожа на KWP, но длина кадра некорректна или неполна."
+            )
+        } catch BMWKWPCodecError.frameTooShort {
+            return result(
+                .unknown,
+                compact,
+                "Недостаточно байтов для полного KWP-кадра."
+            )
+        } catch {
+            return result(
+                .possibleFrame,
+                compact,
+                "HEX-ответ получен, но общий KWP-парсер не подтвердил его структуру."
+            )
+        }
+    }
+
+    private static func analyzeKWPFrame(
+        _ frame: BMWKWPFrame,
+        compact: String
+    ) -> BMWDiagnosticAnalysis {
+        let header = "Адрес назначения: \(hex(frame.target)); адрес источника: \(hex(frame.source)); длина данных: \(frame.payload.count) байт."
+        let addressEvidence = frame.target == 0xF1 && frame.source == 0x72
+            ? "Адреса соответствуют проверенному диагностическому обмену с ECU 0x72."
+            : "Кадр корректен, но адреса не соответствуют эталонной паре ECU 0x72 / tester 0xF1."
+        let payloadHex = frame.payload.map { hex($0) }.joined(separator: " ")
+
+        if frame.payload.count >= 3, frame.payload[0] == 0x7F {
+            return result(
+                .negative,
+                compact,
+                """
+                \(header)
+                Контрольная сумма и длина KWP-кадра проверены.
+                Отрицательный ответ ECU.
+                Отклонённый сервис: \(hex(frame.payload[1])).
+                Код причины (NRC): \(hex(frame.payload[2])).
+                \(addressEvidence)
+                """
             )
         }
 
-        let payloadHex = payload.map { hex($0) }.joined(separator: " ")
+        if frame.payload.count >= 2,
+           frame.payload[0] == 0x5A,
+           let identification = BMWECUIdentificationPayload.parse(
+                payload: frame.payload,
+                option: frame.payload[1]
+           ) {
+            let optionText = hex(identification.option)
+            let partNumberText =
+                identification.decodedBMWManufacturerPartNumber.map {
+                    "Номер аппаратной части производителя: \($0) (совпадает с BMW OEM 61359128184)."
+                }
+                ?? identification.leadingBMWPartNumberCandidate.map {
+                    "Кандидат номера BMW из 1A 80: \($0). Это не самостоятельное подтверждение FRM."
+                }
+                ?? "Номер детали производителя по этому формату не распознан."
 
-        if payload.count >= 6,
-           payload[0] == 0x41,
-           payload[1] == 0x00 {
+            let identityText = identification.confirmsKnownBMWFRMPartNumber
+                ? "Три повторяющиеся BCD-группы 1A 91 подтверждают номер 9128184. Точная версия ПО и кодировка блока этим не устанавливаются."
+                : "Семейство ECU нельзя подтвердить только по адресу и положительному ответу; неизвестные байты не интерпретируются."
 
-            let bitmap = Array(payload[2..<6])
-            let supportedPIDs = decodeSupportedPIDs(bitmap)
+            return result(
+                .kwpFrame,
+                compact,
+                """
+                \(header)
+                Контрольная сумма KWP проверена успешно.
+                Положительный ответ на чтение идентификатора 1A \(optionText).
+                Поле: \(identification.title).
+                Длина идентификационных данных: \(identification.byteCount) байт.
+                Данные HEX: \(identification.hex).
+                ASCII-представление: \(identification.printableASCII).
+                \(partNumberText)
+                \(identityText)
+                \(addressEvidence)
+                """
+            )
+        }
 
-            let pidDescription: String
-
-            if supportedPIDs.isEmpty {
-                pidDescription = "В маске не указаны поддерживаемые PID."
-            } else {
-                pidDescription = "Поддерживаемые PID: " +
-                    supportedPIDs.joined(separator: ", ")
-            }
-
+        if frame.payload.count >= 6,
+           frame.payload[0] == 0x41,
+           frame.payload[1] == 0x00 {
+            let supportedPIDs = decodeSupportedPIDs(Array(frame.payload[2..<6]))
+            let pidDescription = supportedPIDs.isEmpty
+                ? "В маске не указаны поддерживаемые PID."
+                : "Поддерживаемые PID: " + supportedPIDs.joined(separator: ", ")
             return result(
                 .obd,
                 compact,
                 """
-                \(headerDescription)
-                \(checksumDescription)
+                \(header)
+                Контрольная сумма KWP проверена успешно.
                 Тип ответа: OBD-II Mode 01, PID 00.
                 Данные: \(payloadHex).
                 \(pidDescription)
-                Важно: адрес источника не позволяет определить название ECU без дополнительной проверки.
                 """
             )
         }
@@ -185,48 +185,59 @@ enum BMWDiagnosticResponseAnalyzer {
             .kwpFrame,
             compact,
             """
-            \(headerDescription)
-            \(checksumDescription)
+            \(header)
+            Контрольная сумма KWP проверена успешно.
             Данные кадра: \(payloadHex).
-            Контрольная сумма проверена успешно. Идентификация конкретного блока не выполнена.
+            Идентификация конкретного блока не выполнена.
+            \(addressEvidence)
             """
+        )
+    }
+
+    private static func analyzeRawOBD(
+        _ bytes: [UInt8],
+        compact: String
+    ) -> BMWDiagnosticAnalysis {
+        guard bytes.count >= 6, bytes[1] == 0x00 else {
+            return result(
+                .obd,
+                compact,
+                "Обнаружен ответ стандартного OBD-II. Для полного декодирования нужны остальные байты ответа."
+            )
+        }
+        let supportedPIDs = decodeSupportedPIDs(Array(bytes[2..<6]))
+        let details = supportedPIDs.isEmpty
+            ? "В маске не указаны поддерживаемые PID."
+            : "Поддерживаемые PID: " + supportedPIDs.joined(separator: ", ")
+        return result(
+            .obd,
+            compact,
+            "Ответ OBD-II Mode 01, PID 00. \(details)"
         )
     }
 
     private static func makeBytes(_ hexString: String) -> [UInt8]? {
         var bytes: [UInt8] = []
         var index = hexString.startIndex
-
         while index < hexString.endIndex {
             let nextIndex = hexString.index(index, offsetBy: 2)
-
-            let pair = String(hexString[index..<nextIndex])
-
-            guard let byte = UInt8(pair, radix: 16) else {
+            guard let byte = UInt8(hexString[index..<nextIndex], radix: 16) else {
                 return nil
             }
-
             bytes.append(byte)
             index = nextIndex
         }
-
         return bytes
     }
 
     private static func decodeSupportedPIDs(_ bitmap: [UInt8]) -> [String] {
         var result: [String] = []
-
         for (byteIndex, byte) in bitmap.enumerated() {
-            for bitIndex in 0..<8 {
-                let mask = UInt8(1 << (7 - bitIndex))
-
-                if byte & mask != 0 {
-                    let pid = byteIndex * 8 + bitIndex + 1
-                    result.append(String(format: "%02X", pid))
-                }
+            for bitIndex in 0..<8 where byte & UInt8(1 << (7 - bitIndex)) != 0 {
+                let pid = byteIndex * 8 + bitIndex + 1
+                result.append(String(format: "%02X", pid))
             }
         }
-
         return result
     }
 

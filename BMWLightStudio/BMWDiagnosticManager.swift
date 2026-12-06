@@ -1,4 +1,3 @@
-
 import Foundation
 import Combine
 
@@ -9,11 +8,12 @@ final class BMWDiagnosticManager: ObservableObject {
         case disconnected
         case adapterConnected
         case adapterConfigured
+        case frmAddressResponded
         case frmIdentified
     }
 
     @Published private(set) var state: State = .disconnected
-    @Published private(set) var statusText = "FRM1 ещё не идентифицирован"
+    @Published private(set) var statusText = "Тип ECU ещё не подтверждён"
 
     var isFRMIdentified: Bool {
         if case .frmIdentified = state {
@@ -30,36 +30,57 @@ final class BMWDiagnosticManager: ObservableObject {
 
         if case .disconnected = state {
             state = .adapterConnected
-            statusText = "vLinker подключён. FRM1 не проверен"
+            statusText = "vLinker подключён. Тип ECU ещё не проверен"
         }
     }
 
     func updateAdapterProfile(isReady: Bool) {
-        if !isReady {
-            if case .adapterConfigured = state {
-                state = .adapterConnected
-            }
-
+        guard isReady else {
             if case .disconnected = state {
                 statusText = "Адаптер не подключён"
             } else {
-                statusText = "Адаптер подключён. FRM1 не проверен"
+                state = .adapterConnected
+                statusText = "Адаптер подключён. Тип ECU ещё не проверен"
             }
             return
         }
 
-        guard case .disconnected = state else {
-            state = .adapterConfigured
-            statusText = "Профиль ELM настроен. FRM1 не идентифицирован"
+        if case .disconnected = state {
+            return
+        }
+        if case .frmAddressResponded = state {
+            return
+        }
+        if case .frmIdentified = state {
             return
         }
 
         state = .adapterConfigured
-        statusText = "Профиль ELM настроен. FRM1 не идентифицирован"
+        statusText = "Профиль ELM настроен. Тип ECU ещё не подтверждён"
+    }
+
+    func updateFRMIdentification(
+        addressResponded: Bool,
+        identityConfirmed: Bool
+    ) {
+        if case .disconnected = state {
+            return
+        }
+
+        if identityConfirmed {
+            state = .frmIdentified
+            statusText = "Аппаратный номер BMW FRM 9128184 подтверждён. Управление выходами заблокировано"
+        } else if addressResponded {
+            state = .frmAddressResponded
+            statusText = "ECU 0x72 ответил по KWP. Тип блока ещё не подтверждён"
+        } else {
+            state = .adapterConfigured
+            statusText = "Профиль ELM настроен. Проверенный ответ ECU ещё не получен"
+        }
     }
 
     func reset() {
         state = .disconnected
-        statusText = "FRM1 ещё не идентифицирован"
+        statusText = "Тип ECU ещё не подтверждён"
     }
 }

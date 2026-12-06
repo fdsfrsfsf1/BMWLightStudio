@@ -142,7 +142,32 @@ assert "Output testing is limited to the documented" not in (ROOT / "README.md")
 assert "uses mapped IDs only inside" not in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "These IDs are display/reference data only in this build. They are not sent to the vehicle." in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "BMWKWPCodec.parseFrame(frame)" in transport
+formatter = (ROOT / "BMWLightStudio/BMWDiagnosticLogFormatter.swift").read_text(encoding="utf-8")
+assert "BMWKWPCodec.parseFrame(bytes)" in formatter, (
+    "The diagnostic analyzer must use the shared KWP frame validator"
+)
+assert "catch BMWKWPCodecError.invalidChecksum" in formatter
+assert "catch BMWKWPCodecError.invalidLength" in formatter
+assert "frame.payload[0] == 0x7F" in formatter, (
+    "Wrapped KWP negative responses must be decoded from the validated payload"
+)
+assert "BMWECUIdentificationPayload.parse" in formatter, (
+    "Positive ECU identification responses must use the conservative shared decoder"
+)
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
+print("PASS: diagnostic analyzer uses shared KWP validation and decodes wrapped negative/identification responses")
+analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
+for fixture in ("C0F172035A800000", "83F1727F1A1190", "C0F172035A800001"):
+    assert fixture in analyzer_view, f"Missing KWP analyzer regression fixture: {fixture}"
+print("PASS: analyzer includes extended-frame, wrapped-negative, and bad-checksum regression fixtures")
+diagnostic_manager = (ROOT / "BMWLightStudio/BMWDiagnosticManager.swift").read_text(encoding="utf-8")
+home_view = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "case frmAddressResponded" in diagnostic_manager
+assert "func updateFRMIdentification(" in diagnostic_manager
+assert "addressResponded: records.contains" in home_view
+assert "identityConfirmed: frmIdentityConfirmed" in home_view
+assert "diagnostic.updateFRMIdentification(" in home_view
+print("PASS: connection status follows validated ECU address and FRM hardware identity")
 
 # All positive identification responses must pass the shared frame/address/
 # checksum validator and echo the exact requested identification option.
