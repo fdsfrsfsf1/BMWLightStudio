@@ -94,3 +94,22 @@ Then open **Actions → Build signed iOS IPA → Run workflow** and choose the m
 The certificate, profile, Team ID, bundle ID, and export method must match. The workflow checks the profile's Team ID and application identifier before archiving. Signing assets belong in GitHub Actions secrets, never in the repository.
 
 This workflow does not create an Apple signing identity or provisioning profile. Those must first be issued through an Apple Developer account. A successful unsigned build alone cannot be installed on an iPhone.
+
+## Controlled FRM_87 status-capture procedure
+
+The next decoding step requires paired captures from the same FRM_87 module. The current three status responses prove that the ECU returns repeatable, checksum-valid data, but they do not prove which record belongs to which lamp or what a raw value means. Do not infer a lamp state from a non-zero byte.
+
+When collecting evidence on the reference E90:
+
+1. Keep the vehicle, ignition state, adapter, and app version unchanged for the whole capture set. Park safely and do not work near moving engine parts.
+2. Open BMW Light Studio, connect the vLinker adapter, confirm the FRM_87 identification result, and run the read-only status check.
+3. Save/export a diagnostic report with the exterior lights switched off using the normal vehicle light controls. Label this capture `baseline_all_off`.
+4. Switch on exactly one lighting function using the normal cabin control or indicator stalk. Do not use any app output-test control. Wait a few seconds, run the same read-only status check, and export the report with a label that names the one changed function and side.
+5. Return that function to its original state, confirm the baseline again, then repeat for the next function. For left/right indicators, capture each side separately. For brake lamps, use a helper and keep the vehicle stationary.
+6. Repeat the baseline and selected one-function captures at least twice. A value is a candidate mapping only when the change follows the same physical lamp across repeated paired captures and returns to baseline when switched off.
+
+For each capture, retain the complete report, not only the payload snippet. The report needs the timestamp, exact request identifier, request and response HEX, full KWP frame, payload, ECU addresses, checksum result, and adapter/transport details. Keep the physical-state label outside the raw HEX so the evidence cannot be confused with ECU-provided data.
+
+Do not pull fuses, disconnect lamps, trigger short-circuit protection, clear counters, reset FRM faults, or run actuator tests to create a difference. Those procedures can change module state and are not needed for the initial read-only correlation.
+
+A capture set is considered sufficient for a lamp mapping only after repeated ON/OFF comparisons isolate the same record or records without unexplained changes elsewhere. Until then, the app must continue to show raw values as unknown and keep all output controls disabled.
