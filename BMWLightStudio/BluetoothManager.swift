@@ -428,12 +428,12 @@ final class BluetoothManager: NSObject, ObservableObject {
             targetAddress: frame?.target,
             sourceAddress: frame?.source,
             checksumValid: frame != nil,
-            rawStatusEvidence: frame.flatMap {
+            rawStatusEvidence: status == .positive ? frame.flatMap {
                 BMWFRM87RawStatusDecoder.decode(
                     payload: $0.payload,
                     localIdentifier: localIdentifier
                 )
-            }
+            } : nil
         )
         frm87ServiceRecords.append(record)
         if frm87ServiceRecords.count > 12 {
