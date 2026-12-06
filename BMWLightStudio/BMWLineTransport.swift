@@ -84,28 +84,16 @@ enum BMWFRM1Diagnostic {
 
         let format = frame[0]
         let addressMode = format & 0xC0
-        let payloadLength = Int(format & 0x3F)
 
-        // KWP кадр должен использовать допустимый формат адресации.
-        // Одной совпавшей пары адресов недостаточно для признания ответа FRM.
+        // Accept both standard and extended-length KWP frames, but always
+        // require the shared parser to validate exact length and checksum.
         guard (addressMode == 0x80 || addressMode == 0xC0),
-              payloadLength > 0,
-              frame.count == 4 + payloadLength else {
+              let parsed = try? BMWKWPCodec.parseFrame(frame) else {
             return false
         }
 
-        let expectedChecksum = UInt8(
-            frame.dropLast().reduce(0) {
-                ($0 + Int($1)) & 0xFF
-            }
-        )
-
-        guard frame.last == expectedChecksum else {
-            return false
-        }
-
-        return frame[1] == testerAddress
-            && frame[2] == targetAddress
+        return parsed.target == testerAddress
+            && parsed.source == targetAddress
     }
 
     static func isPositiveIdentificationResponse(
