@@ -303,6 +303,7 @@ struct BMWFRM87ServiceRecord {
     let targetAddress: UInt8?
     let sourceAddress: UInt8?
     let checksumValid: Bool
+    let rawStatusEvidence: BMWFRM87RawStatusEvidence?
 
     var parsedValueCount: Int { values.count }
 }
@@ -426,7 +427,13 @@ final class BluetoothManager: NSObject, ObservableObject {
             values: values,
             targetAddress: frame?.target,
             sourceAddress: frame?.source,
-            checksumValid: frame != nil
+            checksumValid: frame != nil,
+            rawStatusEvidence: frame.flatMap {
+                BMWFRM87RawStatusDecoder.decode(
+                    payload: $0.payload,
+                    localIdentifier: localIdentifier
+                )
+            }
         )
         frm87ServiceRecords.append(record)
         if frm87ServiceRecords.count > 12 {
