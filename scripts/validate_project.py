@@ -210,7 +210,8 @@ assert "updatedSnapshot.update(localIdentifier:" in bluetooth
 assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "FRM_87 · READ-ONLY STATUS" in report
-assert "Команды активации и сброса короткого замыкания не отправляются." in report
+assert "Команды активации и сброса короткого замыкания сюда не включаются." in report
+assert "Постоянное управление светом: ЗАБЛОКИРОВАНО" in report
 assert "30%02X01" in bluetooth
 assert "300107" not in bluetooth
 assert "30 01 07" not in bluetooth
