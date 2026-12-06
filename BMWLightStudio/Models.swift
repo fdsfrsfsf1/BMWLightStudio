@@ -5,8 +5,8 @@ struct LightFunction: Identifiable, Hashable {
     let title: String
     let subtitle: String
     var enabled: Bool = false
-    /// FRM_87 LampNrTexte channel IDs; these are reference channel identifiers,
-    /// not verified output-activation commands.
+    /// FRM_87 LampNrTexte channel IDs. They are selector values used only
+    /// inside the guarded short-term output-test request, not standalone commands.
     var frm87LampChannelIDs: [UInt8] = []
 }
 
