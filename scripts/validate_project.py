@@ -190,6 +190,23 @@ assert decode_repeated_bcd_part_number("00000912818A" * 3) is None
 
 print("PASS: FRM hardware number requires three identical valid BCD groups in 1A 91")
 
+# FRM_87 status queries are ReportCurrentState reads only.
+assert "struct BMWFRM87LampSnapshot" in transport
+assert "payload.count == 34" in transport
+assert "payload[0] == 0x70" in transport
+assert "payload[1] == localIdentifier" in transport
+assert "STATUS_LAMPEN_DIGITAL" in bluetooth
+assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
+assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
+assert 'String(format: "30%02X01", probe.localIdentifier)' in bluetooth
+assert "await self.runFRM87StatusProbes()" in bluetooth
+assert "frm87LampSnapshot.update" in bluetooth
+assert "bluetooth.lampStatusSummary(for: item)" in home
+assert "FRM_87 · READ-ONLY STATUS" in report
+assert "Команды активации и сброса короткого замыкания не отправляются." in report
+
+
+
 # Preserve each read-only ECU identification request as a structured result.
 assert "struct BMWECUIdentificationRecord" in bluetooth
 assert "identifierBytes: [UInt8]" in bluetooth
