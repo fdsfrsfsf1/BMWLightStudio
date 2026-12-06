@@ -88,6 +88,12 @@ struct BMWProtocolAssessmentView: View {
                                     .font(.caption2)
                                     .foregroundColor(record.status == .positive ? .green : .secondary)
                             }
+                            HStack {
+                                Text(record.durationMilliseconds.map { "Ответ: \($0) мс" } ?? "Время ответа: —")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                Spacer()
+                            }
                             if !record.identifierHex.isEmpty {
                                 Text("HEX: \(record.identifierHex)")
                                     .font(.caption2.monospaced())
