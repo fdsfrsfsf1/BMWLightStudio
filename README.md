@@ -47,6 +47,8 @@ KWP2000 defines a generic Input/Output Control service (`0x30`), but that standa
 Therefore the app does not send `0x30`, reset-short-circuit, coding, or programming commands. Live Control stays locked until the exact FRM_87 actuator requests and stop/return behavior are independently verified.
 
 References:
+- FRM_87 SGBD job definitions: https://github.com/emdzej/ediabasx-docs-sgbd/blob/b644de8fbfbb4b207f57794e3c7894dc1dc58627/docs/sgbd/FRM_87.md
+- DigitalArgument table: https://github.com/emdzej/ediabasx-docs-sgbd/blob/b644de8fbfbb4b207f57794e3c7894dc1dc58627/docs/sgbd/ISMASK.md
 - KWP2000 service definition: https://standards.iteh.ai/catalog/standards/iso/20c9a21d-a095-41d7-81fa-423494aa28e7/iso-14230-3-1999
 - BMW ISTA User Guide, FRM component-actuation tab: https://www.motodok.com/Documentation/Files/BMW/ICOM/ISTA_User_Guide_US.pdf#page=47
 
