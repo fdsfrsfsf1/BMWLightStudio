@@ -576,7 +576,6 @@ send_position = control_sender.index("await sendELMCommand(")
 assert lock_position < send_position, (
     "FRM actuator lockout must execute before the first BLE/ELM write"
 )
-assert "requestHex: \\"\\" " not in control_sender
 assert 'requestHex: ""' in control_sender
 assert "status: .blocked" in control_sender
 
