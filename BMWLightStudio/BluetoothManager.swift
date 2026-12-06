@@ -1103,7 +1103,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         let analysis = BMWDiagnosticResponseAnalyzer.analyze(candidate)
-        log("[\\(analysis.type.rawValue)] \\(analysis.normalizedValue)")
+        log("[\(analysis.type.rawValue)] \(analysis.normalizedValue)")
         log(analysis.explanation)
     }
 
