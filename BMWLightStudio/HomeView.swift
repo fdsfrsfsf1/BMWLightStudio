@@ -80,7 +80,7 @@ struct HomeView: View {
 
                         NavigationLink {
                             LightListView(
-                                title: "Live Control",
+                                title: "Диагностика FRM_87",
                                 items: LightCatalog.all,
                                 manager: lightCommands,
                                 bluetooth: bluetooth
