@@ -11,7 +11,7 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
 - Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
 - FRM_87 `ReportCurrentState` reads for digital lamp states, short-circuit flags, and counters.
-- User-confirmed one-second output tests on mapped FRM_87 channels, with explicit OFF, `ReturnControlToECU`, and session-end fallback.
+- User-confirmed two-second output tests on mapped FRM_87 channels, with explicit OFF, `ReturnControlToECU`, and session-end fallback.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
 - Live Control displays all 20 front/rear functions; only mapped FRM_87 channels with clear short-circuit status get a guarded test button. Permanent toggles remain locked.
@@ -46,7 +46,7 @@ The parser accepts a status record only when the response is addressed correctly
 
 ### Guarded FRM_87 lamp test
 
-The FRM_87 SGBD documents `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local identifier `0x01`, `ShortTermAdjustment` control type `0x07`, then the `LampNrTexte` channel and `DigitalArgument` state (`1=ein`, `0=aus`). The app exposes this only as a user-confirmed one-second pulse:
+The FRM_87 SGBD documents `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local identifier `0x01`, `ShortTermAdjustment` control type `0x07`, then the `LampNrTexte` channel and `DigitalArgument` state (`1=ein`, `0=aus`). The app exposes this only as a user-confirmed two-second pulse:
 
 1. Require the exact FRM hardware number `9128184` and parsed 32-channel status records.
 2. Re-read the selected channels' short-circuit flags and current digital states; refuse the test if any flag is non-zero or a value is unknown.
