@@ -143,17 +143,7 @@ struct BMWProtocolAssessmentView: View {
                                 .font(.caption2.monospaced())
                                 .foregroundColor(.secondary)
                             if record.command.hasPrefix("STATUS_") {
-                                Text({
-                                    let duration = record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено"
-                                    if record.parsedValueCount > 0 {
-                                        return "\(record.parsedValueCount) значений декодировано · \(duration)"
-                                    }
-                                    if let evidence = record.rawStatusEvidence,
-                                       !evidence.indexedRecords.isEmpty {
-                                        return "\(evidence.indexedRecords.count) индексированных записей выделено · значения RAW · \(duration)"
-                                    }
-                                    return "Ответ получен, значения не декодированы · \(duration)"
-                                }())
+                                Text(statusSummary(for: record))
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             } else {
@@ -224,6 +214,18 @@ struct BMWProtocolAssessmentView: View {
         .padding()
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func statusSummary(for record: BMWFRM87ServiceRecord) -> String {
+        let duration = record.durationMilliseconds.map { "\($0) мс" } ?? "время не измерено"
+        if record.parsedValueCount > 0 {
+            return "\(record.parsedValueCount) значений декодировано · \(duration)"
+        }
+        if let evidence = record.rawStatusEvidence,
+           !evidence.indexedRecords.isEmpty {
+            return "\(evidence.indexedRecords.count) индексированных записей выделено · значения RAW · \(duration)"
+        }
+        return "Ответ получен, значения не декодированы · \(duration)"
     }
 
     @ViewBuilder
