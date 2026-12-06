@@ -121,11 +121,13 @@ struct BMWProtocolAssessment {
 
         let frmDetails: String
         if confirmed {
-            frmDetails = "Получен положительный ответ 1A 80 от ECU 0x72. KWP checksum и адреса target 0xF1 / source 0x72 подтверждены структурированной записью."
-                + "\\n" + frmIdentityDetails + "\\n"
-                + (identifiers.isEmpty
+            frmDetails = [
+                "Получен положительный ответ 1A 80 от ECU 0x72. KWP checksum и адреса target 0xF1 / source 0x72 подтверждены структурированной записью.",
+                frmIdentityDetails,
+                identifiers.isEmpty
                     ? "Дополнительные идентификаторы см. в структурированном отчёте."
-                    : identifiers.joined(separator: "\\n"))
+                    : identifiers.joined(separator: "\n")
+            ].joined(separator: "\n")
         } else if hasAddressedECUFrame {
             frmDetails = "Получен корректный KWP-кадр с адресами target 0xF1 / source 0x72, но положительный ответ 1A 80 не подтверждён."
         } else {
