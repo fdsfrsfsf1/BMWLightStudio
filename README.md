@@ -31,6 +31,16 @@ The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table f
 Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid=2551425#page=1
 
+### Why live activation is still locked
+
+KWP2000 defines a generic Input/Output Control service (`0x30`), but that standard does not provide the FRM_87-specific local identifier, control record, duration, or safe return-to-ECU procedure. BMW ISTA exposes a separate FRM component-actuation function, but the public documentation does not expose the raw request bytes. The `LampNrTexte` channel IDs above are not enough to construct that request.
+
+Therefore the app does not send `0x30`, reset-short-circuit, coding, or programming commands. Live Control stays locked until the exact FRM_87 actuator requests and stop/return behavior are independently verified.
+
+References:
+- KWP2000 service definition: https://standards.iteh.ai/catalog/standards/iso/20c9a21d-a095-41d7-81fa-423494aa28e7/iso-14230-3-1999
+- BMW ISTA User Guide, FRM component-actuation tab: https://www.motodok.com/Documentation/Files/BMW/ICOM/ISTA_User_Guide_US.pdf#page=47
+
 ## Safety boundary
 
 A positive KWP response from address `0x72` confirms that an ECU at that address responded. It does not, by itself, prove the ECU model or prove that a lighting-control command is safe. The app must not send unverified output-control or coding commands.
