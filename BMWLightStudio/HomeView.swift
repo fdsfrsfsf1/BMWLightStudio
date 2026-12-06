@@ -87,8 +87,8 @@ struct HomeView: View {
                             )
                         } label: {
                             MenuTile(
-                                title: "Live Control",
-                                detail: "Чтение статусов FRM_87",
+                                title: "Диагностика FRM_87",
+                                detail: "Идентификация и сырые ответы",
                                 symbol: "slider.horizontal.3"
                             )
                         }
