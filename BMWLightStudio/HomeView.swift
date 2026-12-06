@@ -295,9 +295,13 @@ struct HomeView: View {
                     )
 
                     Text(
-                        bluetooth.bmwGT1ProfileReady
-                        ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM1 ещё не проверена."
-                        : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды управления светом не отправляются."
+                        bluetooth.ecuIdentificationRecords.contains {
+                            $0.confirmsKnownBMWFRMPartNumber
+                        }
+                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Статусы ламп считываются только чтением."
+                        : (bluetooth.bmwGT1ProfileReady
+                            ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM_87 ещё не подтверждена."
+                            : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды активации не отправляются.")
                     )
                     .font(.caption2)
                     .foregroundStyle(
