@@ -61,6 +61,38 @@ struct BMWProtocolAssessmentView: View {
 
             Divider()
 
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Последние запросы ECU")
+                    .font(.subheadline.weight(.semibold))
+
+                if manager.ecuIdentificationRecords.isEmpty {
+                    Text("Запросы идентификации ещё не выполнялись.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(manager.ecuIdentificationRecords.indices.suffix(4), id: \.self) { index in
+                        let record = manager.ecuIdentificationRecords[index]
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(record.command)
+                                    .font(.caption.monospaced().weight(.semibold))
+                                Spacer()
+                                Text(record.status.rawValue)
+                                    .font(.caption2)
+                                    .foregroundColor(record.status == .positive ? .green : .secondary)
+                            }
+                            if !record.identifierHex.isEmpty {
+                                Text("HEX: \(record.identifierHex)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
             Text("Важно: ответ ECU 0x72 ещё не доказывает, что это FRM1. Для точной идентификации нужен аппаратный номер блока.")
                 .font(.caption)
                 .foregroundColor(.secondary)
