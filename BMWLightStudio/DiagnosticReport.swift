@@ -119,6 +119,23 @@ extension BluetoothManager {
 
         """)
 
+        let channelMappingLines = LightCatalog.all.map { function in
+            let channels = function.frm87LampChannelIDs.isEmpty
+                ? "не сопоставлен"
+                : function.frm87LampChannelIDs.map { String(format: "0x%02X", $0) }.joined(separator: ", ")
+            return "\(function.title): \(channels)"
+        }.joined(separator: "\n")
+
+        sections.append("""
+        ================= FRM_87 LAMPNRTEXTE · СПРАВОЧНАЯ КАРТА =================
+
+        \(channelMappingLines)
+
+        Важно: это идентификаторы каналов из справочной таблицы LampNrTexte.
+        Они не являются подтверждёнными командами активации и не отправляются в автомобиль.
+
+        """)
+
         sections.append("""
         ================= ИТОГОВЫЙ СТАТУС =================
 
