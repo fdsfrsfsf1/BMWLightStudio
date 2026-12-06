@@ -100,4 +100,25 @@ assert "(addressMode == 0x80 || addressMode == 0xC0)" in transport, (
 
 print("PASS: FRM responses require a valid KWP address mode")
 
+# All positive identification responses must pass the shared frame/address/
+# checksum validator and echo the exact requested identification option.
+assert re.search(
+    r"guard isFRMAddressResponse\\(frame\\) else",
+    transport,
+), "Positive identification must validate frame length, checksum, and ECU addresses"
+assert "payload.starts(with: [0x5A, option])" in transport, (
+    "Positive identification must echo the exact requested option"
+)
+assert "BMWFRM1Diagnostic.isPositiveIdentificationResponse(frame.raw)" in bluetooth, (
+    "The initial 1A80 response must use the shared positive-response validator"
+)
+assert "option: probe.expected" in bluetooth, (
+    "Additional identification probes must validate their exact response option"
+)
+assert "frame.payload.starts(with: [0x5A, 0x80])" not in bluetooth
+assert "probeFrame.payload.starts(with: [0x5A, probe.expected])" not in bluetooth
+
+print("PASS: positive ECU identification validates exact echoed option and frame integrity")
+
+
 
