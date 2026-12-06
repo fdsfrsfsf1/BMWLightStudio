@@ -1,116 +1,152 @@
-
 import SwiftUI
 
 struct BMWDiagnosticTransportView: View {
+    @ObservedObject var manager: BluetoothManager
+
+    private var hasAddressedECUResponse: Bool {
+        manager.ecuIdentificationRecords.contains {
+            $0.hasValidAddressedKWPFrame
+        }
+    }
+
+    private var hasConfirmedFRMIdentity: Bool {
+        manager.ecuIdentificationRecords.contains {
+            $0.confirmsKnownBMWFRMPartNumber
+        }
+    }
+
+    private var nativeChannelDetected: Bool {
+        manager.gattDetails.contains {
+            $0.localizedCaseInsensitiveContains("BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F")
+        }
+    }
+
+    private var recentStatusRecords: [BMWFRM87ServiceRecord] {
+        Array(manager.frm87ServiceRecords.filter {
+            $0.command.hasPrefix("STATUS_")
+        }.suffix(3).reversed())
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("BMW LIGHT STUDIO")
+                        .font(.caption.weight(.semibold))
+                        .tracking(2)
+                        .foregroundStyle(.secondary)
 
-                header
+                    Text("Диагностические интерфейсы")
+                        .font(.title2.bold())
 
-                VStack(alignment: .leading, spacing: 14) {
-                    sectionTitle("Проверенные интерфейсы")
+                    Text("Текущие данные подключения, без заранее заданных результатов")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
 
-                    DiagnosticTransportRow(
-                        title: "ELM327 v2.2",
-                        subtitle: "Bluetooth-адаптер отвечает на AT-команды",
-                        status: "Работает",
-                        statusColor: .green,
-                        symbol: "checkmark.circle.fill"
+                section("АДАПТЕР") {
+                    evidenceRow(
+                        "BLE",
+                        value: manager.isConnected ? "Подключён" : "Не подключён",
+                        good: manager.isConnected
                     )
-
-                    DiagnosticTransportRow(
-                        title: "OBD-II",
-                        subtitle: "Получен положительный ответ на запрос 0100",
-                        status: "Подтверждён",
-                        statusColor: .green,
-                        symbol: "checkmark.circle.fill"
+                    evidenceRow(
+                        "Устройство",
+                        value: manager.adapterName.isEmpty ? "Не определено" : manager.adapterName,
+                        good: manager.isConnected
                     )
-
-                    DiagnosticTransportRow(
-                        title: "ISO 14230-4 KWP FAST",
-                        subtitle: "Адаптер автоматически выбрал протокол A5",
-                        status: "Подтверждён",
-                        statusColor: .green,
-                        symbol: "checkmark.circle.fill"
+                    evidenceRow(
+                        "OBD-транспорт 18F0",
+                        value: manager.obdReady ? "Готов" : "Не готов",
+                        good: manager.obdReady
+                    )
+                    evidenceRow(
+                        "BMW GT1 / KWP Fast Init",
+                        value: manager.bmwGT1ProfileReady ? "Профиль настроен" : "Не подтверждён",
+                        good: manager.bmwGT1ProfileReady
                     )
                 }
 
-                Divider()
-
-                VStack(alignment: .leading, spacing: 14) {
-                    sectionTitle("BMW-интерфейсы")
-
-                    DiagnosticTransportRow(
-                        title: "vLinker Native BLE",
-                        subtitle: "Обнаружены отдельный GATT-сервис и характеристика",
-                        status: "Обнаружен",
-                        statusColor: .blue,
-                        symbol: "dot.radiowaves.left.and.right"
+                section("ОТВЕТ ЭБУ") {
+                    evidenceRow(
+                        "Адрес ECU 0x72",
+                        value: hasAddressedECUResponse ? "Ответ с проверенным KWP-кадром" : "Не подтверждён",
+                        good: hasAddressedECUResponse
                     )
-
-                    DiagnosticTransportRow(
-                        title: "Native-характеристика",
-                        subtitle: "Чтение выполнено, полезных данных не получено. Протокол неизвестен",
-                        status: "Не изучена",
-                        statusColor: .orange,
-                        symbol: "questionmark.circle"
+                    evidenceRow(
+                        "Идентификация FRM",
+                        value: hasConfirmedFRMIdentity ? "OEM 61359128184 · FRM_87" : "Не подтверждена",
+                        good: hasConfirmedFRMIdentity
                     )
+                    Text("Ответ ECU по адресу 0x72 и аппаратная идентификация FRM учитываются отдельно. Сам факт настройки KWP не означает, что блок света найден.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
-                    DiagnosticTransportRow(
-                        title: "BMW D-Bus",
-                        subtitle: "Доступ к диагностической шине автомобиля пока не подтверждён",
-                        status: "Не проверен",
-                        statusColor: .orange,
-                        symbol: "exclamationmark.circle"
-                    )
+                section("GATT / BLE") {
+                    if manager.gattDetails.isEmpty {
+                        Text("Данные GATT появятся после подключения адаптера.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(manager.gattDetails.enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.system(size: 11, design: .monospaced))
+                                .textSelection(.enabled)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
 
-                    DiagnosticTransportRow(
-                        title: "FRM1",
-                        subtitle: "Блок света ещё не обнаружен и не идентифицирован",
-                        status: "Не найден",
-                        statusColor: .orange,
-                        symbol: "exclamationmark.circle"
+                    evidenceRow(
+                        "Дополнительная native-характеристика",
+                        value: nativeChannelDetected ? "Обнаружена в GATT; протокол не изучен" : "Не обнаружена",
+                        good: false
                     )
                 }
 
-                Divider()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionTitle("Результаты последней проверки")
-
-                    EvidenceCard(
-                        title: "Адаптер",
-                        value: "ELM327 v2.2",
-                        detail: "Прошивка 5.4.3 · Hardware 1.2"
-                    )
-
-                    EvidenceCard(
-                        title: "Выбранный протокол",
-                        value: "A5 · ISO 14230-4 KWP FAST",
-                        detail: "Определён после стандартного OBD-запроса"
-                    )
-
-                    EvidenceCard(
-                        title: "OBD-запрос",
-                        value: "0100",
-                        detail: "Получен положительный ответ с данными 41 00"
-                    )
-
-                    EvidenceCard(
-                        title: "Native BLE",
-                        value: "E7810A71-73AE-499D-8C15-FAA9AEF0C3F2",
-                        detail: "Характеристика BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F обнаружена. Ответ на чтение пустой."
-                    )
+                section("ПОСЛЕДНИЕ READ-ONLY ЗАПРОСЫ FRM_87") {
+                    if recentStatusRecords.isEmpty {
+                        Text("Запросы статусов ещё не выполнялись.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(recentStatusRecords.enumerated()), id: \.offset) { _, record in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(record.command)
+                                        .font(.caption.weight(.semibold))
+                                    Spacer()
+                                    Text(record.status.rawValue)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text("Запрос: \(record.requestHex.isEmpty ? "—" : record.requestHex)")
+                                Text("Ответ: \(record.payloadHex.isEmpty ? "—" : record.payloadHex)")
+                                Text(record.rawStatusEvidence?.structureDescription ?? "Структура не распознана")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .font(.system(size: 11, design: .monospaced))
+                            .textSelection(.enabled)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(.secondarySystemGroupedBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
                 }
 
-                warningCard
-
-                Text("Данные основаны на диагностическом отчёте от 29.11.2026. При повторном подключении результаты могут отличаться.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Режим только чтения", systemImage: "lock.fill")
+                        .font(.headline)
+                    Text("Команды активации ламп, сброса короткого замыкания, кодирования и программирования заблокированы. Неизвестные данные native BLE не отправляются.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
             }
             .padding(18)
         }
@@ -119,105 +155,37 @@ struct BMWDiagnosticTransportView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("BMW Light Studio")
-                .font(.title2.bold())
-
-            Text("Диагностическая инфраструктура")
-                .font(.subheadline)
+    private func section<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .tracking(1.2)
                 .foregroundStyle(.secondary)
-
-            Text("BMW E90 · 05/2006 · FRM1")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 2)
+            content()
         }
-    }
-
-    private var warningCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Важно", systemImage: "info.circle.fill")
-                .font(.headline)
-                .foregroundStyle(.orange)
-
-            Text("Ответ KWP FAST подтверждает работу стандартного OBD-доступа, но не доказывает доступ к BMW D-Bus или блоку FRM.")
-
-            Text("Приложение пока не отправляет команды управления светом и не записывает данные в неизвестные характеристики адаптера.")
-        }
-        .font(.subheadline)
-        .padding(15)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.10))
+        .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 
-    private func sectionTitle(_ title: String) -> some View {
-        Text(title)
-            .font(.headline)
-    }
-}
-
-private struct DiagnosticTransportRow: View {
-    let title: String
-    let subtitle: String
-    let status: String
-    let statusColor: Color
-    let symbol: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 19))
-                .foregroundStyle(statusColor)
-                .frame(width: 26)
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold))
-
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(status)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(statusColor)
-                    .padding(.top, 2)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 13))
-    }
-}
-
-private struct EvidenceCard: View {
-    let title: String
-    let value: String
-    let detail: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func evidenceRow(
+        _ title: String,
+        value: String,
+        good: Bool
+    ) -> some View {
+        HStack(alignment: .top, spacing: 10) {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
+                .font(.subheadline)
+            Spacer(minLength: 8)
             Text(value)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(good ? .green : .secondary)
+                .multilineTextAlignment(.trailing)
                 .textSelection(.enabled)
-
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 13))
     }
 }
