@@ -1271,6 +1271,36 @@ final class BluetoothManager: NSObject, ObservableObject {
             }
             log("KWP EXTENDED-LENGTH TEST: PASSED")
 
+            // A valid checksum is not enough: the source/target must still
+            // identify the expected FRM at 0x72 and tester at 0xF1.
+            var wrongAddressFrame = extendedFrame
+            wrongAddressFrame[1] = 0x70
+            wrongAddressFrame[wrongAddressFrame.count - 1] =
+                BMWKWPCodec.calculateChecksum(Array(wrongAddressFrame.dropLast()))
+            guard (try? BMWKWPCodec.parseFrame(wrongAddressFrame)) != nil,
+                  !BMWFRM1Diagnostic.isFRMAddressResponse(wrongAddressFrame) else {
+                log("KWP ADDRESS REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP ADDRESS REJECTION TEST: PASSED")
+
+            let truncatedExtendedFrame = Array(extendedFrame.dropLast())
+            guard (try? BMWKWPCodec.parseFrame(truncatedExtendedFrame)) == nil else {
+                log("KWP TRUNCATED FRAME REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP TRUNCATED FRAME REJECTION TEST: PASSED")
+
+            var zeroLengthExtendedFrame: [UInt8] = [0x80, 0xF1, 0x72, 0x00, 0x00]
+            zeroLengthExtendedFrame.append(
+                BMWKWPCodec.calculateChecksum(zeroLengthExtendedFrame)
+            )
+            guard (try? BMWKWPCodec.parseFrame(zeroLengthExtendedFrame)) == nil else {
+                log("KWP ZERO-LENGTH EXTENDED REJECTION TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("KWP ZERO-LENGTH EXTENDED REJECTION TEST: PASSED")
+
             var corruptedExtendedFrame = extendedFrame
             corruptedExtendedFrame[corruptedExtendedFrame.count - 1] ^= 0x01
             guard (try? BMWKWPCodec.parseFrame(corruptedExtendedFrame)) == nil else {
