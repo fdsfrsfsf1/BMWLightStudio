@@ -38,6 +38,7 @@ enum LightCatalog {
         .init(id: "rear_hazard", title: "Задняя аварийная сигнализация", subtitle: "Задние указатели поворота", frm87LampChannelIDs: [0x0A, 0x0B]),
         .init(id: "rear_reverse", title: "Фонари заднего хода", subtitle: "Белый свет заднего хода", frm87LampChannelIDs: [0x19, 0x1A]),
         .init(id: "rear_fog", title: "Задний противотуманный фонарь", subtitle: "Задняя ПТФ", frm87LampChannelIDs: [0x17, 0x18]),
-        .init(id: "rear_license_plate", title: "Подсветка номера", subtitle: "Освещение заднего номерного знака", frm87LampChannelIDs: [0x15])
+        .init(id: "rear_license_plate", title: "Подсветка номера", subtitle: "Освещение заднего номерного знака", frm87LampChannelIDs: [0x15]),
+        .init(id: "rear_brake_force_display", title: "Brake Force Display", subtitle: "Дополнительные стоп-сигналы при экстренном торможении, если предусмотрены комплектацией", frm87LampChannelIDs: [0x1B, 0x1C])
     ]
 }
