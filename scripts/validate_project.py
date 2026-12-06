@@ -200,6 +200,12 @@ assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
 assert 'String(format: "30%02X01", probe.localIdentifier)' in bluetooth
 assert "await self.runFRM87StatusProbes()" in bluetooth
+assert "self.frm87ServiceRecords.removeAll()" in bluetooth
+assert "self.frm87LampSnapshot = .empty" in bluetooth
+assert "BMWFRM1Diagnostic.isFRMAddressResponse(frame.raw)" in bluetooth
+assert "frame.payload.starts(with: [0x7F, 0x30])" in bluetooth
+assert "@ObservedObject var bluetooth: BluetoothManager" in home
+assert "bluetooth: bluetooth" in home
 assert "frm87LampSnapshot.update" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "FRM_87 · READ-ONLY STATUS" in report
