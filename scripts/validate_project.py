@@ -29,7 +29,7 @@ front = parse_catalog("front")
 rear = parse_catalog("rear")
 
 assert len(front) == 11, f"Expected 11 front functions, found {len(front)}"
-assert len(rear) == 9, f"Expected 9 rear functions, found {len(rear)}"
+assert len(rear) == 10, f"Expected 10 rear functions, found {len(rear)}"
 
 all_items = front + rear
 ids = [item_id for item_id, _ in all_items]
@@ -67,6 +67,7 @@ for mapping in (
     'frm87LampChannelIDs: [0x08, 0x09, 0x0A, 0x0B]',
     'frm87LampChannelIDs: [0x19, 0x1A]',
     'frm87LampChannelIDs: [0x15]',
+    'frm87LampChannelIDs: [0x1B, 0x1C]',
 ):
     assert mapping in models, f"Missing documented FRM_87 mapping: {mapping}"
 assert "frm87LampChannelIDs" not in next(
@@ -79,8 +80,8 @@ assert "frm87LampChannelIDs" not in next(
     line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
-print("PASS: 11 front + 9 rear light functions")
-print("PASS: all 20 identifiers and titles are unique")
+print("PASS: 11 front + 10 rear light functions")
+print("PASS: all 21 identifiers and titles are unique")
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: command verification remains locked")
 
@@ -156,6 +157,9 @@ assert "BMWECUIdentificationPayload.parse" in formatter, (
 )
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
 print("PASS: diagnostic analyzer uses shared KWP validation and decodes wrapped negative/identification responses")
+assert "BMWDiagnosticResponseAnalyzer.analyze(candidate)" in bluetooth
+assert "BMWKWPCodec.hex(frameBytes)" in bluetooth
+print("PASS: live diagnostic log and analyzer screen share the same KWP response parser")
 analyzer_view = (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
 for fixture in ("C0F172035A800000", "83F1727F1A1190", "C0F172035A800001"):
     assert fixture in analyzer_view, f"Missing KWP analyzer regression fixture: {fixture}"
