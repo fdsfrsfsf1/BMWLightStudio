@@ -40,12 +40,21 @@ private struct BMWLightEditorStep: Identifiable {
             return "circle.circle"
         case .lowBeam:
             return "light.lowbeam"
-        case .highBeam:
+        case .highBeam, .daytimeRunningLights, .headlightFlash:
             return "light.highbeam"
-        case .fogLights:
-            return "light.fog"
-        case .leftTurnSignal, .rightTurnSignal:
+        case .frontPositionLights, .rearPositionLights, .licensePlateLight:
+            return "lightbulb"
+        case .leftTurnSignal, .rightTurnSignal, .rearLeftTurnSignal, .rearRightTurnSignal,
+             .hazardLights, .rearHazardLights:
             return "arrow.left.arrow.right"
+        case .fogLights, .rearFogLight:
+            return "light.fog"
+        case .corneringLights:
+            return "arrow.turn.up.left"
+        case .brakeLights, .thirdBrakeLight:
+            return "stoplight"
+        case .reverseLights:
+            return "arrow.down"
         }
     }
 
