@@ -255,6 +255,10 @@ assert "index == 0x0D ? [0x11, 0xE4]" in transport
 assert "capturedFixtureSelfTest()" in bluetooth
 assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
 assert "let rawStatusEvidence: BMWFRM87RawStatusEvidence?" in bluetooth
+assert "rawStatusEvidence: status == .positive ? frame.flatMap" in bluetooth
+assert "guard [0x02, 0x14, 0x16].contains(localIdentifier)" in transport
+assert "BMWFRM87RawStatusDecoder.capturedFixtureSelfTest()" in bluetooth
+assert "Ответ адаптера: \\(record.rawResponse.isEmpty ? \"нет\" : record.rawResponse)" in report
 assert "record.rawStatusEvidence?.indexedRecordsSummary" in report
 assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
