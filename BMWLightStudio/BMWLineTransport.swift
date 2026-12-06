@@ -249,15 +249,12 @@ struct BMWFRM87LampSnapshot {
         shortCircuitCounters: nil
     )
 
+    /// The captured E90 replies do not match a verified flat 31/32-byte
+    /// channel array: 0x02 returned indexed two-byte records, 0x14 a short
+    /// opaque payload, and 0x16 indexed one-byte pairs. Preserve these replies
+    /// as raw data until each SGBD layout is independently confirmed.
     static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]? {
-        guard (payload.count == 33 || payload.count == 34),
-              payload[0] == 0x70,
-              payload[1] == localIdentifier else {
-            return nil
-        }
-        let values = Array(payload.dropFirst(2))
-        guard values.count == 31 || values.count == 32 else { return nil }
-        return values
+        return nil
     }
 
     mutating func update(localIdentifier: UInt8, values: [UInt8]) {
