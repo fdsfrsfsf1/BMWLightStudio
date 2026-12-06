@@ -192,6 +192,11 @@ struct HomeView: View {
             .buttonStyle(.bordered)
             .tint(Color(red: 1.0, green: 0.27, blue: 0.0))
 
+            ShareLink(item: bluetooth.fullDiagnosticReport) {
+                Label("Поделиться отчётом", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.bordered)
+
             // MARK: Bluetooth Buttons
 
             HStack(spacing: 10) {
