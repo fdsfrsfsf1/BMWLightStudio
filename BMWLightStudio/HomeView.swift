@@ -127,8 +127,8 @@ struct HomeView: View {
                     // MARK: Footer
 
                     Text(
-                        "BMWLightStudio · FRM_87. " +
-                        "Идентификация и чтение FRM_87. Управление выходами заблокировано."
+                        "Проверенный профиль: FRM_87 / FRM1 · E90 2006. " +
+                        "Другие варианты FRM E-серии пока не подтверждены. Управление заблокировано."
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)

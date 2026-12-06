@@ -112,6 +112,11 @@ assert 'title: "Диагностика FRM_87"' in home_source
 assert 'detail: "Идентификация и сырые ответы"' in home_source
 assert 'title: "Live Control"' not in home_source
 print("PASS: FRM screen is labelled as diagnostics, not live control")
+assert "FRM_87 / FRM1" in home_source
+assert "Другие варианты FRM E-серии пока не подтверждены." in home_source
+assert "FRM_70 / FRM2 / FRM3" in (ROOT / "README.md").read_text(encoding="utf-8")
+print("PASS: app and documentation limit verified coverage to FRM_87 / FRM1")
+
 
 print("PASS: LampNrTexte reference IDs are not displayed as live output states")
 
@@ -535,7 +540,7 @@ for misleading_status in (
     )
 assert "Статусы и краткие тесты" not in home
 assert "Идентификация и сырые ответы" in home
-assert "Управление выходами заблокировано." in home
+assert "Управление заблокировано." in home
 
 project = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
 assert project.count('INFOPLIST_KEY_CFBundleDisplayName = "BMW Light Studio"') == 2
