@@ -164,6 +164,7 @@ extension BluetoothManager {
                 Время ответа: \(record.durationMilliseconds.map { "\($0) мс" } ?? "не измерено")
                 Адреса: target=\(record.targetAddress.map { String(format: "0x%02X", $0) } ?? "—") / source=\(record.sourceAddress.map { String(format: "0x%02X", $0) } ?? "—")
                 Checksum: \(record.checksumValid ? "OK" : "не подтверждена")
+                Результат / примечание: \(record.rawResponse.isEmpty ? "нет" : record.rawResponse)
                 Payload HEX: \(record.payloadHex.isEmpty ? "нет" : record.payloadHex)
                 """
             }.joined(separator: "\n")
