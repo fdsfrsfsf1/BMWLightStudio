@@ -202,15 +202,20 @@ print("PASS: FRM hardware number requires three identical valid BCD groups in 1A
 
 # FRM_87 status queries are ReportCurrentState reads only.
 assert "struct BMWFRM87LampSnapshot" in transport
-assert "payload.count == 34" in transport
-assert "payload.count == 33 || payload.count == 34" in transport
-assert "values.count == 31 || values.count == 32" in transport
+assert "static func parse(payload: [UInt8], localIdentifier: UInt8) -> [UInt8]?" in transport
+status_parser = re.search(
+    r"static func parse\(payload: \[UInt8\], localIdentifier: UInt8\) -> \[UInt8\]\? \{(.*?)\n    \}",
+    transport,
+    re.DOTALL,
+)
+assert status_parser and "return nil" in status_parser.group(1), (
+    "Unverified FRM status payloads must remain raw and must not be decoded"
+)
 assert "mutating func clear(localIdentifier: UInt8)" in transport
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
-assert "channel != 0x0C" in transport
-assert "channel > 0x0C ? 1 : 0" in transport
-assert "payload[0] == 0x70" in transport
-assert "payload[1] == localIdentifier" in transport
+assert "Output activation stays hard-disabled" in bluetooth
+assert "guard frm87OutputControlVerified else { return false }" in bluetooth
+assert "private let frm87OutputControlVerified = false" in bluetooth
 assert "STATUS_LAMPEN_DIGITAL" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
@@ -241,6 +246,10 @@ assert "[0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]" in transport
 assert "returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]" in transport
 assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
+assert "private let frm87OutputControlVerified = false" in bluetooth
+assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "Команды активации ламп в этой версии не отправляются." in report
+
 assert "let requestHex: String" in bluetooth
 assert "requestHex: command" in bluetooth
 assert "Request HEX:" in report
