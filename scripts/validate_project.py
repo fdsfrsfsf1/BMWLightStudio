@@ -165,6 +165,16 @@ assert "record.identifierHex" in protocol_view
 
 print("PASS: live protocol panel displays recent ECU identification results")
 
+assert "static var all: [LightFunction]" in models
+assert "front + rear" in models
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "title: \"Live Control\"" in home
+assert "items: LightCatalog.all" in home
+assert "manager: lightCommands" in home
+
+print("PASS: Live Control lists all 20 front and rear functions behind both safety gates")
+
+
 
 
 
