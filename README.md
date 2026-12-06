@@ -39,7 +39,7 @@ E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid
 
 ### Read-only FRM_87 lamp status
 
-The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The current E90 capture returned different payload shapes for these identifiers: indexed two-byte records for `0x02`, a short opaque payload for `0x14`, and indexed one-byte pairs for `0x16`. Their semantic meaning and channel alignment have not been independently verified. The app stores the complete raw KWP frames and payloads, marks channel decoding as disabled, and does not infer lamp state, short-circuit state, or counter values from them.
+The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The user's checksum-valid E90 captures show a repeatable structure: `0x02` has one leading byte followed by 32 indexed records containing two raw bytes each (the record at index `0x0D` contains `11 E4`); `0x14` has a five-byte opaque tail; `0x16` has one leading byte followed by 35 indexed records containing one raw byte each. The app now separates and displays these raw record boundaries, but does not assign meanings to the leading byte or record values, map the indices to `LampNrTexte`, or infer lamp state, short-circuit state, or counter values. Complete raw KWP frames and payloads remain available in the diagnostic report.
 
 ### Output control
 
