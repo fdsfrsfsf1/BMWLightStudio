@@ -570,7 +570,8 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         let status: BMWECUProbeStatus
-        if let nrc = BMWFRM87OutputControl.negativeResponseCode(frame.payload) {
+        if let service = request.first,
+           let nrc = BMWFRM87OutputControl.negativeResponseCode(frame.payload, service: service) {
             status = .negative
             log("FRM_87 CONTROL \(name): NRC 0x\(String(format: "%02X", nrc))")
         } else if frame.payload.starts(with: positiveResponsePrefix) {
