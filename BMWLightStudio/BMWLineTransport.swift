@@ -248,7 +248,8 @@ struct BMWECUIdentificationPayload {
 // MARK: - FRM_87 lamp status snapshots
 
 /// Read-only FRM_87 InputOutputControlByLocalIdentifier result data.
-/// The SGBD defines 32 lamp values for each of these ReportCurrentState records.
+/// The SGBD table has channel IDs 0x00...0x1F; reserved channel 0x0C
+/// may be omitted, so 31- or 32-value response layouts are accepted.
 struct BMWFRM87LampSnapshot {
     var digitalStates: [UInt8]?
     var shortCircuitFlags: [UInt8]?
