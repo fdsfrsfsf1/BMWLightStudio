@@ -313,8 +313,8 @@ enum BMWFRM87OutputControl {
         payload.count >= 2 && payload[0] == 0x70 && payload[1] == 0x01
     }
 
-    static func negativeResponseCode(_ payload: [UInt8]) -> UInt8? {
-        guard payload.count >= 3, payload[0] == 0x7F, payload[1] == 0x30 else {
+    static func negativeResponseCode(_ payload: [UInt8], service: UInt8) -> UInt8? {
+        guard payload.count >= 3, payload[0] == 0x7F, payload[1] == service else {
             return nil
         }
         return payload[2]
