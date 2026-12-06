@@ -239,6 +239,14 @@ struct BMWECUIdentificationRecord {
         )
     }
 
+    var decodedECUHardwareNumber: String? {
+        identification?.decodedECUHardwareNumber
+    }
+
+    var decodedSupplierSerial: String? {
+        identification?.decodedSupplierSerial
+    }
+
     var decodedBMWManufacturerPartNumber: String? {
         identification?.decodedBMWManufacturerPartNumber
     }
