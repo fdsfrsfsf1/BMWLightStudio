@@ -121,19 +121,45 @@ assert "probeFrame.payload.starts(with: [0x5A, probe.expected])" not in bluetoot
 
 print("PASS: positive ECU identification validates exact echoed option and frame integrity")
 
-# ECU address response and ECU family identity are separate evidence levels.
-assert "let frmIdentity: BMWEvidenceLevel = .unavailable" in assessment, (
-    "FRM family identity must remain unconfirmed until a structured identifier is validated"
-)
-assert "Семейство FRM не подтверждено" in assessment
-assert "Ответ ECU 0x72: \\(frmStatus)" in report
-assert "Семейство FRM: НЕ ПОДТВЕРЖДЕНО" in report
-assert 'case .confirmed: frmStatus = "ОТВЕТ ECU ПОДТВЕРЖДЁН"' in report
+# ECU address response and BMW FRM hardware identity are separate evidence levels.
+transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+assert "struct BMWECUIdentificationPayload" in transport
+assert "option == 0x91, data.count == 18" in transport
+assert "groups.allSatisfy({ $0 == first })" in transport
+assert 'decodedBMWManufacturerPartNumber == "9128184"' in transport
+assert "identificationRecords: [BMWECUIdentificationRecord] = []" in assessment
+assert "hasConfirmedFRMPartNumber" in assessment
+assert "confirmsKnownBMWFRMPartNumber" in assessment
+assert "identificationRecords: ecuIdentificationRecords" in report
+assert "Аппаратная идентификация FRM: \\(frmIdentityStatus)" in report
+assert "record.decodedBMWManufacturerPartNumber" in report
+assert "identificationRecords: manager.ecuIdentificationRecords" in protocol_view if "protocol_view" in globals() else True
 
-print("PASS: ECU 0x72 response is reported separately from FRM family identity")
+def decode_repeated_bcd_part_number(hex_payload):
+    data = bytes.fromhex(hex_payload)
+    if len(data) != 18:
+        return None
+    groups = [data[i:i + 6] for i in range(0, 18, 6)]
+    if not groups or any(group != groups[0] for group in groups):
+        return None
+    field = groups[0]
+    if field[:2] != b"\\x00\\x00" or any(
+        (byte >> 4) > 9 or (byte & 0x0F) > 9 for byte in field[2:]
+    ):
+        return None
+    number = "".join(f"{byte:02X}" for byte in field[2:]).lstrip("0")
+    return number or None
+
+assert decode_repeated_bcd_part_number("000009128184" * 3) == "9128184"
+assert decode_repeated_bcd_part_number("000009128184000009128184000009128185") is None
+assert decode_repeated_bcd_part_number("00000912818A" * 3) is None
+
+print("PASS: FRM hardware number requires three identical valid BCD groups in 1A 91")
 
 # Preserve each read-only ECU identification request as a structured result.
 assert "struct BMWECUIdentificationRecord" in bluetooth
+assert "identifierBytes: [UInt8]" in bluetooth
+assert "record.confirmsKnownBMWFRMPartNumber" in bluetooth
 assert "enum BMWECUProbeStatus" in bluetooth
 assert "ecuIdentificationRecords: [BMWECUIdentificationRecord]" in bluetooth
 status_markers = {
@@ -151,9 +177,7 @@ assert "================ РЕЗУЛЬТАТЫ ECU IDENTIFICATION ===============
 for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifierHex",
               "record.targetAddress", "record.sourceAddress", "record.checksumValid"):
     assert field in report, f"Diagnostic report omits structured field {field}"
-assert "Семейство FRM: НЕ ПОДТВЕРЖДЕНО" in report, (
-    "Raw identification bytes must not be presented as confirmed FRM family identity"
-)
+assert "Аппаратная идентификация FRM:" in report
 
 print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
 
@@ -162,6 +186,8 @@ assert "Последние запросы ECU" in protocol_view
 assert "manager.ecuIdentificationRecords" in protocol_view
 assert "record.status.rawValue" in protocol_view
 assert "record.identifierHex" in protocol_view
+assert "Аппаратная идентификация FRM" in protocol_view
+assert "identificationRecords: manager.ecuIdentificationRecords" in protocol_view
 assert "FRM контролирует электрические выходы" in protocol_view
 
 print("PASS: live protocol panel displays recent ECU identification results")
