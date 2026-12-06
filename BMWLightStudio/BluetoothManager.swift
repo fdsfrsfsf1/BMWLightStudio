@@ -1118,7 +1118,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 return
             }
 
-            self.recordECUProbe(
+            let primaryRecord = self.recordECUProbe(
                 command: "1A80",
                 option: 0x80,
                 status: .positive,
@@ -1126,6 +1126,9 @@ final class BluetoothManager: NSObject, ObservableObject {
                 frame: frame,
                 identifier: Array(frame.payload.dropFirst(2))
             )
+            if let candidate = primaryRecord.leadingBMWPartNumberCandidate {
+                self.log("1A 80 BMW PART NUMBER CANDIDATE: \(candidate)")
+            }
             self.log("POSITIVE IDENTIFICATION RESPONSE")
             self.log("Ответ соответствует запросу 1A 80.")
             self.stateText = "ECU 0x72 ответил. Чтение идентификаторов..."
@@ -1184,7 +1187,7 @@ final class BluetoothManager: NSObject, ObservableObject {
                 }
 
                 let identifier = Array(probeFrame.payload.dropFirst(2))
-                self.recordECUProbe(
+                let identificationRecord = self.recordECUProbe(
                     command: probe.command,
                     option: probe.expected,
                     status: .positive,
@@ -1192,6 +1195,12 @@ final class BluetoothManager: NSObject, ObservableObject {
                     frame: probeFrame,
                     identifier: identifier
                 )
+                if let partNumber = identificationRecord.decodedBMWManufacturerPartNumber {
+                    self.log("BMW MANUFACTURER HARDWARE NUMBER 1A \(String(format: "%02X", probe.expected)): \(partNumber)")
+                }
+                if identificationRecord.confirmsKnownBMWFRMPartNumber {
+                    self.log("FRM IDENTITY CONFIRMED: BMW OEM 61359128184 via repeated 1A 91 identifier")
+                }
                 let hex = BMWKWPCodec.hex(identifier)
                 let ascii = String(
                     identifier.map { byte in
@@ -1205,7 +1214,11 @@ final class BluetoothManager: NSObject, ObservableObject {
                 self.log("IDENT ASCII \(String(format: "%02X", probe.expected)): \(ascii)")
             }
 
-            self.stateText = "Идентификация ECU 0x72 завершена"
+            if self.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
+                self.stateText = "Аппаратный номер BMW FRM 9128184 подтверждён"
+            } else {
+                self.stateText = "Идентификация ECU 0x72 завершена; тип блока не подтверждён"
+            }
             self.log("========== TEST FINISHED ==========")
         }
     }
