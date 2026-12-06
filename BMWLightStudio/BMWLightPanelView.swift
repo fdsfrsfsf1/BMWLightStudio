@@ -159,14 +159,24 @@ struct BMWLightPanelView: View {
             return "circle.dotted"
         case .lowBeam:
             return "light.lowbeam"
-        case .highBeam:
+        case .highBeam, .daytimeRunningLights, .headlightFlash:
             return "light.highbeam"
-        case .fogLights:
-            return "light.fog"
-        case .leftTurnSignal:
+        case .frontPositionLights, .rearPositionLights, .licensePlateLight:
+            return "lightbulb"
+        case .leftTurnSignal, .rearLeftTurnSignal:
             return "arrow.left"
-        case .rightTurnSignal:
+        case .rightTurnSignal, .rearRightTurnSignal:
             return "arrow.right"
+        case .hazardLights, .rearHazardLights:
+            return "arrow.left.arrow.right"
+        case .fogLights, .rearFogLight:
+            return "light.fog"
+        case .corneringLights:
+            return "arrow.turn.up.left"
+        case .brakeLights, .thirdBrakeLight:
+            return "stoplight"
+        case .reverseLights:
+            return "arrow.down"
         }
     }
 }
