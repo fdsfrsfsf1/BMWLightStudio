@@ -248,6 +248,15 @@ assert status_parser and "return nil" in status_parser.group(1), (
     "Unverified FRM status payloads must remain raw and must not be decoded"
 )
 assert "mutating func clear(localIdentifier: UInt8)" in transport
+assert "enum BMWFRM87RawStatusDecoder" in transport
+assert "tail.count == 32 * 3" in transport
+assert "tail.count == 35 * 2" in transport
+assert "index == 0x0D ? [0x11, 0xE4]" in transport
+assert "capturedFixtureSelfTest()" in bluetooth
+assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
+assert "let rawStatusEvidence: BMWFRM87RawStatusEvidence?" in bluetooth
+assert "record.rawStatusEvidence?.indexedRecordsSummary" in report
+assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
 assert "Output activation stays hard-disabled" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
