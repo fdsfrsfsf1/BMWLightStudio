@@ -22,13 +22,14 @@ The read-only identification path preserves each response independently, includi
 
 The captured E90 session includes a positive `1A 91` response whose 18 identifier bytes contain the same six-byte BCD group three times: `00 00 09 12 81 84`. The decoder accepts the BMW part number `9128184` only when all three groups are identical and every BCD nibble is valid. BMW OEM `61359128184` is catalogued as a Footwell Module / FRM for selected E90/E91 applications. The `1A 80` field is treated only as a candidate and cannot confirm the hardware identity by itself.
 
-This identifies the responding hardware part number, not the exact FRM generation, software version, vehicle coding, or compatibility with any output-control command. Unknown payloads remain raw HEX and are not guessed.
+An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` dated 19.10.2006; the FRM_87 reference documentation identifies that profile as FRM1. This is a strong profile match for the captured number, but it does not prove the module software version, vehicle coding, or compatibility with any output-control command. Unknown payloads remain raw HEX and are not guessed.
 
 ## FRM_87 lamp-channel reference
 
 The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table for the functions whose mapping is documented. Unmapped functions remain explicitly unmapped. These IDs are used in reference material for lamp-channel diagnostics such as short-circuit counters; they are **not** actuator commands and the app does not send them to the vehicle.
 
 Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
+E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid=2551425#page=1
 
 ## Safety boundary
 
