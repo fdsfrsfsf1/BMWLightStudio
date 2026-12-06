@@ -26,7 +26,7 @@ An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` da
 
 ## FRM_87 lamp-channel reference
 
-The catalog includes reference channel IDs from the FRM_87 `LampNrTexte` table for the functions whose mapping is documented. Unmapped functions remain explicitly unmapped. These IDs are used in reference material for lamp-channel diagnostics such as short-circuit counters; they are **not** actuator commands and the app does not send them to the vehicle.
+The catalog includes channel IDs from the FRM_87 `LampNrTexte` table for the functions whose mapping is documented. Unmapped functions remain explicitly unmapped. A channel ID is only a selector argument; it is not a complete command by itself. The app uses mapped IDs only inside the documented, short-term test request described below.
 
 Reference: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid=2551425#page=1
@@ -40,11 +40,18 @@ After the hardware number confirms the FRM_87 profile, the app requests the SGBD
 
 The parser accepts a status record only when the response is addressed correctly, checksum-valid, echoes the expected local identifier, and contains exactly 32 channel values. If the response differs, the raw payload is retained and no channel state is inferred.
 
-### Why live activation is still locked
+### Guarded FRM_87 lamp test
 
-KWP2000 defines a generic Input/Output Control service (`0x30`), but that standard does not provide the FRM_87-specific local identifier, control record, duration, or safe return-to-ECU procedure. BMW ISTA exposes a separate FRM component-actuation function, but the public documentation does not expose the raw request bytes. The `LampNrTexte` channel IDs above are not enough to construct that request.
+The FRM_87 SGBD documents `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local identifier `0x01`, `ShortTermAdjustment` control type `0x07`, then the `LampNrTexte` channel and `DigitalArgument` state (`1=ein`, `0=aus`). The app exposes this only as a user-confirmed one-second pulse:
 
-Therefore the app does not send `0x30`, reset-short-circuit, coding, or programming commands. Live Control stays locked until the exact FRM_87 actuator requests and stop/return behavior are independently verified.
+1. Require the exact FRM hardware number `9128184` and parsed 32-channel status records.
+2. Re-read the selected channels' short-circuit flags and current digital states; refuse the test if any flag is non-zero or a value is unknown.
+3. Send the documented short-term ON request for each mapped channel.
+4. Send explicit OFF requests, then `30 01 00` (`ReturnControlToECU`).
+5. If return-control is not acknowledged, retry it and then try `0x20` (`StopDiagnosticSession`). If release still cannot be confirmed, lock out further tests and show a critical warning.
+6. Re-read the digital states and compare them with the pre-test state.
+
+Permanent toggles and long-term adjustment remain locked. The app does not reset short-circuit protection, code/program the FRM, or run tests on unmapped channels. A positive ECU response is not proof that the physical lamp illuminated; the user must observe the result on the stationary vehicle.
 
 References:
 - FRM_87 SGBD job definitions: https://github.com/emdzej/ediabasx-docs-sgbd/blob/b644de8fbfbb4b207f57794e3c7894dc1dc58627/docs/sgbd/FRM_87.md
@@ -54,7 +61,7 @@ References:
 
 ## Safety boundary
 
-A positive KWP response from address `0x72` confirms that an ECU at that address responded. It does not, by itself, prove the ECU model or prove that a lighting-control command is safe. The app must not send unverified output-control or coding commands.
+A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. Output testing is limited to the documented FRM_87 short-term pulse with explicit user confirmation and a mandatory return-control sequence. Coding, programming, short-circuit reset, and long-term output control remain disabled.
 
 ## Build
 
