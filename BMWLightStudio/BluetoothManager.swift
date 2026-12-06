@@ -273,6 +273,7 @@ struct BMWECUIdentificationRecord {
 
 struct BMWFRM87ServiceRecord {
     let command: String
+    let requestHex: String
     let localIdentifier: UInt8
     let status: BMWECUProbeStatus
     let timestamp: String
@@ -383,6 +384,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private func recordFRM87Service(
         command: String,
+        requestHex: String = "",
         localIdentifier: UInt8,
         status: BMWECUProbeStatus,
         durationMilliseconds: Int?,
@@ -392,6 +394,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     ) -> BMWFRM87ServiceRecord {
         let record = BMWFRM87ServiceRecord(
             command: command,
+            requestHex: requestHex,
             localIdentifier: localIdentifier,
             status: status,
             timestamp: timestamp(),
@@ -434,6 +437,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             let elapsed = Int((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
             let record = recordFRM87Service(
                 command: name,
+                requestHex: command,
                 localIdentifier: localIdentifier,
                 status: .timeout,
                 durationMilliseconds: elapsed,
@@ -506,6 +510,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         ) ?? []
         let record = recordFRM87Service(
             command: name,
+            requestHex: command,
             localIdentifier: localIdentifier,
             status: .positive,
             durationMilliseconds: elapsed,
