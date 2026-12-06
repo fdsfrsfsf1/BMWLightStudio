@@ -198,7 +198,7 @@ assert "payload[1] == localIdentifier" in transport
 assert "STATUS_LAMPEN_DIGITAL" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS" in bluetooth
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER" in bluetooth
-assert 'String(format: "30%02X01", probe.localIdentifier)' in bluetooth
+assert 'String(format: "30%02X01", localIdentifier)' in bluetooth
 assert "await self.runFRM87StatusProbes()" in bluetooth
 assert "self.frm87ServiceRecords.removeAll()" in bluetooth
 assert "self.frm87LampSnapshot = .empty" in bluetooth
@@ -216,6 +216,20 @@ assert "300107" not in bluetooth
 assert "30 01 07" not in bluetooth
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 assert "commandsVerified = false" in manager
+
+# The only FRM_87 actuation path is an explicit, short, guarded pulse.
+assert "enum BMWFRM87OutputControl" in transport
+assert "[0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]" in transport
+assert "returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]" in transport
+assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
+assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
+assert "func performFRM87LampPulse(for function: LightFunction) async" in bluetooth
+assert "Task.sleep(nanoseconds: 1_000_000_000)" in bluetooth
+assert "frm87OutputSafetyLockout = true" in bluetooth
+assert "bluetooth.performFRM87LampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'Button("Запустить тест", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
+
 
 
 
