@@ -54,6 +54,33 @@ assert "commandsVerified = true" not in manager, (
     "Command verification must not be enabled without a verified implementation"
 )
 
+# FRM_87 LampNrTexte IDs are reference channel identifiers only.
+channel_groups = re.findall(r"frm87LampChannelIDs: \\[(.*?)\\]", models)
+channel_ids = [
+    int(value, 16)
+    for group in channel_groups
+    for value in re.findall(r"0x([0-9A-Fa-f]{2})", group)
+]
+assert channel_groups, "No FRM_87 channel mappings were added"
+assert all(0x00 <= channel_id <= 0x1F for channel_id in channel_ids)
+for mapping in (
+    'frm87LampChannelIDs: [0x02, 0x03]',
+    'frm87LampChannelIDs: [0x00, 0x01]',
+    'frm87LampChannelIDs: [0x08, 0x09, 0x0A, 0x0B]',
+    'frm87LampChannelIDs: [0x19, 0x1A]',
+    'frm87LampChannelIDs: [0x15]',
+):
+    assert mapping in models, f"Missing documented FRM_87 mapping: {mapping}"
+assert "frm87LampChannelIDs" not in next(
+    line for line in models.splitlines() if 'id: "front_daytime_running"' in line
+)
+assert "frm87LampChannelIDs" not in next(
+    line for line in models.splitlines() if 'id: "front_angel_eyes"' in line
+)
+assert "frm87LampChannelIDs" not in next(
+    line for line in models.splitlines() if 'id: "front_cornering"' in line
+)
+
 print("PASS: 11 front + 9 rear light functions")
 print("PASS: all 20 identifiers and titles are unique")
 print("PASS: real light controls require both FRM and command verification")
@@ -184,6 +211,8 @@ for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifier
               "record.targetAddress", "record.sourceAddress", "record.checksumValid"):
     assert field in report, f"Diagnostic report omits structured field {field}"
 assert "Аппаратная идентификация FRM:" in report
+assert "FRM_87 LAMPNRTEXTE" in report
+assert "не являются подтверждёнными командами активации" in report
 
 print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
 
