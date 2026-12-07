@@ -258,14 +258,8 @@ enum BMWFRM87CaptureComparator {
         """
         let rawRecords = parse(repeatedRawLog)
         let latestSampleComparison = compare(
-            baseline: rawRecords,
-            capture: [
-                BMWFRM87CaptureRecord(
-                    command: "STATUS_LAMPEN_DIGITAL",
-                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
-                    payload: laterPayload
-                )
-            ]
+            baseline: [rawRecords[0]],
+            capture: rawRecords
         )
 
         var corruptedFrame = capturedFrame
