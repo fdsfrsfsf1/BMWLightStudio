@@ -169,22 +169,31 @@ enum BMWFRM87CaptureComparator {
                 )
             }
 
-            let count = max(before.payload.count, after.payload.count)
             var changes: [String] = []
 
-            for index in 0..<count {
-                let oldValue: UInt8? = index < before.payload.count
-                    ? before.payload[index]
-                    : nil
-                let newValue: UInt8? = index < after.payload.count
-                    ? after.payload[index]
-                    : nil
+            if command == "STATUS_LAMPEN_DIGITAL",
+               let channelChanges = compareDigitalChannels(
+                    before.payload,
+                    after.payload
+               ) {
+                changes = channelChanges
+            } else {
+                let count = max(before.payload.count, after.payload.count)
 
-                guard oldValue != newValue else { continue }
+                for index in 0..<count {
+                    let oldValue: UInt8? = index < before.payload.count
+                        ? before.payload[index]
+                        : nil
+                    let newValue: UInt8? = index < after.payload.count
+                        ? after.payload[index]
+                        : nil
 
-                let oldHex = oldValue.map { String(format: "%02X", $0) } ?? "—"
-                let newHex = newValue.map { String(format: "%02X", $0) } ?? "—"
-                changes.append("Байт \(index): \(oldHex) → \(newHex)")
+                    guard oldValue != newValue else { continue }
+
+                    let oldHex = oldValue.map { String(format: "%02X", $0) } ?? "—"
+                    let newHex = newValue.map { String(format: "%02X", $0) } ?? "—"
+                    changes.append("Байт \(index): \(oldHex) → \(newHex)")
+                }
             }
 
             return BMWFRM87CaptureDelta(
@@ -193,6 +202,54 @@ enum BMWFRM87CaptureComparator {
                     ? "RAW payload не изменился"
                     : "Изменено байтов: \(changes.count)",
                 changedBytes: changes
+            )
+        }
+    }
+
+    /// Decodes only the documented shape observed in captured 300201
+    /// replies: 32 indexed entries, each carrying an opaque two-byte value.
+    /// Channel numbers are preserved as raw identifiers; no lamp names or
+    /// electrical meanings are inferred here.
+    private static func compareDigitalChannels(
+        _ before: [UInt8],
+        _ after: [UInt8]
+    ) -> [String]? {
+        func entries(_ payload: [UInt8]) -> [UInt8: UInt16]? {
+            guard payload.count == 99,
+                  Array(payload.prefix(3)) == [0x70, 0x02, 0x01] else {
+                return nil
+            }
+
+            var result: [UInt8: UInt16] = [:]
+            for expectedIndex in UInt8(0)...UInt8(31) {
+                let offset = 3 + Int(expectedIndex) * 3
+                guard payload[offset] == expectedIndex else {
+                    return nil
+                }
+                result[expectedIndex] =
+                    (UInt16(payload[offset + 1]) << 8)
+                    | UInt16(payload[offset + 2])
+            }
+            return result
+        }
+
+        guard let oldEntries = entries(before),
+              let newEntries = entries(after) else {
+            return nil
+        }
+
+        return (UInt8(0)...UInt8(31)).compactMap { index in
+            guard let oldValue = oldEntries[index],
+                  let newValue = newEntries[index],
+                  oldValue != newValue else {
+                return nil
+            }
+
+            return String(
+                format: "Канал %02X: %04X → %04X",
+                index,
+                oldValue,
+                newValue
             )
         }
     }
@@ -279,7 +336,7 @@ enum BMWFRM87CaptureComparator {
             && rawRecords[0].payload == capturedPayload
             && rawRecords[1].payload == laterPayload
             && latestSampleComparison.count == 1
-            && latestSampleComparison[0].changedBytes == ["Байт 43: 11 → 22"]
+            && latestSampleComparison[0].changedBytes == ["Канал 0D: 11E4 → 1122"]
             && parse(invalidRawLog).isEmpty
     }
 
