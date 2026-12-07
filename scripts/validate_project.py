@@ -708,3 +708,16 @@ assert "static func capturedFixtureSelfTest() -> Bool" in capture_comparison
 assert 'deltas[0].changedBytes == ["Байт 3: 00 → 01"]' in capture_comparison
 assert "invalid.isEmpty" in capture_comparison
 print("PASS: FRM capture comparator fixture detects one changed byte and rejects unverified checksum")
+
+bluetooth_state_handler = bluetooth[bluetooth.index("func centralManagerDidUpdateState"):bluetooth.index("func centralManager(")]
+for unavailable_state in (".poweredOff:", ".unauthorized:", ".unsupported:", ".resetting:", ".unknown:", "@unknown default:"):
+    branch_start = bluetooth_state_handler.index(unavailable_state)
+    branch_end = bluetooth_state_handler.find("\\n        case ", branch_start + len(unavailable_state))
+    if branch_end < 0:
+        branch_end = bluetooth_state_handler.find("\\n        @unknown default:", branch_start + len(unavailable_state))
+    if branch_end < 0:
+        branch_end = len(bluetooth_state_handler)
+    assert "resetTransportState(message:" in bluetooth_state_handler[branch_start:branch_end], (
+        f"Bluetooth unavailable state does not reset stale transport state: {unavailable_state}"
+    )
+print("PASS: Bluetooth radio/permission/reset states clear stale adapter readiness")
