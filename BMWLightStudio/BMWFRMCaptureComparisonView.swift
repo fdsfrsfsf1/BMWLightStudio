@@ -170,13 +170,12 @@ enum BMWFRM87CaptureComparator {
             }
 
             var changes: [String] = []
+            let digitalChannelChanges = command == "STATUS_LAMPEN_DIGITAL"
+                ? compareDigitalChannels(before.payload, after.payload)
+                : nil
 
-            if command == "STATUS_LAMPEN_DIGITAL",
-               let channelChanges = compareDigitalChannels(
-                    before.payload,
-                    after.payload
-               ) {
-                changes = channelChanges
+            if let digitalChannelChanges {
+                changes = digitalChannelChanges
             } else {
                 let count = max(before.payload.count, after.payload.count)
 
@@ -200,7 +199,9 @@ enum BMWFRM87CaptureComparator {
                 command: command,
                 summary: changes.isEmpty
                     ? "RAW payload не изменился"
-                    : "Изменено байтов: \(changes.count)",
+                    : digitalChannelChanges != nil
+                        ? "Изменено каналов: \(changes.count)"
+                        : "Изменено байтов: \(changes.count)",
                 changedBytes: changes
             )
         }
@@ -532,9 +533,9 @@ struct BMWFRMCaptureComparisonView: View {
 
     private var safetyNote: some View {
         Text("""
-        Сравнение показывает только различия сырых байтов в ответах FRM_87.
-        Оно не определяет, какой байт относится к конкретной лампе, не устанавливает состояние ВКЛ/ВЫКЛ и не отправляет команды автомобилю.
-        Сопоставление каналов допускается только после повторяемых парных измерений.
+        Для 300201 отображаются только изменившиеся индексированные каналы и их двухбайтовые значения.
+        Номера каналов не расшифрованы в названия ламп, значения не трактуются как ВКЛ/ВЫКЛ.
+        Для остальных ответов показываются изменения сырых байтов. Экран работает только на чтение и не отправляет команды автомобилю.
         """)
         .font(.caption)
         .foregroundStyle(.secondary)
