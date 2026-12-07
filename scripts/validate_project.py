@@ -712,8 +712,11 @@ assert "BMWKWPCodec.parseFrame(bytes)" in capture_comparison
 assert "frame.target == 0xF1" in capture_comparison
 assert "frame.source == 0x72" in capture_comparison
 assert "rawRecords[0].payload == capturedPayload" in capture_comparison
+assert "uniquingKeysWith: { _, latest in latest }" in capture_comparison
+assert "latestSampleComparison[0].changedBytes == [\"Байт 43: 11 → 22\"]" in capture_comparison
+assert "rawRecords.count == 2" in capture_comparison
 assert "parse(invalidRawLog).isEmpty" in capture_comparison
-print("PASS: FRM comparator imports full raw ELM/KWP logs, validates ECU addresses/checksum, and rejects corrupted frames")
+print("PASS: FRM comparator imports raw ELM/KWP logs, validates ECU addresses/checksum, rejects corruption, and uses the latest repeated sample")
 
 bluetooth_state_handler = bluetooth[bluetooth.index("func centralManagerDidUpdateState"):bluetooth.index("func centralManager(")]
 for unavailable_state in (".poweredOff:", ".unauthorized:", ".unsupported:", ".resetting:", ".unknown:", "@unknown default:"):
