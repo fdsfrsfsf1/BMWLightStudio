@@ -1,27 +1,28 @@
-
 import Foundation
 
 // MARK: - Response classification
 
-enum BMWDiagnosticResponseType {
-    case empty
-    case adapterMessage
-    case obdResponse
-    case possibleBMWFrame
-    case unknown
+enum BMWDiagnosticResponseType: String {
+    case empty = "ПУСТО"
+    case adapterMessage = "СООБЩЕНИЕ АДАПТЕРА"
+    case obd = "OBD-II"
+    case kwpFrame = "KWP-КАДР"
+    case negative = "ОТРИЦАТЕЛЬНЫЙ ОТВЕТ"
+    case checksumError = "ОШИБКА CHECKSUM"
+    case unknown = "НЕ РАСПОЗНАНО"
 }
 
 // MARK: - Analysis result
 
 struct BMWDiagnosticAnalysis {
     let type: BMWDiagnosticResponseType
-    let originalResponse: String
-    let normalizedResponse: String
+    let originalValue: String
+    let normalizedValue: String
     let explanation: String
 
-    var isConfirmedFRMResponse: Bool {
-        false
-    }
+    // A valid KWP frame alone does not establish that the sender is the FRM.
+    // FRM confirmation is performed by the address- and identity-aware probe.
+    var isConfirmedFRMResponse: Bool { false }
 }
 
 // MARK: - Analyzer
@@ -29,111 +30,82 @@ struct BMWDiagnosticAnalysis {
 enum BMWDiagnosticResponseAnalyzer {
 
     static func analyze(_ input: String) -> BMWDiagnosticAnalysis {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let uppercased = trimmed.uppercased()
 
-        let normalized = input
-            .uppercased()
-            .replacingOccurrences(of: "\r", with: " ")
-            .replacingOccurrences(of: "\n", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !normalized.isEmpty else {
-            return result(
-                .empty,
-                input,
-                normalized,
-                "Ответ отсутствует."
-            )
+        guard !trimmed.isEmpty else {
+            return result(.empty, input, "", "Ответ отсутствует.")
         }
 
-        // MARK: Adapter messages
-
-        let adapterMessages = [
-            "ELM327",
-            "VLINKER",
-            "OK",
-            "SEARCHING...",
-            "BUS INIT",
-            "STOPPED",
-            "UNABLE TO CONNECT",
-            "NO DATA",
-            "CAN ERROR",
-            "BUS ERROR",
-            "?"
+        let adapterMarkers = [
+            "ELM327", "VLINKER", "SEARCHING", "BUS INIT",
+            "STOPPED", "UNABLE TO CONNECT", "NO DATA",
+            "CAN ERROR", "BUS ERROR", "?"
         ]
 
-        if adapterMessages.contains(where: {
-            normalized.contains($0)
-        }) {
+        if adapterMarkers.contains(where: { uppercased.contains($0) }) ||
+            uppercased == "OK" {
             return result(
                 .adapterMessage,
                 input,
-                normalized,
-                "Это сообщение адаптера или диагностической программы, а не подтверждённый ответ FRM."
+                uppercased,
+                "Служебное сообщение адаптера. Оно не является подтверждённым ответом ECU."
             )
         }
 
-        // MARK: Standard OBD response
-
-        let compact = normalized
-            .replacingOccurrences(of: " ", with: "")
-
-        if compact.hasPrefix("41"),
-           compact.count >= 4,
-           isHexString(compact) {
-
+        guard let bytes = parseHexBytes(uppercased) else {
             return result(
-                .obdResponse,
+                .unknown,
                 input,
-                normalized,
-                "Обнаружен положительный ответ стандартного OBD Mode 01. Он подтверждает ответ диагностического канала, но не связь с FRM1."
+                uppercased,
+                "Не удалось выделить корректную последовательность HEX-байтов."
             )
         }
 
-        if compact.hasPrefix("7F"),
-           compact.count >= 6,
-           isHexString(compact) {
+        do {
+            let frame = try BMWKWPCodec.parseFrame(bytes)
+            let payload = frame.payload
 
-            return result(
-                .obdResponse,
-                input,
-                normalized,
-                "Обнаружен отрицательный диагностический ответ. Он сам по себе не подтверждает связь с FRM1."
-            )
-        }
-
-        // MARK: Possible BMW diagnostic frame
-
-        let bytes = parseHexBytes(normalized)
-
-        if !bytes.isEmpty {
-            do {
-                let frame = try BMWKWPCodec.parseFrame(bytes)
-
+            if payload.count >= 2, payload[0] == 0x7F {
                 return result(
-                    .possibleBMWFrame,
+                    .negative,
                     input,
-                    normalized,
-                    """
-                    Кадр прошёл проверку существующим KWP-кодеком.
-                    Адрес источника: \(String(format: "%02X", frame.source))
-                    Адрес назначения: \(String(format: "%02X", frame.target))
-                    Это только возможный диагностический кадр. Подлинность ответа FRM1 не подтверждена.
-                    """
+                    BMWKWPCodec.hex(frame.raw),
+                    "Получен отрицательный KWP-ответ. Сервис: \(String(format: "%02X", payload[1])). NRC: \(payload.count > 2 ? String(format: "%02X", payload[2]) : "не указан")."
                 )
-            } catch {
-                // Invalid KWP frame. Continue with unknown classification.
             }
+
+            if payload.first == 0x41 {
+                return result(
+                    .obd,
+                    input,
+                    BMWKWPCodec.hex(frame.raw),
+                    "Получен положительный ответ стандартного OBD Mode 01. Это подтверждает диагностический обмен, но не идентифицирует FRM."
+                )
+            }
+
+            return result(
+                .kwpFrame,
+                input,
+                BMWKWPCodec.hex(frame.raw),
+                "KWP-кадр прошёл проверку длины и контрольной суммы. Источник: \(String(format: "%02X", frame.source)), назначение: \(String(format: "%02X", frame.target)). Сам по себе кадр не подтверждает, что ответил FRM."
+            )
+        } catch BMWKWPCodecError.invalidChecksum {
+            return result(
+                .checksumError,
+                input,
+                BMWKWPCodec.hex(bytes),
+                "Длина кадра распознана, но контрольная сумма не совпадает."
+            )
+        } catch {
+            return result(
+                .unknown,
+                input,
+                BMWKWPCodec.hex(bytes),
+                "Данные не прошли проверку структуры KWP2000: \(error)."
+            )
         }
-
-        return result(
-            .unknown,
-            input,
-            normalized,
-            "Формат ответа не распознан. Не использовать его как подтверждение связи с FRM1."
-        )
     }
-
-    // MARK: Helpers
 
     private static func result(
         _ type: BMWDiagnosticResponseType,
@@ -141,50 +113,40 @@ enum BMWDiagnosticResponseAnalyzer {
         _ normalized: String,
         _ explanation: String
     ) -> BMWDiagnosticAnalysis {
-
         BMWDiagnosticAnalysis(
             type: type,
-            originalResponse: original,
-            normalizedResponse: normalized,
+            originalValue: original,
+            normalizedValue: normalized,
             explanation: explanation
         )
     }
 
-    private static func parseHexBytes(_ input: String) -> [UInt8] {
-
-        let cleaned = input
+    private static func parseHexBytes(_ input: String) -> [UInt8]? {
+        let compact = input
             .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "\r", with: "")
-            .replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: "\\t", with: "")
+            .replacingOccurrences(of: "\\r", with: "")
+            .replacingOccurrences(of: "\\n", with: "")
+            .replacingOccurrences(of: ">", with: "")
 
-        guard cleaned.count >= 2,
-              cleaned.count.isMultiple(of: 2),
-              isHexString(cleaned) else {
-            return []
+        guard compact.count >= 2,
+              compact.count.isMultiple(of: 2),
+              compact.allSatisfy(\.isHexDigit) else {
+            return nil
         }
 
         var bytes: [UInt8] = []
+        var index = compact.startIndex
 
-        var index = cleaned.startIndex
-
-        while index < cleaned.endIndex {
-            let nextIndex = cleaned.index(index, offsetBy: 2)
-            let byteString = String(cleaned[index..<nextIndex])
-
-            guard let byte = UInt8(byteString, radix: 16) else {
-                return []
+        while index < compact.endIndex {
+            let next = compact.index(index, offsetBy: 2)
+            guard let byte = UInt8(compact[index..<next], radix: 16) else {
+                return nil
             }
-
             bytes.append(byte)
-            index = nextIndex
+            index = next
         }
 
         return bytes
-    }
-
-    private static func isHexString(_ value: String) -> Bool {
-        !value.isEmpty && value.allSatisfy {
-            $0.isHexDigit
-        }
     }
 }
