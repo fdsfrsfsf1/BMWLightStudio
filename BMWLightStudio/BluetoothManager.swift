@@ -2184,6 +2184,11 @@ extension BluetoothManager: CBPeripheralDelegate {
         _ peripheral: CBPeripheral,
         didDiscoverServices error: Error?
     ) {
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            log("Игнорировано GATT-событие от неактивного адаптера")
+            return
+        }
+
         if let error {
 
             stateText =
@@ -2227,6 +2232,11 @@ extension BluetoothManager: CBPeripheralDelegate {
         didDiscoverCharacteristicsFor service: CBService,
         error: Error?
     ) {
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            log("Игнорировано GATT-событие от неактивного адаптера")
+            return
+        }
+
         if let error {
 
             gattDetails.append(
@@ -2303,6 +2313,11 @@ extension BluetoothManager: CBPeripheralDelegate {
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
     ) {
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            log("Игнорировано GATT-событие от неактивного адаптера")
+            return
+        }
+
         if let error {
 
             let message =
@@ -2350,6 +2365,11 @@ extension BluetoothManager: CBPeripheralDelegate {
         didUpdateValueFor characteristic: CBCharacteristic,
         error: Error?
     ) {
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            log("Игнорировано GATT-событие от неактивного адаптера")
+            return
+        }
+
         if let error {
 
             let message =
@@ -2401,6 +2421,11 @@ extension BluetoothManager: CBPeripheralDelegate {
         didWriteValueFor characteristic: CBCharacteristic,
         error: Error?
     ) {
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            log("Игнорировано GATT-событие от неактивного адаптера")
+            return
+        }
+
         if let error {
 
             log(
@@ -2420,6 +2445,11 @@ extension BluetoothManager: CBPeripheralDelegate {
         didReadRSSI RSSI: NSNumber,
         error: Error?
     ) {
+        guard connectedPeripheral?.identifier == peripheral.identifier else {
+            log("Игнорировано GATT-событие от неактивного адаптера")
+            return
+        }
+
         if let error {
             log("RSSI ERROR: \(error.localizedDescription)")
         } else {
