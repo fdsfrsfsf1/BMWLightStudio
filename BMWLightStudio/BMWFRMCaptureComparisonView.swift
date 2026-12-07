@@ -93,7 +93,7 @@ enum BMWFRM87CaptureComparator {
                 guard request.count == 6,
                       request.hasPrefix("30"),
                       request.hasSuffix("01"),
-                      let identifier = UInt8(request.dropFirst(2).dropLast(2), radix: 16),
+                      let identifier = UInt8(String(request.dropFirst(2).dropLast(2)), radix: 16),
                       commandNames[identifier] != nil else {
                     pendingIdentifier = nil
                     continue
