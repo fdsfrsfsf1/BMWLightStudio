@@ -712,9 +712,9 @@ print("PASS: FRM capture comparator fixture detects one changed byte and rejects
 bluetooth_state_handler = bluetooth[bluetooth.index("func centralManagerDidUpdateState"):bluetooth.index("func centralManager(")]
 for unavailable_state in (".poweredOff:", ".unauthorized:", ".unsupported:", ".resetting:", ".unknown:", "@unknown default:"):
     branch_start = bluetooth_state_handler.index(unavailable_state)
-    branch_end = bluetooth_state_handler.find("\\n        case ", branch_start + len(unavailable_state))
+    branch_end = bluetooth_state_handler.find("\n        case ", branch_start + len(unavailable_state))
     if branch_end < 0:
-        branch_end = bluetooth_state_handler.find("\\n        @unknown default:", branch_start + len(unavailable_state))
+        branch_end = bluetooth_state_handler.find("\n        @unknown default:", branch_start + len(unavailable_state))
     if branch_end < 0:
         branch_end = len(bluetooth_state_handler)
     assert "resetTransportState(message:" in bluetooth_state_handler[branch_start:branch_end], (
