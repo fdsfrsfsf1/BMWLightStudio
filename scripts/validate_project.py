@@ -670,3 +670,19 @@ assert '@State private var response = ""' in (ROOT / "BMWLightStudio/BMWDiagnost
 assert "Вставь HEX-ответ диагностического адаптера" in (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
 print("PASS: BLE pending/connected callbacks are identity-guarded and transport state is reset")
 print("PASS: manual analyzer starts empty and never preloads synthetic adapter responses")
+
+for delegate_name in (
+    "didDiscoverServices error:",
+    "didDiscoverCharacteristicsFor service:",
+    "didUpdateNotificationStateFor characteristic:",
+    "didUpdateValueFor characteristic:",
+    "didWriteValueFor characteristic:",
+    "didReadRSSI RSSI:",
+):
+    delegate_start = bluetooth.index(delegate_name)
+    body_start = bluetooth.index("{", delegate_start)
+    body = bluetooth[body_start:body_start + 350]
+    assert "guard connectedPeripheral?.identifier == peripheral.identifier else" in body, (
+        f"Stale GATT callback is not identity-guarded: {delegate_name}"
+    )
+print("PASS: GATT discovery, notifications, RX/TX, and RSSI callbacks ignore inactive peripherals")
