@@ -261,6 +261,18 @@ struct BMWFRMCaptureComparisonView: View {
             }
             .font(.caption.monospaced())
             .foregroundStyle(.secondary)
+
+            Text(
+                BMWFRM87CaptureComparator.capturedFixtureSelfTest()
+                    ? "Самопроверка сравнения: пройдена"
+                    : "Самопроверка сравнения: ошибка"
+            )
+            .font(.caption)
+            .foregroundStyle(
+                BMWFRM87CaptureComparator.capturedFixtureSelfTest()
+                    ? .green
+                    : .red
+            )
         }
     }
 
