@@ -136,13 +136,16 @@ enum BMWFRM87CaptureComparator {
         baseline: [BMWFRM87CaptureRecord],
         capture: [BMWFRM87CaptureRecord]
     ) -> [BMWFRM87CaptureDelta] {
+        // Full ELM logs can contain several captures of the same status
+        // command. Keep the last valid sample, which is the latest state in
+        // the pasted log, instead of silently comparing against the first.
         let baselineByCommand = Dictionary(
             baseline.map { ($0.command, $0) },
-            uniquingKeysWith: { first, _ in first }
+            uniquingKeysWith: { _, latest in latest }
         )
         let captureByCommand = Dictionary(
             capture.map { ($0.command, $0) },
-            uniquingKeysWith: { first, _ in first }
+            uniquingKeysWith: { _, latest in latest }
         )
 
         let commands = Set(baselineByCommand.keys)
@@ -240,7 +243,30 @@ enum BMWFRM87CaptureComparator {
         ELM TX: 300201
         KWP RX FRAME: \(BMWKWPCodec.hex(capturedFrame))
         """
-        let rawRecords = parse(rawLog)
+        var laterPayload = capturedPayload
+        laterPayload[3 + 0x0D * 3 + 1] = 0x22
+        var laterFrame: [UInt8] = [
+            0x80, 0xF1, 0x72, UInt8(laterPayload.count)
+        ]
+        laterFrame.append(contentsOf: laterPayload)
+        laterFrame.append(BMWKWPCodec.calculateChecksum(laterFrame))
+        let repeatedRawLog = """
+        ELM TX: 300201
+        KWP RX FRAME: \(BMWKWPCodec.hex(capturedFrame))
+        ELM TX: 300201
+        KWP RX FRAME: \(BMWKWPCodec.hex(laterFrame))
+        """
+        let rawRecords = parse(repeatedRawLog)
+        let latestSampleComparison = compare(
+            baseline: rawRecords,
+            capture: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_DIGITAL",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: laterPayload
+                )
+            ]
+        )
 
         var corruptedFrame = capturedFrame
         corruptedFrame[corruptedFrame.count - 1] ^= 0x01
@@ -254,9 +280,12 @@ enum BMWFRM87CaptureComparator {
             && invalid.isEmpty
             && deltas.count == 1
             && deltas[0].changedBytes == ["Байт 3: 00 → 01"]
-            && rawRecords.count == 1
+            && rawRecords.count == 2
             && rawRecords[0].command == "STATUS_LAMPEN_DIGITAL"
             && rawRecords[0].payload == capturedPayload
+            && rawRecords[1].payload == laterPayload
+            && latestSampleComparison.count == 1
+            && latestSampleComparison[0].changedBytes == ["Байт 43: 11 → 22"]
             && parse(invalidRawLog).isEmpty
     }
 
