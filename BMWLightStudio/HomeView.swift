@@ -114,6 +114,16 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
+                            BMWFRMCaptureComparisonView()
+                        } label: {
+                            MenuTile(
+                                title: "Сравнение отчётов FRM",
+                                detail: "Поиск повторяемых RAW-изменений",
+                                symbol: "arrow.left.arrow.right"
+                            )
+                        }
+
+                        NavigationLink {
                             BMWLightPanelView()
                         } label: {
                             MenuTile(
