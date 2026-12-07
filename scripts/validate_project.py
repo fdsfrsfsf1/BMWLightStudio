@@ -696,8 +696,9 @@ for required_capture_behavior in (
     "static func compare(",
     "Payload HEX:",
     "RAW payload не изменился",
-    "Сравнение показывает только различия сырых байтов",
-    "не определяет, какой байт относится к конкретной лампе",
+    "Для 300201 отображаются только изменившиеся индексированные каналы",
+    "Номера каналов не расшифрованы в названия ламп",
+    "Изменено каналов: \\(changes.count)",
 ):
     assert required_capture_behavior in capture_comparison, (
         f"FRM capture comparison is missing safe behavior: {required_capture_behavior}"
