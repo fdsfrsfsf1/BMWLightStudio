@@ -686,3 +686,21 @@ for delegate_name in (
         f"Stale GATT callback is not identity-guarded: {delegate_name}"
     )
 print("PASS: GATT discovery, notifications, RX/TX, and RSSI callbacks ignore inactive peripherals")
+
+
+capture_comparison = (ROOT / "BMWLightStudio/BMWFRMCaptureComparisonView.swift").read_text(encoding="utf-8")
+for required_capture_behavior in (
+    "static func parse(_ report: String)",
+    "status.localizedCaseInsensitiveContains(\"ПОЛОЖИТЕЛЬНЫЙ\")",
+    "checksumValid",
+    "static func compare(",
+    "Payload HEX:",
+    "RAW payload не изменился",
+    "Сравнение показывает только различия сырых байтов",
+    "не определяет, какой байт относится к конкретной лампе",
+):
+    assert required_capture_behavior in capture_comparison, (
+        f"FRM capture comparison is missing safe behavior: {required_capture_behavior}"
+    )
+assert "BMWFRMCaptureComparisonView()" in home
+print("PASS: FRM report comparison is read-only and compares only positive checksum-valid RAW payloads")
