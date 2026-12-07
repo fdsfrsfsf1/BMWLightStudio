@@ -45,6 +45,8 @@ E90 INPA report sample: https://www.e90post.com/beta/attachment.php?attachmentid
 
 The app requests the observed status identifiers `0x02`, `0x14`, and `0x16`. The user's checksum-valid E90 captures show a repeatable structure: `0x02` has one leading byte followed by 32 indexed records containing two raw bytes each (the record at index `0x0D` contains `11 E4`); `0x14` has a five-byte opaque tail; `0x16` has one leading byte followed by 35 indexed records containing one raw byte each. The app now separates and displays these raw record boundaries, but does not assign meanings to the leading byte or record values, map the indices to `LampNrTexte`, or infer lamp state, short-circuit state, or counter values. Complete raw KWP frames and payloads remain available in the diagnostic report.
 
+The latest combined front-and-rear fog-light capture is preserved as an offline raw-byte fixture. In that capture, indexed records `0x17` and `0x18` both contain `D5 83`; earlier front-fog-only captures had both records at `00 00`. This is retained as a candidate correlation only. The fixture verifies exact byte preservation and does not label either record as a rear-fog output.
+
 ### Output control
 
 All output-control commands are disabled. The presence of an FRM hardware number and a positive status response is not enough to prove the actuator command format, the meaning of its arguments, or reliable restoration of the previous state. No lamp activation, OFF command, return-control request, coding, programming, or short-circuit reset is sent by this build.
@@ -110,7 +112,7 @@ When collecting evidence on the reference E90:
 
 For each capture, retain the complete report, not only the payload snippet. The report needs the timestamp, exact request identifier, request and response HEX, full KWP frame, payload, ECU addresses, checksum result, and adapter/transport details. Keep the physical-state label outside the raw HEX so the evidence cannot be confused with ECU-provided data.
 
-To inspect a pair without assigning unverified meanings, open **Сравнение отчётов FRM** and paste the complete baseline report and the matching one-lamp report. The screen compares only positive FRM_87 status responses with a valid KWP checksum and lists changed payload byte offsets by request. It deliberately does not label a changed byte as a lamp state. Repeat the same pair and verify that the changes disappear when the vehicle returns to baseline.
+To inspect a pair without assigning unverified meanings, open **Сравнение отчётов FRM** and paste the two complete captures. The screen accepts either exported app reports or the full diagnostic log containing `ELM TX:` and `KWP RX FRAME:` lines, so raw BLE/ELM logs can be pasted directly. For raw logs it validates the complete KWP frame, checksum, expected ECU addresses, and response identifier before comparing payload bytes. It lists changed payload byte offsets by request and deliberately does not label a changed byte as a lamp state.
 
 Do not pull fuses, disconnect lamps, trigger short-circuit protection, clear counters, reset FRM faults, or run actuator tests to create a difference. Those procedures can change module state and are not needed for the initial read-only correlation.
 
