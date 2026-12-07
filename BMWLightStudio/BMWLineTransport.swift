@@ -359,6 +359,31 @@ enum BMWFRM87RawStatusDecoder {
             0x70, 0x14, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00
         ]
 
+        // Exact raw values from the user's latest checksum-valid capture:
+        // front and rear fog lights enabled together. This fixture verifies
+        // byte preservation only; indexes 0x17/0x18 are not semantically
+        // named as rear-fog outputs by this test.
+        var frontAndRearFogPayload: [UInt8] = [0x70, 0x02, 0x01]
+        let capturedFogRecords: [UInt8: [UInt8]] = [
+            0x04: [0xD9, 0x8C],
+            0x05: [0xD9, 0x8C],
+            0x06: [0xD9, 0x8C],
+            0x07: [0xD6, 0x94],
+            0x0D: [0x11, 0xE4],
+            0x11: [0x9F, 0x99],
+            0x12: [0x9F, 0x99],
+            0x13: [0x83, 0x56],
+            0x14: [0x83, 0x56],
+            0x15: [0xD5, 0xFC],
+            0x17: [0xD5, 0x83],
+            0x18: [0xD5, 0x83],
+            0x1D: [0xF4, 0x24]
+        ]
+        for index in UInt8(0)...UInt8(31) {
+            frontAndRearFogPayload.append(index)
+            frontAndRearFogPayload.append(contentsOf: capturedFogRecords[index] ?? [0x00, 0x00])
+        }
+
         guard let digital = decode(payload: digitalPayload, localIdentifier: 0x02),
               digital.indexedRecords.count == 32,
               digital.indexedRecords.first?.recordIndex == 0x00,
@@ -369,7 +394,12 @@ enum BMWFRM87RawStatusDecoder {
               counters.indexedRecords.last?.recordIndex == 0x22,
               let shortCircuit = decode(payload: shortCircuitPayload, localIdentifier: 0x14),
               shortCircuit.indexedRecords.isEmpty,
-              shortCircuit.opaqueBytes == [0x00, 0x00, 0x00, 0x00, 0x00] else {
+              shortCircuit.opaqueBytes == [0x00, 0x00, 0x00, 0x00, 0x00],
+              let fogCapture = decode(payload: frontAndRearFogPayload, localIdentifier: 0x02),
+              fogCapture.indexedRecords.count == 32,
+              fogCapture.indexedRecords.first(where: { $0.recordIndex == 0x17 })?.bytes == [0xD5, 0x83],
+              fogCapture.indexedRecords.first(where: { $0.recordIndex == 0x18 })?.bytes == [0xD5, 0x83],
+              fogCapture.indexedRecords.first(where: { $0.recordIndex == 0x0D })?.bytes == [0x11, 0xE4] else {
             return false
         }
 
