@@ -110,6 +110,8 @@ When collecting evidence on the reference E90:
 
 For each capture, retain the complete report, not only the payload snippet. The report needs the timestamp, exact request identifier, request and response HEX, full KWP frame, payload, ECU addresses, checksum result, and adapter/transport details. Keep the physical-state label outside the raw HEX so the evidence cannot be confused with ECU-provided data.
 
+To inspect a pair without assigning unverified meanings, open **Сравнение отчётов FRM** and paste the complete baseline report and the matching one-lamp report. The screen compares only positive FRM_87 status responses with a valid KWP checksum and lists changed payload byte offsets by request. It deliberately does not label a changed byte as a lamp state. Repeat the same pair and verify that the changes disappear when the vehicle returns to baseline.
+
 Do not pull fuses, disconnect lamps, trigger short-circuit protection, clear counters, reset FRM faults, or run actuator tests to create a difference. Those procedures can change module state and are not needed for the initial read-only correlation.
 
 A capture set is considered sufficient for a lamp mapping only after repeated ON/OFF comparisons isolate the same record or records without unexplained changes elsewhere. Until then, the app must continue to show raw values as unknown and keep all output controls disabled.

@@ -2033,27 +2033,27 @@ extension BluetoothManager: CBCentralManagerDelegate {
             log("Bluetooth включён")
 
         case .poweredOff:
-            stateText = "Bluetooth выключен"
+            resetTransportState(message: "Bluetooth выключен")
             log("Bluetooth выключен")
 
         case .unauthorized:
-            stateText = "Нет разрешения Bluetooth"
+            resetTransportState(message: "Нет разрешения Bluetooth")
             log("Нет разрешения на использование Bluetooth")
 
         case .unsupported:
-            stateText = "Bluetooth недоступен"
+            resetTransportState(message: "Bluetooth недоступен")
             log("Устройство не поддерживает Bluetooth")
 
         case .resetting:
-            stateText = "Перезапуск Bluetooth…"
+            resetTransportState(message: "Перезапуск Bluetooth…")
             log("Bluetooth перезапускается")
 
         case .unknown:
-            stateText = "Состояние неизвестно"
+            resetTransportState(message: "Состояние Bluetooth неизвестно")
             log("Неизвестное состояние Bluetooth")
 
         @unknown default:
-            stateText = "Неизвестное состояние"
+            resetTransportState(message: "Неизвестное состояние Bluetooth")
             log("Неизвестное состояние Bluetooth")
         }
     }
