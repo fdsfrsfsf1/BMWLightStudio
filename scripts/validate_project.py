@@ -715,6 +715,8 @@ assert "frame.source == 0x72" in capture_comparison
 assert "rawRecords[0].payload == capturedPayload" in capture_comparison
 assert "uniquingKeysWith: { _, latest in latest }" in capture_comparison
 assert "latestSampleComparison[0].changedBytes == [\"Канал 0D: 11E4 → 1122\"]" in capture_comparison
+assert "malformedIndexComparison[0].changedBytes == [\"Байт 42: 0D → 0C\"]" in capture_comparison
+assert "malformedIndexedPayload[3 + 0x0D * 3] = 0x0C" in capture_comparison
 assert "compareDigitalChannels(" in capture_comparison
 assert "Канал %02X: %04X → %04X" in capture_comparison
 assert "no lamp names or" in capture_comparison
