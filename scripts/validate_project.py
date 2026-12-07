@@ -633,3 +633,56 @@ for stale_claim in (
     )
 assert "BMWDiagnosticTransportView(manager: bluetooth)" in home
 print("PASS: transport screen uses current adapter, ECU, GATT, and FRM evidence")
+
+
+# BLE lifecycle regression checks: stale callbacks must not erase a newer
+# connection, and every failed/disconnected path must clear transport readiness.
+connecting_id = bluetooth.index("private var connectingPeripheralID: UUID?")
+connect_method = bluetooth[bluetooth.index("func connectFirstVLinker()"):bluetooth.index("func disconnect()")]
+assert "connectingPeripheralID = match.identifier" in connect_method
+connect_callback = bluetooth[bluetooth.index("didConnect peripheral: CBPeripheral"):bluetooth.index("didFailToConnect peripheral: CBPeripheral")]
+assert "guard connectingPeripheralID == peripheral.identifier else" in connect_callback
+assert connect_callback.index("guard connectingPeripheralID") < connect_callback.index("connectedPeripheral = peripheral")
+fail_callback = bluetooth[bluetooth.index("didFailToConnect peripheral: CBPeripheral"):bluetooth.index("didDisconnectPeripheral peripheral: CBPeripheral")]
+assert "guard connectingPeripheralID == peripheral.identifier else" in fail_callback
+assert "resetTransportState(message:" in fail_callback
+disconnect_callback = bluetooth[bluetooth.index("didDisconnectPeripheral peripheral: CBPeripheral"):bluetooth.index("// MARK: - CBPeripheralDelegate")]
+assert "guard connectedPeripheral?.identifier == peripheral.identifier" in disconnect_callback
+assert "resetTransportState(message:" in disconnect_callback
+reset_start = bluetooth.index("private func resetTransportState(message: String)")
+reset_end = bluetooth.index("// MARK: - CBPeripheralDelegate", reset_start)
+reset_helper = bluetooth[reset_start:reset_end]
+for cleared_state in (
+    "isConnected = false",
+    "obdReady = false",
+    "bmwGT1ProfileReady = false",
+    "bmwProtocolInitialized = false",
+    "selectedProfile = nil",
+    "connectedPeripheral = nil",
+    "obdWriteCharacteristic = nil",
+    "obdNotifyCharacteristic = nil",
+    "bmwNativeCharacteristic = nil",
+    "responseBuffer = \"\"",
+):
+    assert cleared_state in reset_helper, f"Disconnect cleanup omits {cleared_state}"
+assert "Отменено ожидающее BLE-подключение" in bluetooth
+assert '@State private var response = ""' in (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
+assert "Вставь HEX-ответ диагностического адаптера" in (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8")
+print("PASS: BLE pending/connected callbacks are identity-guarded and transport state is reset")
+print("PASS: manual analyzer starts empty and never preloads synthetic adapter responses")
+
+for delegate_name in (
+    "didDiscoverServices error:",
+    "didDiscoverCharacteristicsFor service:",
+    "didUpdateNotificationStateFor characteristic:",
+    "didUpdateValueFor characteristic:",
+    "didWriteValueFor characteristic:",
+    "didReadRSSI RSSI:",
+):
+    delegate_start = bluetooth.index(delegate_name)
+    body_start = bluetooth.index("{", delegate_start)
+    body = bluetooth[body_start:body_start + 350]
+    assert "guard connectedPeripheral?.identifier == peripheral.identifier else" in body, (
+        f"Stale GATT callback is not identity-guarded: {delegate_name}"
+    )
+print("PASS: GATT discovery, notifications, RX/TX, and RSSI callbacks ignore inactive peripherals")

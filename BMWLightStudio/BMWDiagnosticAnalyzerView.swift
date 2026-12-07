@@ -5,10 +5,7 @@ struct BMWDiagnosticAnalyzerView: View {
 
     @ObservedObject var manager: BluetoothManager
 
-    @State private var response = """
-    86F11841008018001179
-    86F1124100BF9FA89161
-    """
+    @State private var response = ""
 
     private var analyses: [BMWDiagnosticAnalysis] {
         response
@@ -249,15 +246,25 @@ struct BMWDiagnosticAnalyzerView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("РУЧНОЙ АНАЛИЗ")
 
-            TextEditor(text: $response)
-                .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 130)
-                .padding(8)
-                .scrollContentBackground(.hidden)
-                .background(
-                    Color.white.opacity(0.06),
-                    in: RoundedRectangle(cornerRadius: 14)
-                )
+            ZStack(alignment: .topLeading) {
+                if response.isEmpty {
+                    Text("Вставь HEX-ответ диагностического адаптера")
+                        .font(.system(.body, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 16)
+                }
+
+                TextEditor(text: $response)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minHeight: 130)
+                    .padding(8)
+                    .scrollContentBackground(.hidden)
+            }
+            .background(
+                Color.white.opacity(0.06),
+                in: RoundedRectangle(cornerRadius: 14)
+            )
 
             HStack {
                 Button("Очистить") {
