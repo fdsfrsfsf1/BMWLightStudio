@@ -128,6 +128,40 @@ enum BMWFRM87CaptureComparator {
         }
     }
 
+    static func capturedFixtureSelfTest() -> Bool {
+        let baselineReport = """
+        STATUS_FIXTURE
+        Статус: ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ
+        Checksum: OK
+        Payload HEX: 70 02 01 00
+        """
+
+        let changedReport = """
+        STATUS_FIXTURE
+        Статус: ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ
+        Checksum: OK
+        Payload HEX: 70 02 01 01
+        """
+
+        let invalidReport = """
+        STATUS_INVALID
+        Статус: ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ
+        Checksum: не подтверждена
+        Payload HEX: 70 02 01 FF
+        """
+
+        let baseline = parse(baselineReport)
+        let changed = parse(changedReport)
+        let invalid = parse(invalidReport)
+        let deltas = compare(baseline: baseline, capture: changed)
+
+        return baseline.count == 1
+            && changed.count == 1
+            && invalid.isEmpty
+            && deltas.count == 1
+            && deltas[0].changedBytes == ["Байт 3: 00 → 01"]
+    }
+
     private static func parseHexBytes(_ input: String) -> [UInt8] {
         let tokens = input.split(whereSeparator: { $0.isWhitespace })
         guard !tokens.isEmpty else { return [] }
