@@ -345,6 +345,7 @@ final class BluetoothManager: NSObject, ObservableObject {
 
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var connectedPeripheral: CBPeripheral?
+    private var connectingPeripheralID: UUID?
 
     private var obdWriteCharacteristic: CBCharacteristic?
     private var obdNotifyCharacteristic: CBCharacteristic?
@@ -1393,13 +1394,20 @@ final class BluetoothManager: NSObject, ObservableObject {
         testTask?.cancel()
         testTask = nil
 
-        guard let peripheral = connectedPeripheral else {
-            log("Отключение: активного соединения нет")
+        if let peripheral = connectedPeripheral {
+            log("Запрошено отключение BLE")
+            central.cancelPeripheralConnection(peripheral)
             return
         }
 
-        log("Запрошено отключение BLE")
-        central.cancelPeripheralConnection(peripheral)
+        if let pendingID = connectingPeripheralID,
+           let peripheral = peripherals[pendingID] {
+            log("Отменено ожидающее BLE-подключение")
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
+
+        log("Отключение: активного или ожидающего соединения нет")
     }
 
     // MARK: - Generic ELM command
@@ -2075,6 +2083,13 @@ extension BluetoothManager: CBCentralManagerDelegate {
         _ central: CBCentralManager,
         didConnect peripheral: CBPeripheral
     ) {
+        guard connectingPeripheralID == peripheral.identifier else {
+            log("Игнорирован устаревший BLE callback подключения")
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
+
+        connectingPeripheralID = nil
         isConnected = true
         connectedPeripheral = peripheral
 
@@ -2102,13 +2117,14 @@ extension BluetoothManager: CBCentralManagerDelegate {
         didFailToConnect peripheral: CBPeripheral,
         error: Error?
     ) {
-        isConnected = false
-        connectedPeripheral = nil
-        obdReady = false
+        guard connectingPeripheralID == peripheral.identifier else {
+            log("Игнорирован устаревший BLE callback ошибки подключения")
+            return
+        }
 
+        connectingPeripheralID = nil
         let reason = error?.localizedDescription ?? "неизвестно"
-
-        stateText = "Ошибка подключения: \(reason)"
+        resetTransportState(message: "Ошибка подключения: \(reason)")
         log("ОШИБКА ПОДКЛЮЧЕНИЯ: \(reason)")
     }
 
@@ -2117,32 +2133,45 @@ extension BluetoothManager: CBCentralManagerDelegate {
         didDisconnectPeripheral peripheral: CBPeripheral,
         error: Error?
     ) {
-        testTask?.cancel()
-        testTask = nil
+        guard connectedPeripheral?.identifier == peripheral.identifier
+                || connectingPeripheralID == peripheral.identifier else {
+            log("Игнорирован устаревший BLE callback отключения")
+            return
+        }
 
-        isConnected = false
-        obdReady = false
-        obdTestRunning = false
-
-        bmwGT1ProfileReady = false
-        bmwProtocolInitialized = false
-
-        connectedPeripheral = nil
-
-        obdWriteCharacteristic = nil
-        obdNotifyCharacteristic = nil
-        bmwNativeCharacteristic = nil
-
-        responseBuffer = ""
-        gattDetails.removeAll()
-
-        stateText = "Соединение разорвано"
+        connectingPeripheralID = nil
+        let reason = error.map { "Соединение разорвано: \($0.localizedDescription)" }
+            ?? "Соединение разорвано"
+        resetTransportState(message: reason)
 
         if let error {
             log("BLE ОТКЛЮЧЁН С ОШИБКОЙ: \(error.localizedDescription)")
         } else {
             log("BLE СОЕДИНЕНИЕ ЗАКРЫТО")
         }
+    }
+
+    private func resetTransportState(message: String) {
+        testTask?.cancel()
+        testTask = nil
+
+        isConnected = false
+        obdReady = false
+        obdTestRunning = false
+        bmwGT1ProfileReady = false
+        bmwProtocolInitialized = false
+        selectedProfile = nil
+        lastBMWResponse = nil
+
+        connectedPeripheral = nil
+        connectingPeripheralID = nil
+        obdWriteCharacteristic = nil
+        obdNotifyCharacteristic = nil
+        bmwNativeCharacteristic = nil
+
+        responseBuffer = ""
+        gattDetails = [message]
+        stateText = message
     }
 }
 
