@@ -704,3 +704,7 @@ for required_capture_behavior in (
     )
 assert "BMWFRMCaptureComparisonView()" in home
 print("PASS: FRM report comparison is read-only and compares only positive checksum-valid RAW payloads")
+assert "static func capturedFixtureSelfTest() -> Bool" in capture_comparison
+assert 'deltas[0].changedBytes == ["Байт 3: 00 → 01"]' in capture_comparison
+assert "invalid.isEmpty" in capture_comparison
+print("PASS: FRM capture comparator fixture detects one changed byte and rejects unverified checksum")
