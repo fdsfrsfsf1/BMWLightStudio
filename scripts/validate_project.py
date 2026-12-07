@@ -707,7 +707,13 @@ print("PASS: FRM report comparison is read-only and compares only positive check
 assert "static func capturedFixtureSelfTest() -> Bool" in capture_comparison
 assert 'deltas[0].changedBytes == ["Байт 3: 00 → 01"]' in capture_comparison
 assert "invalid.isEmpty" in capture_comparison
-print("PASS: FRM capture comparator fixture detects one changed byte and rejects unverified checksum")
+assert "private static func parseRawKWPLog(_ report: String)" in capture_comparison
+assert "BMWKWPCodec.parseFrame(bytes)" in capture_comparison
+assert "frame.target == 0xF1" in capture_comparison
+assert "frame.source == 0x72" in capture_comparison
+assert "rawRecords[0].payload == capturedPayload" in capture_comparison
+assert "parse(invalidRawLog).isEmpty" in capture_comparison
+print("PASS: FRM comparator imports full raw ELM/KWP logs, validates ECU addresses/checksum, and rejects corrupted frames")
 
 bluetooth_state_handler = bluetooth[bluetooth.index("func centralManagerDidUpdateState"):bluetooth.index("func centralManager(")]
 for unavailable_state in (".poweredOff:", ".unauthorized:", ".unsupported:", ".resetting:", ".unknown:", "@unknown default:"):
