@@ -19,6 +19,13 @@ struct BMWFRM87CaptureDelta: Identifiable {
 enum BMWFRM87CaptureComparator {
 
     static func parse(_ report: String) -> [BMWFRM87CaptureRecord] {
+        // Accept both the app's exported report format and the full diagnostic
+        // log pasted directly from the BLE/ELM session. Raw KWP frames are
+        // trusted only after the shared codec validates length and checksum.
+        if report.contains("KWP RX FRAME:") {
+            return parseRawKWPLog(report)
+        }
+
         var records: [BMWFRM87CaptureRecord] = []
         var command: String?
         var status = ""
@@ -63,6 +70,65 @@ enum BMWFRM87CaptureComparator {
         }
 
         appendCurrent()
+        return records
+    }
+
+    private static func parseRawKWPLog(_ report: String) -> [BMWFRM87CaptureRecord] {
+        var records: [BMWFRM87CaptureRecord] = []
+        var pendingIdentifier: UInt8?
+
+        let commandNames: [UInt8: String] = [
+            0x02: "STATUS_LAMPEN_DIGITAL",
+            0x14: "STATUS_LAMPEN_KURZSCHLUSS",
+            0x16: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER"
+        ]
+
+        for rawLine in report.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if line.hasPrefix("ELM TX:") {
+                let request = String(line.dropFirst("ELM TX:".count))
+                    .filter { !$0.isWhitespace }
+                    .uppercased()
+                guard request.count == 6,
+                      request.hasPrefix("30"),
+                      request.hasSuffix("01"),
+                      let identifier = UInt8(request.dropFirst(2).dropLast(2), radix: 16),
+                      commandNames[identifier] != nil else {
+                    pendingIdentifier = nil
+                    continue
+                }
+                pendingIdentifier = identifier
+            } else if line.hasPrefix("KWP RX FRAME:") {
+                guard let identifier = pendingIdentifier,
+                      let expectedName = commandNames[identifier] else {
+                    pendingIdentifier = nil
+                    continue
+                }
+
+                let hex = String(line.dropFirst("KWP RX FRAME:".count))
+                let bytes = parseHexBytes(hex)
+                guard let frame = try? BMWKWPCodec.parseFrame(bytes),
+                      frame.target == 0xF1,
+                      frame.source == 0x72,
+                      frame.payload.count >= 2,
+                      frame.payload[0] == 0x70,
+                      frame.payload[1] == identifier else {
+                    pendingIdentifier = nil
+                    continue
+                }
+
+                records.append(
+                    BMWFRM87CaptureRecord(
+                        command: expectedName,
+                        status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ · KWP CHECKSUM OK",
+                        payload: frame.payload
+                    )
+                )
+                pendingIdentifier = nil
+            }
+        }
+
         return records
     }
 
@@ -155,11 +221,43 @@ enum BMWFRM87CaptureComparator {
         let invalid = parse(invalidReport)
         let deltas = compare(baseline: baseline, capture: changed)
 
+        var capturedPayload: [UInt8] = [0x70, 0x02, 0x01]
+        let capturedValues: [UInt8: [UInt8]] = [
+            0x0D: [0x11, 0xE4],
+            0x17: [0xD5, 0x83],
+            0x18: [0xD5, 0x83]
+        ]
+        for index in UInt8(0)...UInt8(31) {
+            capturedPayload.append(index)
+            capturedPayload.append(contentsOf: capturedValues[index] ?? [0x00, 0x00])
+        }
+        var capturedFrame: [UInt8] = [
+            0x80, 0xF1, 0x72, UInt8(capturedPayload.count)
+        ]
+        capturedFrame.append(contentsOf: capturedPayload)
+        capturedFrame.append(BMWKWPCodec.calculateChecksum(capturedFrame))
+        let rawLog = """
+        ELM TX: 300201
+        KWP RX FRAME: \(BMWKWPCodec.hex(capturedFrame))
+        """
+        let rawRecords = parse(rawLog)
+
+        var corruptedFrame = capturedFrame
+        corruptedFrame[corruptedFrame.count - 1] ^= 0x01
+        let invalidRawLog = """
+        ELM TX: 300201
+        KWP RX FRAME: \(BMWKWPCodec.hex(corruptedFrame))
+        """
+
         return baseline.count == 1
             && changed.count == 1
             && invalid.isEmpty
             && deltas.count == 1
             && deltas[0].changedBytes == ["Байт 3: 00 → 01"]
+            && rawRecords.count == 1
+            && rawRecords[0].command == "STATUS_LAMPEN_DIGITAL"
+            && rawRecords[0].payload == capturedPayload
+            && parse(invalidRawLog).isEmpty
     }
 
     private static func parseHexBytes(_ input: String) -> [UInt8] {
@@ -250,7 +348,7 @@ struct BMWFRMCaptureComparisonView: View {
             Text("Сравнение диагностических отчётов")
                 .font(.title2.bold())
 
-            Text("Вставь два полных отчёта, созданных приложением в одинаковых условиях.")
+            Text("Можно вставить экспортированный отчёт приложения или полный журнал с ELM TX и KWP RX FRAME.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
