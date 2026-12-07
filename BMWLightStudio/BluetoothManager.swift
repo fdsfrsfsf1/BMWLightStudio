@@ -1377,6 +1377,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         stateText = "Подключение…"
+        connectingPeripheralID = match.identifier
         log("Подключение к \(match.name ?? "vLinker")")
 
         central.stopScan()
