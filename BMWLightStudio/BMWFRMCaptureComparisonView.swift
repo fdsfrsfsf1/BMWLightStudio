@@ -320,6 +320,25 @@ enum BMWFRM87CaptureComparator {
             capture: rawRecords
         )
 
+        var malformedIndexedPayload = capturedPayload
+        malformedIndexedPayload[3 + 0x0D * 3] = 0x0C
+        let malformedIndexComparison = compare(
+            baseline: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_DIGITAL",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: capturedPayload
+                )
+            ],
+            capture: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_DIGITAL",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: malformedIndexedPayload
+                )
+            ]
+        )
+
         var corruptedFrame = capturedFrame
         corruptedFrame[corruptedFrame.count - 1] ^= 0x01
         let invalidRawLog = """
@@ -338,6 +357,8 @@ enum BMWFRM87CaptureComparator {
             && rawRecords[1].payload == laterPayload
             && latestSampleComparison.count == 1
             && latestSampleComparison[0].changedBytes == ["Канал 0D: 11E4 → 1122"]
+            && malformedIndexComparison.count == 1
+            && malformedIndexComparison[0].changedBytes == ["Байт 42: 0D → 0C"]
             && parse(invalidRawLog).isEmpty
     }
 
