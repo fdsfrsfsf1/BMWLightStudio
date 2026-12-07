@@ -713,7 +713,10 @@ assert "frame.target == 0xF1" in capture_comparison
 assert "frame.source == 0x72" in capture_comparison
 assert "rawRecords[0].payload == capturedPayload" in capture_comparison
 assert "uniquingKeysWith: { _, latest in latest }" in capture_comparison
-assert "latestSampleComparison[0].changedBytes == [\"Байт 43: 11 → 22\"]" in capture_comparison
+assert "latestSampleComparison[0].changedBytes == [\"Канал 0D: 11E4 → 1122\"]" in capture_comparison
+assert "compareDigitalChannels(" in capture_comparison
+assert "Канал %02X: %04X → %04X" in capture_comparison
+assert "no lamp names or" in capture_comparison
 assert "rawRecords.count == 2" in capture_comparison
 assert "parse(invalidRawLog).isEmpty" in capture_comparison
 print("PASS: FRM comparator imports raw ELM/KWP logs, validates ECU addresses/checksum, rejects corruption, and uses the latest repeated sample")
