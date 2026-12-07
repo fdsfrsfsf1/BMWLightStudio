@@ -721,3 +721,9 @@ for unavailable_state in (".poweredOff:", ".unauthorized:", ".unsupported:", ".r
         f"Bluetooth unavailable state does not reset stale transport state: {unavailable_state}"
     )
 print("PASS: Bluetooth radio/permission/reset states clear stale adapter readiness")
+
+project_file = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+assert "BMWFRMCaptureComparisonView.swift" in project_file
+assert "A1000000000000000000001A" in project_file
+assert "A2000000000000000000001A" in project_file
+print("PASS: FRM capture comparison source is registered in the Xcode app target")
