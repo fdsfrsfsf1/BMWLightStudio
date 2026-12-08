@@ -10,11 +10,11 @@ on:
 # Keep only the newest source revision queued for an unsigned IPA build.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
