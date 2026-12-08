@@ -1,0 +1,41 @@
+workflows:
+  bmw-light-studio-unsigned:
+    name: BMW Light Studio - unsigned iOS IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Check Xcode project and shared scheme
+        script: |
+          test -d "$CM_BUILD_DIR/BMWLightStudio.xcodeproj"
+          test -f "$CM_BUILD_DIR/BMWLightStudio.xcodeproj/xcshareddata/xcschemes/BMWLightStudio.xcscheme"
+          xcodebuild -list -project "$CM_BUILD_DIR/BMWLightStudio.xcodeproj"
+      - name: Build unsigned iOS app
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project "$CM_BUILD_DIR/BMWLightStudio.xcodeproj" \
+            -scheme BMWLightStudio \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee /tmp/xcodebuild_logs/build.log
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          APP_PATH="$CM_BUILD_DIR/build/Build/Products/Release-iphoneos/BMWLightStudio.app"
+          test -d "$APP_PATH"
+          mkdir -p "$CM_BUILD_DIR/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/Payload/BMWLightStudio.app"
+          cd "$CM_BUILD_DIR"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload BMWLightStudio-unsigned.ipa
+          test -s BMWLightStudio-unsigned.ipa
+    artifacts:
+      - BMWLightStudio-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.app
