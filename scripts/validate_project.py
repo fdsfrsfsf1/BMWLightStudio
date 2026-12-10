@@ -720,6 +720,10 @@ for required_live_capture in (
     assert required_live_capture in capture_comparison, (
         f"FRM comparison is missing live capture behavior: {required_live_capture}"
     )
+assert capture_comparison.count(
+    ".disabled(!manager.isConnected || manager.obdTestRunning || !hasLiveFRMStatus)"
+) == 2, "Both baseline and changed-state capture buttons must require fresh positive FRM status"
+print("PASS: both FRM snapshot buttons require a live positive status response")
 print("PASS: FRM report comparison is read-only and compares only positive checksum-valid RAW payloads")
 assert "static func capturedFixtureSelfTest() -> Bool" in capture_comparison
 assert 'deltas[0].changedBytes == ["Байт 3: 00 → 01"]' in capture_comparison
