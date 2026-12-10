@@ -345,7 +345,7 @@ element_cases = re.findall(r"^    case ([A-Za-z0-9_]+)$", element_block.group(0)
 assert len(element_cases) == 21, f"Expected 21 virtual light elements, found {len(element_cases)}"
 assert len(element_cases) == len(set(element_cases)), "Virtual light element IDs must be unique"
 assert "BMWLightPanelView()" in home
-assert "21 элемент · офлайн-режим" in home
+assert "21 элемент · без команд автомобилю" in home
 panel = (ROOT / "BMWLightStudio/BMWLightPanelView.swift").read_text(encoding="utf-8")
 assert "switch element" in panel
 assert ".licensePlateLight" in panel
