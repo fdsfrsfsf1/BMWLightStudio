@@ -14,6 +14,7 @@ iOS companion app for BMW E-series lighting diagnostics, currently configured ar
 - All lamp output activation is hard-disabled. No actuator command is sent until the status record layouts and safe output/restore sequence are verified on the vehicle.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
 - A dedicated response analyzer is reachable from the home screen and displays normalized live ECU identification and FRM_87 status responses, alongside manual HEX-frame analysis.
+- FRM capture comparison can take the before/after snapshots directly from the connected diagnostic session after a positive FRM_87 status response; it still compares only checksum-valid raw data and does not invent lamp names for unknown channels.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
 - The FRM_87 diagnostics screen lists all 21 front/rear lighting functions and displays `LampNrTexte` IDs as reference labels only. They are not verified live status indexes. Output tests and permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 10 rear functions.
