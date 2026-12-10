@@ -712,7 +712,12 @@ assert "BMWFRMCaptureComparisonView(manager: bluetooth)" in home
 for required_live_capture in (
     "@ObservedObject var manager: BluetoothManager",
     "private var hasLiveFRMStatus: Bool",
-    "$0.command.hasPrefix(\"STATUS_\") && $0.status == .positive",
+    "$0.command.hasPrefix(\"STATUS_\") &&",
+    "$0.status == .positive",
+    "$0.checksumValid",
+    "$0.targetAddress == 0xF1",
+    "$0.sourceAddress == 0x72",
+    "!$0.payloadHex.isEmpty",
     "baselineReport = manager.fullDiagnosticReport",
     "captureReport = manager.fullDiagnosticReport",
     ".disabled(!manager.isConnected || manager.obdTestRunning || !hasLiveFRMStatus)",
