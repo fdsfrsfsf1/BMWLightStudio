@@ -708,7 +708,16 @@ for required_capture_behavior in (
     assert required_capture_behavior in capture_comparison, (
         f"FRM capture comparison is missing safe behavior: {required_capture_behavior}"
     )
-assert "BMWFRMCaptureComparisonView()" in home
+assert "BMWFRMCaptureComparisonView(manager: bluetooth)" in home
+for required_live_capture in (
+    "@ObservedObject var manager: BluetoothManager",
+    "baselineReport = manager.fullDiagnosticReport",
+    "captureReport = manager.fullDiagnosticReport",
+    ".disabled(!manager.isConnected || manager.obdTestRunning)",
+):
+    assert required_live_capture in capture_comparison, (
+        f"FRM comparison is missing live capture behavior: {required_live_capture}"
+    )
 print("PASS: FRM report comparison is read-only and compares only positive checksum-valid RAW payloads")
 assert "static func capturedFixtureSelfTest() -> Bool" in capture_comparison
 assert 'deltas[0].changedBytes == ["Байт 3: 00 → 01"]' in capture_comparison
