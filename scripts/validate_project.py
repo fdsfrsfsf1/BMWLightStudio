@@ -711,9 +711,11 @@ for required_capture_behavior in (
 assert "BMWFRMCaptureComparisonView(manager: bluetooth)" in home
 for required_live_capture in (
     "@ObservedObject var manager: BluetoothManager",
+    "private var hasLiveFRMStatus: Bool",
+    "$0.command.hasPrefix(\"STATUS_\") && $0.status == .positive",
     "baselineReport = manager.fullDiagnosticReport",
     "captureReport = manager.fullDiagnosticReport",
-    ".disabled(!manager.isConnected || manager.obdTestRunning)",
+    ".disabled(!manager.isConnected || manager.obdTestRunning || !hasLiveFRMStatus)",
 ):
     assert required_live_capture in capture_comparison, (
         f"FRM comparison is missing live capture behavior: {required_live_capture}"
