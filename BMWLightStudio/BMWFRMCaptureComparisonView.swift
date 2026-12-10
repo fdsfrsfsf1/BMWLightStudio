@@ -380,6 +380,7 @@ enum BMWFRM87CaptureComparator {
 
 struct BMWFRMCaptureComparisonView: View {
 
+    @ObservedObject var manager: BluetoothManager
     @State private var baselineReport = ""
     @State private var captureReport = ""
     @State private var comparison: [BMWFRM87CaptureDelta] = []
@@ -404,11 +405,35 @@ struct BMWFRMCaptureComparisonView: View {
                     text: $baselineReport
                 )
 
+                Button {
+                    baselineReport = manager.fullDiagnosticReport
+                    hasCompared = false
+                } label: {
+                    Label("Снять исходный отчёт из текущей сессии", systemImage: "camera")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!manager.isConnected || manager.obdTestRunning)
+
                 reportInput(
                     title: "СОСТОЯНИЕ С ВКЛЮЧЁННОЙ ЛАМПОЙ",
                     subtitle: "Отчёт после включения одной лампы штатным переключателем",
                     text: $captureReport
                 )
+
+                Button {
+                    captureReport = manager.fullDiagnosticReport
+                    hasCompared = false
+                } label: {
+                    Label("Снять отчёт после включения лампы", systemImage: "camera")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!manager.isConnected || manager.obdTestRunning)
+
+                Text("Перед каждым снимком сначала запусти «Настроить BMW GT1» на главном экране. Между снимками включай или выключай только одну лампу штатным переключателем.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
                 Button {
                     comparison = BMWFRM87CaptureComparator.compare(
