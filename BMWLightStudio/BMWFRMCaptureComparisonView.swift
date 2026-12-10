@@ -435,7 +435,7 @@ struct BMWFRMCaptureComparisonView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .disabled(!manager.isConnected || manager.obdTestRunning)
+                .disabled(!manager.isConnected || manager.obdTestRunning || !hasLiveFRMStatus)
 
                 Text("Перед каждым снимком сначала запусти «Настроить BMW GT1» на главном экране. Между снимками включай или выключай только одну лампу штатным переключателем.")
                     .font(.caption)
