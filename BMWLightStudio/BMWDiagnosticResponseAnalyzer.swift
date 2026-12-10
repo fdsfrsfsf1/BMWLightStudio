@@ -7,6 +7,7 @@ enum BMWDiagnosticResponseType: String {
     case adapterMessage = "СООБЩЕНИЕ АДАПТЕРА"
     case obd = "OBD-II"
     case kwpFrame = "KWP-КАДР"
+    case identification = "ИДЕНТИФИКАЦИЯ ECU"
     case negative = "ОТРИЦАТЕЛЬНЫЙ ОТВЕТ"
     case checksumError = "ОШИБКА CHECKSUM"
     case unknown = "НЕ РАСПОЗНАНО"
@@ -81,6 +82,31 @@ enum BMWDiagnosticResponseAnalyzer {
                     input,
                     BMWKWPCodec.hex(frame.raw),
                     "Получен положительный ответ стандартного OBD Mode 01. Это подтверждает диагностический обмен, но не идентифицирует FRM."
+                )
+            }
+
+            let identificationOptions: [UInt8] = [0x80, 0x87, 0x89, 0x91]
+            if let identification = identificationOptions.compactMap({
+                BMWECUIdentificationPayload.parse(payload: payload, option: $0)
+            }).first {
+                let decodedValue: String
+                switch identification.option {
+                case 0x80:
+                    decodedValue = identification.leadingBMWPartNumberCandidate ?? identification.hex
+                case 0x87:
+                    decodedValue = identification.decodedECUHardwareNumber ?? identification.hex
+                case 0x89:
+                    decodedValue = identification.decodedSupplierSerial ?? identification.hex
+                case 0x91:
+                    decodedValue = identification.decodedBMWManufacturerPartNumber ?? identification.hex
+                default:
+                    decodedValue = identification.hex
+                }
+                return result(
+                    .identification,
+                    input,
+                    BMWKWPCodec.hex(frame.raw),
+                    "\(identification.title): \(decodedValue). Ответ прошёл проверку KWP, но принадлежность FRM определяется отдельно по адресу ECU."
                 )
             }
 
