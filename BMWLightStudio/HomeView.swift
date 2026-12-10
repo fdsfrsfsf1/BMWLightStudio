@@ -127,8 +127,8 @@ struct HomeView: View {
                             BMWLightPanelView()
                         } label: {
                             MenuTile(
-                                title: "Виртуальная панель",
-                                detail: "21 элемент · офлайн-режим",
+                                title: "Симулятор световых функций",
+                                detail: "21 элемент · без команд автомобилю",
                                 symbol: "lightbulb"
                             )
                         }
