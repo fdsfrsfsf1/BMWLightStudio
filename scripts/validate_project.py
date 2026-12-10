@@ -182,17 +182,22 @@ assert "Output testing is limited to the documented" not in (ROOT / "README.md")
 assert "uses mapped IDs only inside" not in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "These IDs are display/reference data only in this build. They are not sent to the vehicle." in (ROOT / "README.md").read_text(encoding="utf-8")
 assert "BMWKWPCodec.parseFrame(frame)" in transport
-formatter = (ROOT / "BMWLightStudio/BMWDiagnosticLogFormatter.swift").read_text(encoding="utf-8")
-assert "BMWKWPCodec.parseFrame(bytes)" in formatter, (
+analyzer = (ROOT / "BMWLightStudio/BMWDiagnosticResponseAnalyzer.swift").read_text(encoding="utf-8")
+assert "BMWKWPCodec.parseFrame(bytes)" in analyzer, (
     "The diagnostic analyzer must use the shared KWP frame validator"
 )
-assert "catch BMWKWPCodecError.invalidChecksum" in formatter
-assert "catch BMWKWPCodecError.invalidLength" in formatter
-assert "frame.payload[0] == 0x7F" in formatter, (
+assert "catch BMWKWPCodecError.invalidChecksum" in analyzer
+assert "catch {" in analyzer, (
+    "Malformed and truncated KWP frames must fail closed"
+)
+assert "payload.count >= 2, payload[0] == 0x7F" in analyzer, (
     "Wrapped KWP negative responses must be decoded from the validated payload"
 )
-assert "BMWECUIdentificationPayload.parse" in formatter, (
+assert "BMWECUIdentificationPayload.parse" in analyzer, (
     "Positive ECU identification responses must use the conservative shared decoder"
+)
+assert "case .identification" not in analyzer, (
+    "The analyzer result must not claim FRM identity from payload alone"
 )
 print("PASS: extended-length KWP frames validate exact length, checksum, and ECU addresses")
 print("PASS: diagnostic analyzer uses shared KWP validation and decodes wrapped negative/identification responses")
