@@ -114,7 +114,7 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
-                            BMWFRMCaptureComparisonView()
+                            BMWFRMCaptureComparisonView(manager: bluetooth)
                         } label: {
                             MenuTile(
                                 title: "Сравнение отчётов FRM",
