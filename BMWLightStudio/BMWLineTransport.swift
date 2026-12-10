@@ -496,10 +496,13 @@ struct BMWFRM87LampSnapshot {
 
 // MARK: - FRM_87 short-term lamp output control
 
-/// Based on the FRM_87 SGBD job STEUERN_LAMPEN_DIGITAL:
-/// local identifier 0x01, ShortTermAdjustment 0x07,
-/// LampNrTexte channel followed by DigitalArgument (on=1, off=0).
-/// The caller must always send ReturnControlToECU after the short pulse.
+/// UNVERIFIED candidate only. Do not send to a vehicle.
+/// Public Tool32 examples show STEUERN_LAMPEN_DIGITAL with arguments
+/// AUSGANG_FL_LINKS;ein / AUSGANG_FL_RECHTS;ein on FRM_70, but do not
+/// disclose the underlying KWP bytes. No FRM_87.prg job definition or
+/// matching on/off/return-control trace has been verified for this ECU.
+/// The byte layout below is therefore a research placeholder, not a
+/// confirmed implementation. The runtime safety gate remains hard-disabled.
 enum BMWFRM87OutputControl {
     static func makeLampDigitalRequest(channelID: UInt8, enabled: Bool) -> [UInt8] {
         [0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]
