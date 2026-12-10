@@ -394,6 +394,12 @@ struct BMWFRMCaptureComparisonView: View {
         BMWFRM87CaptureComparator.parse(captureReport)
     }
 
+    private var hasLiveFRMStatus: Bool {
+        manager.frm87ServiceRecords.contains {
+            $0.command.hasPrefix("STATUS_") && $0.status == .positive
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -413,7 +419,7 @@ struct BMWFRMCaptureComparisonView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .disabled(!manager.isConnected || manager.obdTestRunning)
+                .disabled(!manager.isConnected || manager.obdTestRunning || !hasLiveFRMStatus)
 
                 reportInput(
                     title: "СОСТОЯНИЕ С ВКЛЮЧЁННОЙ ЛАМПОЙ",
