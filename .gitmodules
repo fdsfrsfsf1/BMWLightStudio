@@ -1,0 +1,3 @@
+[submodule "vendor/ediabasx-embedded"]
+	path = vendor/ediabasx-embedded
+	url = https://github.com/emdzej/ediabasx-embedded.git
