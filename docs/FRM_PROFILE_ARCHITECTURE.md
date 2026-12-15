@@ -90,6 +90,6 @@ The app's diagnostic screen also lists known job names separately from the LampN
 A public E70/FRM_70 report shows steuern_lampen_digital being run with an output symbol and an ein/aus argument. A public LM60 Tool32 screenshot lists the corresponding digital-lamp and dimmer jobs. These are job-level references, not raw KWP request bytes. The app does not execute them. The FRM_70 example is not evidence that the same job exists in FRM_87 or that all FRM_70 software variants accept identical arguments.
 
 Sources:
-- https://www.bmw-forum.com/ (public Tool32 reports referenced in the research)
+- https://www.motor-talk.de/forum/alc-codierung-funktioniert-nicht-codierexperte-gesucht-t7214979.html (FRM_70/E70 digital-lamp job report)
 - https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 - https://blog.cnobi.jp/v1/blog/user/1558c1c7c0a5320811afc0ad841b7972/1384735892
