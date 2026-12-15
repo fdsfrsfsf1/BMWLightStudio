@@ -137,3 +137,12 @@ Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-
 
 The diagnostic screen lists public Tool32/EDIABAS job references by ECU family. For FRM_70 and LM60, public examples show a digital-lamp control job named steuern_lampen_digital; FRM_87 has separately documented counter and short-circuit-reset jobs. Job names and Tool32 arguments are not raw KWP frames. No job in this reference list is executable from the app, and the FRM_70 example is not generalized to FRM_87.
 
+
+
+## Native EDIABASX engine and PRG inspector
+
+The app now pins the C11 BEST/2 / EDIABASX embedded engine as a submodule and compiles it into the iOS target. The new PRG Inspector imports user-supplied .PRG/.GRP files and displays ECU metadata, job names, argument/result counts, and table counts offline. No BMW DATEN or SGBD files are bundled.
+
+The asynchronous PROBE ABI is integrated through a C bridge, ready for a CoreBluetooth transport adapter. Job execution is not exposed yet: the vLinker BM+ ELM command channel still needs a profile-aware transport implementation and regression traces. No lamp actuator command is enabled.
+
+Upstream attribution required by NOTICE.md: **Based on PROBE by Michał Jaskólski (https://emdzej.pl)**. The upstream engine is AGPL-3.0-only; preserve its LICENSE and NOTICE requirements when distributing this app. See [EDIABAS engine integration](docs/EDIABAS_ENGINE_RESEARCH.md).
