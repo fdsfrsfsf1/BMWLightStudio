@@ -928,3 +928,14 @@ ipa_workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text(encoding="ut
 assert "runs-on: macos-15-intel" in ipa_workflow
 assert "cancel-in-progress: true" in ipa_workflow
 print("PASS: IPA workflow prioritizes latest revision on stable macOS 15 Intel runner")
+
+
+# Offline PRG dry-run stops before the first wire operation.
+assert "func runOfflineDryRun(arguments: String)" in prg_view
+assert "bmw_probe_exec(session, jobName, arguments)" in prg_view
+assert "case 5, 17:" in prg_view
+assert "ПЕРЕДАЧА НЕ ВЫПОЛНЯЛАСЬ" in prg_view
+dry_run_source = prg_view.split("func runOfflineDryRun", 1)[1].split("private func serviceFileRequests", 1)[0]
+assert "BluetoothManager" not in dry_run_source
+assert "never writes to the adapter" in engine_doc
+print("PASS: offline PRG job analysis stops before SEND/RAW and never accesses Bluetooth transport")
