@@ -21,6 +21,9 @@ private final class BMWPRGInspectorModel: ObservableObject {
     @Published var tableCount = 0
     @Published var statusText = "Импортируй PRG или GRP из своей установки BMW Standard Tools."
     @Published var isLoaded = false
+    @Published var dryRunStatus = ""
+    @Published var dryRunTrace: [String] = []
+    @Published var dryRunRequestHex = ""
 
     private var session: OpaquePointer?
     private var fileData: [String: Data] = [:]
@@ -111,6 +114,100 @@ private final class BMWPRGInspectorModel: ObservableObject {
             let error = bmw_probe_last_error(session)
             statusText = "Ошибка разбора SGBD. Код EDIABAS: \(error). Проверь файл и соответствие формату PRG/GRP."
         }
+    }
+
+    func runOfflineDryRun(arguments: String) {
+        let preferredJob = selectedJobName
+        loadSelectedFile()
+        if let preferredJob, jobs.contains(where: { $0.name == preferredJob }) {
+            selectedJobName = preferredJob
+        }
+        guard let session, let jobName = selectedJobName, isLoaded else {
+            dryRunStatus = "Сначала загрузи корректный PRG/GRP."
+            return
+        }
+
+        dryRunTrace = []
+        dryRunRequestHex = ""
+        dryRunStatus = "Выполняется офлайн-анализ до первого запроса к ECU. Ничего не отправляется."
+
+        var status = bmw_probe_exec(session, jobName, arguments)
+        var steps = 0
+
+        while steps < 256 {
+            steps += 1
+            switch status {
+            case 0:
+                dryRunStatus = "Задание завершилось без обращения к транспорту."
+                return
+            case 1:
+                dryRunStatus = "Офлайн-анализ остановлен. Код EDIABAS: \(bmw_probe_last_error(session))."
+                return
+            case 2:
+                let operation = bmw_probe_request_op(session)
+                let argument0 = bmw_probe_request_arg0(session)
+                let argument1 = bmw_probe_request_arg1(session)
+                var requestLength = 0
+                let requestHex: String
+                if let requestBytes = bmw_probe_request_bytes(session, &requestLength), requestLength > 0 {
+                    let requestData = Data(bytes: UnsafeRawPointer(requestBytes), count: requestLength)
+                    requestHex = requestData.map { String(format: "%02X", $0) }.joined(separator: " ")
+                } else {
+                    requestHex = ""
+                }
+
+                switch operation {
+                case 1:
+                    dryRunTrace.append("CONNECT · виртуально подтверждено, без адаптера")
+                case 2:
+                    dryRunTrace.append("DISCONNECT · виртуально подтверждено")
+                case 3:
+                    dryRunTrace.append("SET_PARAM · индекс \(argument0) = 0x\(String(argument1, radix: 16, uppercase: true))")
+                case 4:
+                    dryRunTrace.append("SET_ANSWER_LEN · \(requestHex)")
+                case 5, 17:
+                    dryRunTrace.append("SEND/RAW · остановка перед передачей данных")
+                    dryRunRequestHex = requestHex
+                    dryRunStatus = requestHex.isEmpty
+                        ? "Задание дошло до отправки, но PRG не передал байты."
+                        : "Найден первый запрос PRG. Передача в ECU не выполнялась."
+                    return
+                case 6, 7:
+                    dryRunTrace.append("FREQUENT I/O · остановка перед передачей данных")
+                    dryRunRequestHex = requestHex
+                    dryRunStatus = "Задание запросило частый обмен. Ничего не отправлялось."
+                    return
+                case 8:
+                    dryRunTrace.append("STOP_FREQ · виртуально подтверждено")
+                case 18:
+                    dryRunTrace.append("SET_PORT · порт \(argument0), значение \(argument1)")
+                default:
+                    dryRunTrace.append("Операция \(operation) требует реального значения интерфейса; анализ остановлен.")
+                    dryRunStatus = "Остановлено до потенциально влияющей на логику операции. Обмена с автомобилем не было."
+                    return
+                }
+
+                if operation == 1 || operation == 2 || operation == 3 || operation == 4 || operation == 8 || operation == 18 {
+                    bmw_probe_reply(session, 0, 0, nil, 0)
+                    status = bmw_probe_resume(session)
+                } else {
+                    dryRunStatus = "Остановлено до передачи данных."
+                    return
+                }
+            case 3:
+                status = serviceFileRequests(startingAt: status)
+            case 4:
+                let wait = bmw_probe_request_ms(session)
+                dryRunTrace.append("WAIT_TIME · \(wait) мс · задержка пропущена в офлайн-режиме")
+                bmw_probe_reply(session, 0, 0, nil, 0)
+                status = bmw_probe_resume(session)
+            default:
+                dryRunStatus = "Неизвестный статус PROBE: \(status)."
+                return
+            }
+        }
+
+        dryRunStatus = "Достигнут лимит офлайн-шагов. Анализ безопасно остановлен."
     }
 
     private func serviceFileRequests(startingAt initialStatus: Int32) -> Int32 {
