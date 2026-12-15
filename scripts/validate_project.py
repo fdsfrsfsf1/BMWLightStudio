@@ -790,3 +790,16 @@ profile_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_te
 assert "BMWFRMProfileCatalog.profiles" in profile_view
 assert "РЕЕСТР ПРОФИЛЕЙ FRM E-СЕРИИ" in profile_view
 print("PASS: diagnostic screen exposes the vehicle-independent FRM profile registry")
+
+
+assert "enum BMWFRMVehicleProfileCatalog" in transport
+for vehicle_profile_id in ("e8x-frm1", "e8x-frm23", "e9x-frm1", "e9x-frm23"):
+    assert f'id: "{vehicle_profile_id}"' in transport
+assert 'diagnosticBus: "BMW K-Line"' in transport
+assert 'diagnosticBus: "D-CAN"' in transport
+assert "liveControlVerified: false" in transport
+assert "BMWFRMVehicleProfileCatalog.profiles" in profile_view
+assert "МАТРИЦА АВТОМОБИЛЕЙ И FRM" in profile_view
+assert "E81 / E82 / E87 / E88" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "E90 / E91 / E92 / E93" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+print("PASS: E8x/E9x FRM1 and FRM2/FRM3 vehicle-bus matrix is catalogued as reference-only")
