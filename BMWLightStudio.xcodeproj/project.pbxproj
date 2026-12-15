@@ -51,6 +51,7 @@
     A1000000000000000000002B /* decode.c in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002B; };
     A1000000000000000000002C /* probe.c in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002C; };
     A10000000000000000000041 /* BMWEDIABASCoreBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000041; };
+    A10000000000000000000042 /* BMWPRGInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000042; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -100,6 +101,7 @@
     A2000000000000000000002C /* probe.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = vendor/ediabasx-embedded/src/probe.c; sourceTree = SOURCE_ROOT; };
     A20000000000000000000040 /* BMWLightStudio-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BMWLightStudio-Bridging-Header.h; sourceTree = "<group>"; };
     A20000000000000000000041 /* BMWEDIABASCoreBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = BMWEDIABASCoreBridge.c; sourceTree = "<group>"; };
+    A20000000000000000000042 /* BMWPRGInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BMWPRGInspectorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
