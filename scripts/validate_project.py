@@ -917,3 +917,9 @@ print("PASS: PRG inspector exposes per-job argument and result descriptions with
 assert "BMWPRGInspectorView.swift in Sources" in project_text
 assert "BMWPRGInspectorView.swift" in project_text
 print("PASS: PRG Inspector is registered as a compiled Swift source in the Xcode target")
+
+assert "LICENSE in Resources" in project_text
+assert "NOTICE.md in Resources" in project_text
+assert "A10000000000000000000043, A10000000000000000000044" in project_text
+assert "Лицензия AGPL-3.0" in home_view
+print("PASS: AGPL license and upstream NOTICE are bundled and linked from the app")
