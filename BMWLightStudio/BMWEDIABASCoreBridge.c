@@ -11,6 +11,12 @@ struct bmw_probe_session {
     char load_name[256];
     char job_name[128];
     char job_args[512];
+    struct {
+        int key;
+        char value[512];
+    } descriptions[2048];
+    size_t description_count;
+    int descriptions_loaded;
 };
 
 bmw_probe_session_t *bmw_probe_create(void) {
@@ -119,6 +125,45 @@ size_t bmw_probe_job_result_count(const bmw_probe_session_t *session, size_t ind
 size_t bmw_probe_table_count(const bmw_probe_session_t *session) {
     const edxn_prg_t *prg = loaded_prg(session);
     return prg ? prg->table_count : 0;
+}
+
+static int bmw_probe_description_callback(void *context, edxn_desc_key_t key,
+                                          const char *value, size_t length) {
+    bmw_probe_session_t *session = (bmw_probe_session_t *)context;
+    if (session->description_count >= 2048) return 1;
+    size_t index = session->description_count++;
+    session->descriptions[index].key = (int)key;
+    size_t copy_length = length < sizeof(session->descriptions[index].value) - 1
+        ? length : sizeof(session->descriptions[index].value) - 1;
+    if (copy_length) memcpy(session->descriptions[index].value, value, copy_length);
+    session->descriptions[index].value[copy_length] = '\\0';
+    return 0;
+}
+
+static void bmw_probe_load_descriptions(const bmw_probe_session_t *constant_session) {
+    bmw_probe_session_t *session = (bmw_probe_session_t *)constant_session;
+    if (session->descriptions_loaded) return;
+    session->descriptions_loaded = 1;
+    const edxn_prg_t *prg = loaded_prg(session);
+    if (!prg) return;
+    session->description_count = 0;
+    (void)edxn_prg_describe(prg, bmw_probe_description_callback, session);
+}
+
+size_t bmw_probe_description_count(const bmw_probe_session_t *session) {
+    if (!session) return 0;
+    bmw_probe_load_descriptions(session);
+    return session->description_count;
+}
+int bmw_probe_description_key(const bmw_probe_session_t *session, size_t index) {
+    if (!session) return -1;
+    bmw_probe_load_descriptions(session);
+    return index < session->description_count ? session->descriptions[index].key : -1;
+}
+const char *bmw_probe_description_value(const bmw_probe_session_t *session, size_t index) {
+    if (!session) return NULL;
+    bmw_probe_load_descriptions(session);
+    return index < session->description_count ? session->descriptions[index].value : NULL;
 }
 const char *bmw_probe_ecu_name(const bmw_probe_session_t *session) {
     const edxn_prg_t *prg = loaded_prg(session);
