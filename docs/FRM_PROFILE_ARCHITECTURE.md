@@ -21,14 +21,19 @@ The registry resolver accepts an exact manufacturer part number or exact SGBD id
 
 The following chassis/module/bus combinations are transcribed as reference metadata from the public BimGlow compatibility page (App 0.50). They are not yet independently validated by BMW Light Studio and do not enable output control.
 
-| Chassis | Lighting module | SGBD | Bus |
+| Chassis | Lighting module | SGBD in source | Bus |
 |---|---|---|---|
-| E81 / E82 / E87 / E88 | FRM1 | FRM_87 | BMW K-Line |
-| E81 / E82 / E87 / E88 | FRM2 / FRM3 | FRM_70 | D-CAN |
-| E90 / E91 / E92 / E93 | FRM1 | FRM_87 | BMW K-Line |
-| E90 / E91 / E92 / E93 | FRM2 / FRM3 | FRM_70 | D-CAN |
+| E60 / E61 · VFL | LM1 / LM_AHL | Not specified | BMW K-Line |
+| E60 / E61 · LCI | LM2 | Not specified | D-CAN |
+| E63 / E64 · VFL | LM1 / LM_AHL | Not specified | BMW K-Line |
+| E63 / E64 · LCI | LM2 / LM_AHL_2 | Not specified | D-CAN |
+| E65 / E66 | LM_E65_2 | Not specified | BMW K-Line |
+| E81 / E82 / E87 / E88 | FRM1 / FRM_87 | FRM_87 | BMW K-Line |
+| E81 / E82 / E87 / E88 | FRM2 / FRM3 / FRM_70 | FRM_70 | D-CAN |
+| E90 / E91 / E92 / E93 | FRM1 / FRM_87 | FRM_87 | BMW K-Line |
+| E90 / E91 / E92 / E93 | FRM2 / FRM3 / FRM_70 | FRM_70 | D-CAN |
 
-Source: https://bimglow.de/ (vehicle compatibility table, App 0.50). The app's own documentation states that actual compatibility depends on the installed lighting module and adapter. BMW Light Studio retains each row as a candidate profile and keeps live control disabled until the corresponding protocol and command sequence are independently verified.
+Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The source says the installed lighting module determines compatibility and that not every vehicle/adapter combination has been tested. BMW Light Studio stores these as reference-only rows. For LM1, LM_AHL, LM2, LM_AHL_2, and LM_E65_2, the source does not publish an SGBD identifier; the app deliberately leaves that field blank instead of inventing one. All rows keep output control disabled until the ECU identity, bus transport, status layout, and complete activation/deactivation/restore sequence are independently verified.
 
 ## Evidence required for each profile
 
