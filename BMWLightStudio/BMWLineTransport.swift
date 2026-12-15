@@ -87,8 +87,7 @@ enum BMWFRMProfileCatalog {
         manufacturerPartNumber: String?,
         sgbdIdentifier: String? = nil
     ) -> BMWFRMProfileDescriptor? {
-        let normalizedPartNumber = manufacturerPartNumber?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedPartNumber = manufacturerPartNumber?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let normalizedPartNumber, !normalizedPartNumber.isEmpty {
             let matches = profiles.filter {
