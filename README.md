@@ -141,7 +141,7 @@ The diagnostic screen lists public Tool32/EDIABAS job references by ECU family. 
 
 ## Native EDIABASX engine and PRG inspector
 
-The app now pins the C11 BEST/2 / EDIABASX embedded engine as a submodule and compiles it into the iOS target. The new PRG Inspector imports user-supplied .PRG/.GRP files and displays ECU metadata, job names, argument/result counts, table counts, and available argument/result descriptions offline. No BMW DATEN or SGBD files are bundled.
+The app now pins the C11 BEST/2 / EDIABASX embedded engine as a submodule and compiles it into the iOS target. The new PRG Inspector imports user-supplied .PRG/.GRP files and displays ECU metadata, job names, argument/result counts, table counts, and available argument/result descriptions offline. No BMW DATEN or SGBD files are bundled. The inspector can dry-run a selected job offline, record setup parameters, and stop before its first SEND/RAW operation to display the request bytes without contacting an adapter.
 
 The asynchronous PROBE ABI is integrated through a C bridge, ready for a CoreBluetooth transport adapter. Job execution is not exposed yet: the vLinker BM+ ELM command channel still needs a profile-aware transport implementation and regression traces. No lamp actuator command is enabled.
 
