@@ -7,6 +7,7 @@ enum BMWFRMGeneration: String, CaseIterable {
     case frm1 = "FRM1"
     case frm2 = "FRM2"
     case frm3 = "FRM3"
+    case frm2Or3 = "FRM2 / FRM3"
     case unknown = "Поколение не определено"
 }
 
@@ -137,7 +138,7 @@ enum BMWFRMVehicleProfileCatalog {
             id: "e8x-frm23",
             chassis: "E81 / E82 / E87 / E88",
             lightingModule: "FRM2 / FRM3",
-            frmGeneration: .frm2,
+            frmGeneration: .frm2Or3,
             sgbd: "FRM_70",
             diagnosticBus: "D-CAN",
             profileID: "frm70-reference",
