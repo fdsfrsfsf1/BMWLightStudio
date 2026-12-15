@@ -913,3 +913,7 @@ assert "bmw_probe_description_count(session)" in prg_view
 assert "Пояснение аргумента" in prg_view
 assert "selectedJobName" in prg_view
 print("PASS: PRG inspector exposes per-job argument and result descriptions without executing jobs")
+
+assert "BMWPRGInspectorView.swift in Sources" in project_text
+assert "BMWPRGInspectorView.swift" in project_text
+print("PASS: PRG Inspector is registered as a compiled Swift source in the Xcode target")
