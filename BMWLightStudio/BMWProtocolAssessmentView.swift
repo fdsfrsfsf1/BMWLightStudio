@@ -91,6 +91,27 @@ struct BMWProtocolAssessmentView: View {
                 }
             }
 
+            VStack(alignment: .leading, spacing: 9) {
+                Text("МАТРИЦА АВТОМОБИЛЕЙ И FRM")
+                    .font(.caption.weight(.bold))
+                    .tracking(1)
+
+                ForEach(BMWFRMVehicleProfileCatalog.profiles) { vehicleProfile in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(vehicleProfile.chassis)
+                            .font(.subheadline.weight(.semibold))
+                        Text("\(vehicleProfile.lightingModule) · \(vehicleProfile.sgbd) · \(vehicleProfile.diagnosticBus)")
+                            .font(.caption.monospaced())
+                            .foregroundColor(.secondary)
+                        Text(vehicleProfile.sourceNote)
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
