@@ -118,3 +118,9 @@ To inspect a pair without assigning unverified meanings, open **Сравнени
 Do not pull fuses, disconnect lamps, trigger short-circuit protection, clear counters, reset FRM faults, or run actuator tests to create a difference. Those procedures can change module state and are not needed for the initial read-only correlation.
 
 A capture set is considered sufficient for a lamp mapping only after repeated ON/OFF comparisons isolate the same record or records without unexplained changes elsewhere. Until then, the app must continue to show raw values as unknown and keep all output controls disabled.
+
+## E-series lighting-module reference matrix
+
+The app now includes the public BimGlow App 0.50 reference rows for E60/E61, E63/E64, E65/E66, E81/E82/E87/E88, and E90/E91/E92/E93. The catalog separates LM1/LM_AHL, LM2/LM_AHL_2, LM_E65_2, FRM1/FRM_87, and FRM2/FRM3/FRM_70, with the published K-Line or D-CAN bus selection. This is reference compatibility metadata only: it is not a claim that BMW Light Studio has implemented or verified those ECUs. SGBD is left unspecified where the source does not name one. Every profile keeps live output control disabled.
+
+Source: https://bimglow.de/ (public vehicle compatibility table, App 0.50).
