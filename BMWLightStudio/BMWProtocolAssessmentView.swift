@@ -92,26 +92,34 @@ struct BMWProtocolAssessmentView: View {
             }
 
             VStack(alignment: .leading, spacing: 9) {
-                Text("МАТРИЦА АВТОМОБИЛЕЙ И FRM")
+                Text("МАТРИЦА АВТОМОБИЛЕЙ И СВЕТОВЫХ БЛОКОВ")
                     .font(.caption.weight(.bold))
                     .tracking(1)
 
-                ForEach(BMWFRMVehicleProfileCatalog.profiles) { vehicleProfile in
+                ForEach(BMWLightingModuleVehicleCatalog.profiles) { vehicleProfile in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(vehicleProfile.chassis)
-                            .font(.subheadline.weight(.semibold))
-                        Text("\(vehicleProfile.lightingModule) · \(vehicleProfile.sgbd) · \(vehicleProfile.diagnosticBus)")
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(vehicleProfile.chassis)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(vehicleProfile.evidence.rawValue)
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        Text("\(vehicleProfile.module) · \(vehicleProfile.diagnosticBus)")
                             .font(.caption.monospaced())
                             .foregroundColor(.secondary)
-                        Text(vehicleProfile.sourceNote)
+                        Text("SGBD: \(vehicleProfile.sgbd ?? "не указан")")
+                            .font(.caption2.monospaced())
+                            .foregroundColor(.secondary)
+                        Text(vehicleProfile.note)
                             .font(.caption2)
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, 3)
                 }
-            }
-
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
