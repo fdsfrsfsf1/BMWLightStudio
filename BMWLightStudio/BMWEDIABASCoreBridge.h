@@ -30,6 +30,8 @@ void bmw_probe_reply_file(bmw_probe_session_t *session, int error,
 
 size_t bmw_probe_job_count(const bmw_probe_session_t *session);
 const char *bmw_probe_job_name(const bmw_probe_session_t *session, size_t index);
+size_t bmw_probe_job_arg_count(const bmw_probe_session_t *session, size_t index);
+size_t bmw_probe_job_result_count(const bmw_probe_session_t *session, size_t index);
 size_t bmw_probe_table_count(const bmw_probe_session_t *session);
 const char *bmw_probe_ecu_name(const bmw_probe_session_t *session);
 const char *bmw_probe_origin(const bmw_probe_session_t *session);
