@@ -17,6 +17,19 @@ BMW Light Studio is developed as a vehicle-independent BMW E-series application.
 
 The registry resolver accepts an exact manufacturer part number or exact SGBD identifier. It never infers an FRM generation from chassis, model year, ECU address, or a partial part-number match.
 
+## E-series vehicle matrix
+
+The following chassis/module/bus combinations are transcribed as reference metadata from the public BimGlow compatibility page (App 0.50). They are not yet independently validated by BMW Light Studio and do not enable output control.
+
+| Chassis | Lighting module | SGBD | Bus |
+|---|---|---|---|
+| E81 / E82 / E87 / E88 | FRM1 | FRM_87 | BMW K-Line |
+| E81 / E82 / E87 / E88 | FRM2 / FRM3 | FRM_70 | D-CAN |
+| E90 / E91 / E92 / E93 | FRM1 | FRM_87 | BMW K-Line |
+| E90 / E91 / E92 / E93 | FRM2 / FRM3 | FRM_70 | D-CAN |
+
+Source: https://bimglow.de/ (vehicle compatibility table, App 0.50). The app's own documentation states that actual compatibility depends on the installed lighting module and adapter. BMW Light Studio retains each row as a candidate profile and keeps live control disabled until the corresponding protocol and command sequence are independently verified.
+
 ## Evidence required for each profile
 
 1. Exact ECU identity: manufacturer part number, hardware/software identifiers, SGBD/PRG name, diagnostic address, and protocol.
