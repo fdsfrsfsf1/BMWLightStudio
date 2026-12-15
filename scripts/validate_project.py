@@ -798,8 +798,28 @@ for vehicle_profile_id in ("e8x-frm1", "e8x-frm23", "e9x-frm1", "e9x-frm23"):
 assert 'diagnosticBus: "BMW K-Line"' in transport
 assert 'diagnosticBus: "D-CAN"' in transport
 assert "liveControlVerified: false" in transport
-assert "BMWFRMVehicleProfileCatalog.profiles" in profile_view
-assert "МАТРИЦА АВТОМОБИЛЕЙ И FRM" in profile_view
+assert "BMWLightingModuleVehicleCatalog.profiles" in profile_view
+assert "МАТРИЦА АВТОМОБИЛЕЙ И СВЕТОВЫХ БЛОКОВ" in profile_view
 assert "E81 / E82 / E87 / E88" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 assert "E90 / E91 / E92 / E93" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 print("PASS: E8x/E9x FRM1 and FRM2/FRM3 vehicle-bus matrix is catalogued as reference-only")
+
+
+# Full public E-series lighting-module reference matrix. All rows remain non-actuating.
+lighting_transport = transport
+for profile_id in (
+    "e60-e61-vfl-lm1", "e60-e61-lci-lm2",
+    "e63-e64-vfl-lm1", "e63-e64-lci-lm2", "e65-e66-lme65",
+    "e8x-frm1", "e8x-frm23", "e9x-frm1", "e9x-frm23",
+):
+    assert f'id: "{profile_id}"' in lighting_transport, f"Missing lighting profile {profile_id}"
+assert "let sgbd: String?" in lighting_transport
+assert 'sgbd: nil' in lighting_transport, "LM profiles must not invent unpublished SGBD identifiers"
+assert "outputControlEnabled: false" in lighting_transport
+assert "BMWLightingModuleVehicleCatalog.profiles" in profile_view
+for chassis in ("E60 / E61", "E63 / E64", "E65 / E66", "E81 / E82 / E87 / E88", "E90 / E91 / E92 / E93"):
+    assert chassis in profile_view or chassis in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "E60 / E61 · VFL" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "E65 / E66" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "not every vehicle/adapter combination has been tested" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+print("PASS: E-series lighting matrix includes LM and FRM families, exact source rows, and no guessed SGBD values")
