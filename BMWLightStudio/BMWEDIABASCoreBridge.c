@@ -13,8 +13,8 @@ struct bmw_probe_session {
     char job_args[512];
     struct {
         int key;
-        char value[512];
-    } descriptions[2048];
+        char value[256];
+    } descriptions[1024];
     size_t description_count;
     int descriptions_loaded;
 };
@@ -130,7 +130,7 @@ size_t bmw_probe_table_count(const bmw_probe_session_t *session) {
 static int bmw_probe_description_callback(void *context, edxn_desc_key_t key,
                                           const char *value, size_t length) {
     bmw_probe_session_t *session = (bmw_probe_session_t *)context;
-    if (session->description_count >= 2048) return 1;
+    if (session->description_count >= 1024) return 1;
     size_t index = session->description_count++;
     session->descriptions[index].key = (int)key;
     size_t copy_length = length < sizeof(session->descriptions[index].value) - 1
