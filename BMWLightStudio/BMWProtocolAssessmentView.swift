@@ -127,6 +127,8 @@ struct BMWProtocolAssessmentView: View {
                     }
                     .padding(.vertical, 3)
                 }
+            }
+
             VStack(alignment: .leading, spacing: 9) {
                 Text("СПРАВОЧНИК LAMPNRTEXTE")
                     .font(.caption.weight(.bold))
