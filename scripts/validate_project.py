@@ -888,7 +888,7 @@ assert "probe_ediabas_reply_file" in bridge_c and "probe_ediabas_resume" in brid
 assert "bmw_probe_job_arg_count" in bridge_c and "bmw_probe_job_result_count" in bridge_c
 assert ".fileImporter(" in prg_view and "bmw_probe_load_sgbd" in prg_view
 assert "bmw_probe_job_count" in prg_view and "bmw_probe_job_name" in prg_view
-assert "bmw_probe_exec(" not in prg_view, "PRG inspector must not expose arbitrary job execution"
+assert prg_view.count("bmw_probe_exec(") == 1, "Only the guarded offline dry-run may execute a PRG job"
 assert "BMWPRGInspectorView()" in home_view
 assert "E90 · 2006" not in home_view
 assert "Based on PROBE by Michał Jaskólski" in prg_view
