@@ -131,3 +131,9 @@ Source: https://bimglow.de/ (public vehicle compatibility table, App 0.50).
 The diagnostic screen contains separate LampNrTexte reference tables for FRM_87 (0x00-0x1F) and FRM_70 (0x00-0x25), including original Tool32 symbols and Russian labels. These numbers are documented as arguments/references for short-circuit counter and reset jobs, not as direct lamp activation commands. The app does not execute those reset jobs or any unverified actuator command.
 
 Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
+
+
+## Tool32 job references
+
+The diagnostic screen lists public Tool32/EDIABAS job references by ECU family. For FRM_70 and LM60, public examples show a digital-lamp control job named steuern_lampen_digital; FRM_87 has separately documented counter and short-circuit-reset jobs. Job names and Tool32 arguments are not raw KWP frames. No job in this reference list is executable from the app, and the FRM_70 example is not generalized to FRM_87.
+
