@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   build:
-    # Use the separate Intel macOS pool instead of the congested Apple-silicon pool.
-    runs-on: macos-26-intel
+    # Use the stable macOS 15 Intel runner with Xcode 16 for this iOS 16+ project.
+    runs-on: macos-15-intel
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
