@@ -162,8 +162,15 @@ struct HomeView: View {
                     .padding(.top, 4)
 
                     Link(
-                        "Based on PROBE by Michał Jaskólski · AGPL-3.0",
+                        "Based on PROBE by Michał Jaskólski",
                         destination: URL(string: "https://github.com/emdzej/ediabasx-embedded")!
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                    Link(
+                        "Лицензия AGPL-3.0 · NOTICE",
+                        destination: URL(string: "https://github.com/fdsfrsfsf1/BMWLightStudio/blob/main/LICENSE")!
                     )
                     .font(.caption2)
                     .foregroundStyle(.secondary)
