@@ -1,0 +1,47 @@
+# Vehicle-independent FRM profile architecture
+
+Status: profile registry added; only one profile has verified live read-only evidence. No actuator command is enabled.
+
+## Goal
+
+BMW Light Studio is developed as a vehicle-independent BMW E-series application. The connected car is a validation target, not the source of the app's architecture. Each ECU software/hardware variant must have its own profile and evidence set.
+
+## Registry entries
+
+| Registry ID | Display name | Identification | Live read-only | Output control |
+|---|---|---|---|---|
+| `frm1-frm87-9128184` | FRM1 / FRM_87 | Exact manufacturer part number 9128184 | Verified for captured reference profile | Not verified |
+| `frm70-reference` | FRM_70 reference | SGBD reference only; no part-number mapping | Not enabled | Not verified |
+| `frm2-pending` | FRM2 | No verified identifier set yet | Not enabled | Not verified |
+| `frm3-pending` | FRM3 | No verified identifier set yet | Not enabled | Not verified |
+
+The registry resolver accepts an exact manufacturer part number or exact SGBD identifier. It never infers an FRM generation from chassis, model year, ECU address, or a partial part-number match.
+
+## Evidence required for each profile
+
+1. Exact ECU identity: manufacturer part number, hardware/software identifiers, SGBD/PRG name, diagnostic address, and protocol.
+2. Read-only communication fixtures: positive and negative responses, KWP/CAN frame length, checksum, source/target addresses, and raw payload.
+3. Status schema: record boundaries and field semantics established from documentation or repeated controlled captures.
+4. Actuator control: exact activation and deactivation requests, positive/negative response handling, timeout behavior, pulse limits, and documented return-control/session-close procedure.
+5. Regression fixtures from more than one ECU of the same software family, where available.
+
+## Important protocol boundary
+
+A Tool32 job name is not a wire-level KWP request. The public FRM_70 example for `STEUERN_LAMPEN_DIGITAL` is useful research evidence, but it does not provide the request bytes or prove that FRM_87, FRM2, or FRM3 use the same job and arguments.
+
+A positive response to a read-only status service does not prove that the status payload is an ON/OFF bitfield. A lamp reference ID such as `LampNrTexte` is not automatically an actuator channel number.
+
+## Implementation rules
+
+- Keep protocol, identity, status decoding, and actuator control isolated by profile.
+- Never fall back from an unknown profile to a guessed FRM1 command.
+- Unknown identifiers remain unknown and raw bytes are preserved.
+- Every output-control capability defaults to false.
+- Enabling a profile's output control requires its own independently reviewed evidence and regression fixtures.
+- A successful ECU response is not enough: after a test the app must prove that control was returned to the ECU and normal operation resumed.
+
+## Current development direction
+
+Build the common layers first: BLE adapter transport, KWP/diagnostic framing, ECU discovery, exact identity matching, profile selection, raw evidence capture, and per-profile regression fixtures. Populate FRM2/FRM3 and other variants from public diagnostic data, SGBD/PRG definitions, and bench/vehicle traces. Only then add their read-only and actuator capabilities.
+
+The user vehicle is no longer a development dependency. No live actuator command is sent by the current application.
