@@ -3,6 +3,13 @@ import SwiftUI
 
 struct BMWProtocolAssessmentView: View {
     @ObservedObject var manager: BluetoothManager
+    @State private var selectedLampReferenceProfile = "FRM_87"
+
+    private var lampReferenceEntries: [BMWFRMLampReferenceEntry] {
+        selectedLampReferenceProfile == "FRM_70"
+            ? BMWFRMLampReferenceCatalog.frm70
+            : BMWFRMLampReferenceCatalog.frm87
+    }
 
     private var assessment: BMWProtocolAssessment {
         BMWProtocolAssessment.evaluate(
@@ -120,6 +127,38 @@ struct BMWProtocolAssessmentView: View {
                     }
                     .padding(.vertical, 3)
                 }
+            VStack(alignment: .leading, spacing: 9) {
+                Text("СПРАВОЧНИК LAMPNRTEXTE")
+                    .font(.caption.weight(.bold))
+                    .tracking(1)
+
+                Picker("Поколение блока", selection: $selectedLampReferenceProfile) {
+                    Text("FRM1 · FRM_87").tag("FRM_87")
+                    Text("FRM2/3 · FRM_70").tag("FRM_70")
+                }
+                .pickerStyle(.segmented)
+
+                Text("Номера для Tool32: счётчики короткого замыкания и сброс блокировки. Это не команды включения ламп.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+
+                ForEach(lampReferenceEntries) { entry in
+                    HStack(alignment: .top, spacing: 9) {
+                        Text(entry.hexID)
+                            .font(.caption.monospaced().weight(.semibold))
+                            .frame(width: 42, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.title)
+                                .font(.caption)
+                            Text(entry.symbol)
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
