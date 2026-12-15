@@ -5,6 +5,7 @@ private struct BMWPRGJobRow: Identifiable {
     let name: String
     let argumentCount: Int
     let resultCount: Int
+    let details: [String]
     var id: String { name }
 }
 
@@ -13,6 +14,7 @@ private final class BMWPRGInspectorModel: ObservableObject {
     @Published var importedFiles: [String] = []
     @Published var selectedFileName: String?
     @Published var jobs: [BMWPRGJobRow] = []
+    @Published var selectedJobName: String?
     @Published var ecuName = ""
     @Published var origin = ""
     @Published var revision = ""
@@ -79,6 +81,7 @@ private final class BMWPRGInspectorModel: ObservableObject {
         guard let session, let selectedFileName else { return }
         isLoaded = false
         jobs = []
+        selectedJobName = nil
         ecuName = ""
         origin = ""
         revision = ""
@@ -152,6 +155,35 @@ private final class BMWPRGInspectorModel: ObservableObject {
         revision = cString(bmw_probe_revision(session))
         tableCount = Int(bmw_probe_table_count(session))
 
+        var detailsByJob: [String: [String]] = [:]
+        var currentJobName: String?
+        let descriptionCount = bmw_probe_description_count(session)
+        if descriptionCount > 0 {
+            for index in 0..<descriptionCount {
+                let key = bmw_probe_description_key(session, index)
+                guard let valuePointer = bmw_probe_description_value(session, index) else { continue }
+                let value = String(cString: valuePointer)
+                if key == 0 {
+                    currentJobName = value
+                    detailsByJob[value] = []
+                    continue
+                }
+                guard let currentJobName else { continue }
+                let prefix: String
+                switch key {
+                case 1: prefix = "Описание"
+                case 2: prefix = "Аргумент"
+                case 3: prefix = "Тип аргумента"
+                case 4: prefix = "Пояснение аргумента"
+                case 5: prefix = "Результат"
+                case 6: prefix = "Тип результата"
+                case 7: prefix = "Пояснение результата"
+                default: prefix = "Данные"
+                }
+                detailsByJob[currentJobName, default: []].append("\(prefix): \(value)")
+            }
+        }
+
         let count = bmw_probe_job_count(session)
         var parsed: [BMWPRGJobRow] = []
         if count > 0 {
@@ -164,12 +196,14 @@ private final class BMWPRGInspectorModel: ObservableObject {
                     BMWPRGJobRow(
                         name: name,
                         argumentCount: Int(bmw_probe_job_arg_count(session, index)),
-                        resultCount: Int(bmw_probe_job_result_count(session, index))
+                        resultCount: Int(bmw_probe_job_result_count(session, index)),
+                        details: detailsByJob[name] ?? []
                     )
                 )
             }
         }
         jobs = parsed
+        selectedJobName = parsed.first?.name
     }
 }
 
@@ -252,19 +286,34 @@ struct BMWPRGInspectorView: View {
                         Text("ЗАДАНИЯ ECU")
                             .font(.caption.weight(.bold))
                             .tracking(1)
-                        ForEach(model.jobs) { job in
-                            HStack(alignment: .top, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(job.name)
-                                        .font(.system(.subheadline, design: .monospaced).weight(.semibold))
-                                    Text("Аргументы: \(job.argumentCount) · Результаты: \(job.resultCount)")
+                        if !model.jobs.isEmpty {
+                            Picker("Задание", selection: Binding(
+                                get: { model.selectedJobName ?? model.jobs.first?.name ?? "" },
+                                set: { model.selectedJobName = $0 }
+                            )) {
+                                ForEach(model.jobs) { job in
+                                    Text(job.name).tag(job.name)
+                                }
+                            }
+                            .pickerStyle(.menu)
+
+                            if let selected = model.jobs.first(where: { $0.name == model.selectedJobName }) {
+                                Text("Аргументы: \(selected.argumentCount) · Результаты: \(selected.resultCount)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                if selected.details.isEmpty {
+                                    Text("В этом PRG нет текстового описания выбранного задания.")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
+                                } else {
+                                    ForEach(selected.details.indices, id: \.self) { index in
+                                        Text(selected.details[index])
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
-                                Spacer()
                             }
-                            .padding(.vertical, 5)
-                            Divider()
                         }
                     }
                 }
