@@ -939,3 +939,8 @@ dry_run_source = prg_view.split("func runOfflineDryRun", 1)[1].split("private fu
 assert "BluetoothManager" not in dry_run_source
 assert "never writes to the adapter" in engine_doc
 print("PASS: offline PRG job analysis stops before SEND/RAW and never accesses Bluetooth transport")
+
+assert "BMWFRMProfileCatalog.profile(" in prg_view
+assert "sgbdIdentifier: model.ecuName" in prg_view
+assert "Нет точного совпадения · raw only" in prg_view
+print("PASS: imported SGBD is matched only by exact FRM identifier; unknown PRG remains raw-only")
