@@ -1,6 +1,7 @@
 #include "BMWEDIABASCoreBridge.h"
 #include "probe/ediabas.h"
 #include "probe/results.h"
+#include "ediabasx/prg.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
