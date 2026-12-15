@@ -31,7 +31,7 @@ struct HomeView: View {
                                 design: .rounded
                             ))
 
-                        Text("E90 · 2006 · BMW KWP")
+                        Text("E-СЕРИЯ · FRM / LM")
                             .font(.system(
                                 size: 14,
                                 weight: .medium,
@@ -94,6 +94,16 @@ struct HomeView: View {
                         }
 
                         NavigationLink {
+                            BMWPRGInspectorView()
+                        } label: {
+                            MenuTile(
+                                title: "PRG / Tool32",
+                                detail: "Импорт SGBD · список заданий ECU",
+                                symbol: "doc.badge.gearshape"
+                            )
+                        }
+
+                        NavigationLink {
                             BMWDiagnosticTransportView(manager: bluetooth)
                         } label: {
                             MenuTile(
@@ -146,10 +156,7 @@ struct HomeView: View {
 
                     // MARK: Footer
 
-                    Text(
-                        "Проверенный профиль: FRM_87 / FRM1 · E90 2006. " +
-                        "Другие варианты FRM E-серии пока не подтверждены. Управление заблокировано."
-                    )
+                    Text("Профили световых блоков E-серии. Доступность функций определяется точным SGBD и подтверждённым протоколом.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
