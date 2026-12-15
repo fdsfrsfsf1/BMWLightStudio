@@ -33,7 +33,7 @@ An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` da
 
 ## ECU profile coverage
 
-The profile registry is now vehicle-independent and separates FRM1, FRM2, FRM3, and reference-only SGBD entries. The only hardware identity currently backed by a complete checksum-valid sample is **FRM_87 / FRM1**, part number `9128184`, from the E90 reference capture. FRM_70 has a public Tool32 job reference but no verified wire-level actuator sequence. FRM2 and FRM3 are represented as pending profiles, not as supported live implementations. Other ECU addresses, coding variants, and lamp-status layouts must be added from exact identification evidence and validated fixtures. The app must not treat a vehicle as supported merely because it belongs to the E-series.
+The profile registry is now vehicle-independent and separates FRM1, FRM2, FRM3, and reference-only SGBD entries. FRM_70 / FRM2 / FRM3 remain separate profiles and are not assumed to share a command protocol. The only hardware identity currently backed by a complete checksum-valid sample is **FRM_87 / FRM1**, part number `9128184`, from the E90 reference capture. FRM_70 has a public Tool32 job reference but no verified wire-level actuator sequence. FRM2 and FRM3 are represented as pending profiles, not as supported live implementations. Other ECU addresses, coding variants, and lamp-status layouts must be added from exact identification evidence and validated fixtures. The app must not treat a vehicle as supported merely because it belongs to the E-series.
 
 ## FRM_87 lamp-channel reference
 
