@@ -1,0 +1,310 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+private struct BMWPRGJobRow: Identifiable {
+    let name: String
+    let argumentCount: Int
+    let resultCount: Int
+    var id: String { name }
+}
+
+@MainActor
+private final class BMWPRGInspectorModel: ObservableObject {
+    @Published var importedFiles: [String] = []
+    @Published var selectedFileName: String?
+    @Published var jobs: [BMWPRGJobRow] = []
+    @Published var ecuName = ""
+    @Published var origin = ""
+    @Published var revision = ""
+    @Published var tableCount = 0
+    @Published var statusText = "Импортируй PRG или GRP из своей установки BMW Standard Tools."
+    @Published var isLoaded = false
+
+    private var session: OpaquePointer?
+    private var fileData: [String: Data] = [:]
+
+    init() {
+        session = bmw_probe_create()
+        if session == nil {
+            statusText = "Не удалось создать EDIABASX runtime."
+        }
+    }
+
+    deinit {
+        if let session {
+            bmw_probe_destroy(session)
+        }
+    }
+
+    func importFiles(_ urls: [URL]) {
+        var imported = 0
+        var failures: [String] = []
+
+        for url in urls {
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer {
+                if didAccess { url.stopAccessingSecurityScopedResource() }
+            }
+
+            do {
+                let data = try Data(contentsOf: url)
+                let key = url.lastPathComponent.lowercased()
+                fileData[key] = data
+                imported += 1
+            } catch {
+                failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+
+        importedFiles = fileData.keys.sorted()
+        if imported == 0 {
+            statusText = failures.isEmpty
+                ? "Файлы не выбраны."
+                : failures.joined(separator: "\n")
+            return
+        }
+
+        let candidate = importedFiles.first(where: { $0.hasSuffix(".prg") })
+            ?? importedFiles.first(where: { $0.hasSuffix(".grp") })
+        guard let candidate else {
+            statusText = "Нужен файл .PRG или .GRP. Остальные файлы сохранены в списке, но не загружаются."
+            return
+        }
+
+        selectedFileName = candidate
+        loadSelectedFile()
+    }
+
+    func loadSelectedFile() {
+        guard let session, let selectedFileName else { return }
+        isLoaded = false
+        jobs = []
+        ecuName = ""
+        origin = ""
+        revision = ""
+        tableCount = 0
+        statusText = "Разбор \(selectedFileName)…"
+
+        let result = bmw_probe_load_sgbd(session, selectedFileName)
+        let finalStatus = serviceFileRequests(startingAt: result)
+
+        if finalStatus == 0 {
+            refreshMetadata()
+            isLoaded = true
+            statusText = "SGBD загружен. Заданий: \(jobs.count). Выполнение заданий пока не подключено к автомобильному транспорту."
+        } else if finalStatus == 2 {
+            statusText = "PRG загружен, но его инициализация запросила ECU. Для этого профиля ещё не настроен транспорт."
+            refreshMetadata()
+        } else if finalStatus == 3 {
+            statusText = "PRG запросил дополнительный файл, которого нет среди импортированных."
+        } else {
+            let error = bmw_probe_last_error(session)
+            statusText = "Ошибка разбора SGBD. Код EDIABAS: \(error). Проверь файл и соответствие формату PRG/GRP."
+        }
+    }
+
+    private func serviceFileRequests(startingAt initialStatus: Int32) -> Int32 {
+        guard let session else { return 1 }
+        var status = initialStatus
+        var steps = 0
+
+        while status == 3 && steps < 32 {
+            steps += 1
+            var length = 0
+            let requestedName: String
+            if let bytes = bmw_probe_request_bytes(session, &length), length > 0 {
+                let request = Data(bytes: bytes, count: length)
+                let nameBytes = request.prefix { $0 != 0 }
+                requestedName = String(decoding: nameBytes, as: UTF8.self).lowercased()
+            } else {
+                status = 1
+                break
+            }
+
+            guard let data = fileData[requestedName] else {
+                bmw_probe_reply_file(session, 1, nil, 0)
+                status = bmw_probe_resume(session)
+                break
+            }
+
+            data.withUnsafeBytes { rawBuffer in
+                let bytes = rawBuffer.bindMemory(to: UInt8.self)
+                bmw_probe_reply_file(session, 0, bytes.baseAddress, bytes.count)
+            }
+            status = bmw_probe_resume(session)
+        }
+
+        if steps >= 32 && status == 3 {
+            return 1
+        }
+        return status
+    }
+
+    private func refreshMetadata() {
+        guard let session else { return }
+        ecuName = bmw_probe_ecu_name(session).map(String.init(cString:)) ?? ""
+        origin = bmw_probe_origin(session).map(String.init(cString:)) ?? ""
+        revision = bmw_probe_revision(session).map(String.init(cString:)) ?? ""
+        tableCount = Int(bmw_probe_table_count(session))
+
+        let count = bmw_probe_job_count(session)
+        var parsed: [BMWPRGJobRow] = []
+        if count > 0 {
+            for index in 0..<count {
+                guard let name = bmw_probe_job_name(session, index).map(String.init(cString:)) else {
+                    continue
+                }
+                parsed.append(
+                    BMWPRGJobRow(
+                        name: name,
+                        argumentCount: Int(bmw_probe_job_arg_count(session, index)),
+                        resultCount: Int(bmw_probe_job_result_count(session, index))
+                    )
+                )
+            }
+        }
+        jobs = parsed
+    }
+}
+
+struct BMWPRGInspectorView: View {
+    @StateObject private var model = BMWPRGInspectorModel()
+    @State private var showImporter = false
+
+    private var prgTypes: [UTType] {
+        [UTType(filenameExtension: "prg") ?? .data,
+         UTType(filenameExtension: "grp") ?? .data,
+         .data]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("EDIABAS / TOOL32")
+                        .font(.caption.weight(.bold))
+                        .tracking(2)
+                        .foregroundStyle(.secondary)
+                    Text("PRG Inspector")
+                        .font(.largeTitle.weight(.bold))
+                    Text("Чтение структуры SGBD без подключения к автомобилю.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    showImporter = true
+                } label: {
+                    Label("Импортировать PRG / GRP", systemImage: "doc.badge.plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+
+                if !model.importedFiles.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("ИМПОРТИРОВАННЫЕ ФАЙЛЫ")
+                            .font(.caption.weight(.bold))
+                            .tracking(1)
+                        Picker("SGBD", selection: Binding(
+                            get: { model.selectedFileName ?? "" },
+                            set: { model.selectedFileName = $0; model.loadSelectedFile() }
+                        )) {
+                            ForEach(model.importedFiles, id: \.self) { name in
+                                Text(name).tag(name)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("СОСТОЯНИЕ")
+                        .font(.caption.weight(.bold))
+                        .tracking(1)
+                    Text(model.statusText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    if !model.ecuName.isEmpty {
+                        metadataRow("ECU", model.ecuName)
+                    }
+                    if !model.origin.isEmpty {
+                        metadataRow("Origin", model.origin)
+                    }
+                    if !model.revision.isEmpty {
+                        metadataRow("Revision", model.revision)
+                    }
+                    if model.isLoaded {
+                        metadataRow("Таблицы", String(model.tableCount))
+                        metadataRow("Задания", String(model.jobs.count))
+                    }
+                }
+                .padding(14)
+                .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
+
+                if model.isLoaded {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("ЗАДАНИЯ ECU")
+                            .font(.caption.weight(.bold))
+                            .tracking(1)
+                        ForEach(model.jobs) { job in
+                            HStack(alignment: .top, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(job.name)
+                                        .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                                    Text("Аргументы: \(job.argumentCount) · Результаты: \(job.resultCount)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(.vertical, 5)
+                            Divider()
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("ДВИЖОК")
+                        .font(.caption.weight(.bold))
+                        .tracking(1)
+                    Text("BEST/2 runtime · EDIABASX embedded")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Based on PROBE by Michał Jaskólski")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Link("Исходный проект и лицензия", destination: URL(string: "https://github.com/emdzej/ediabasx-embedded")!)
+                        .font(.caption)
+                }
+                .padding(.top, 4)
+            }
+            .padding(20)
+        }
+        .background(Color(red: 0.035, green: 0.04, blue: 0.05))
+        .navigationTitle("PRG Inspector")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: prgTypes,
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                model.importFiles(urls)
+            case .failure(let error):
+                model.statusText = "Ошибка импорта: \(error.localizedDescription)"
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func metadataRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .multilineTextAlignment(.trailing)
+        }
+        .font(.caption)
+    }
+}
