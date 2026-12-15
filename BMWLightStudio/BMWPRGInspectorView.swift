@@ -125,7 +125,10 @@ private final class BMWPRGInspectorModel: ObservableObject {
             if let bytes = bmw_probe_request_bytes(session, &length), length > 0 {
                 let request = Data(bytes: UnsafeRawPointer(bytes), count: length)
                 let nameBytes = request.prefix { $0 != 0 }
-                requestedName = String(decoding: nameBytes, as: UTF8.self).lowercased()
+                let requestedPath = String(decoding: nameBytes, as: UTF8.self)
+                    .replacingOccurrences(of: "\\\\", with: "/")
+                requestedName = requestedPath.split(separator: "/").last.map(String.init)?.lowercased()
+                    ?? requestedPath.lowercased()
             } else {
                 status = 1
                 break
