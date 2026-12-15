@@ -846,3 +846,15 @@ assert 'prgReference: "LM60.prg"' in transport
 assert 'prgReference: "LM_e65.prg"' in transport
 assert "PRG: " in profile_view
 print("PASS: published LM60.prg and LM_e65.prg references are displayed without inventing SGBD names")
+
+
+# Tool32 job names are kept as non-executable references by ECU family.
+assert "enum BMWTool32JobCatalog" in transport
+assert "BMWTool32JobCatalog.jobs" in profile_view
+assert 'jobName: "steuern_lampen_digital"' in transport
+assert 'jobName: "_RESET_KURZSCHLUSS_SPERRE"' in transport
+assert 'jobName: "STEUERN_RESET_KURZSCHLUSSABSCHALTUNG"' in transport
+assert "reportedExecuted" in transport
+assert "здесь они не запускаются" in profile_view.lower()
+assert "The app does not execute them." in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+print("PASS: Tool32 job references are catalogued by ECU family and remain non-executable")
