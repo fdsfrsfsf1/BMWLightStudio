@@ -389,6 +389,16 @@ struct BMWPRGInspectorView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                        } else if let lightingProfile = BMWLightingModuleVehicleCatalog.profiles.first(where: {
+                            $0.prgReference?.caseInsensitiveCompare(model.selectedFileName ?? "") == .orderedSame
+                        }) {
+                            metadataRow("Световой блок", lightingProfile.module)
+                            metadataRow("Справочные кузова", lightingProfile.chassis)
+                            metadataRow("Шина", lightingProfile.diagnosticBus)
+                            Text(lightingProfile.note)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         } else {
                             metadataRow("Профиль", "Нет точного совпадения · raw only")
                         }
