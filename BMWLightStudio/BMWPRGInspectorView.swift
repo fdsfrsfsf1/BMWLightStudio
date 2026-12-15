@@ -113,7 +113,7 @@ private final class BMWPRGInspectorModel: ObservableObject {
             var length = 0
             let requestedName: String
             if let bytes = bmw_probe_request_bytes(session, &length), length > 0 {
-                let request = Data(bytes: bytes, count: length)
+                let request = Data(bytes: UnsafeRawPointer(bytes), count: length)
                 let nameBytes = request.prefix { $0 != 0 }
                 requestedName = String(decoding: nameBytes, as: UTF8.self).lowercased()
             } else {
@@ -140,20 +140,26 @@ private final class BMWPRGInspectorModel: ObservableObject {
         return status
     }
 
+    private func cString(_ pointer: UnsafePointer<CChar>?) -> String {
+        guard let pointer else { return "" }
+        return String(cString: pointer)
+    }
+
     private func refreshMetadata() {
         guard let session else { return }
-        ecuName = bmw_probe_ecu_name(session).map(String.init(cString:)) ?? ""
-        origin = bmw_probe_origin(session).map(String.init(cString:)) ?? ""
-        revision = bmw_probe_revision(session).map(String.init(cString:)) ?? ""
+        ecuName = cString(bmw_probe_ecu_name(session))
+        origin = cString(bmw_probe_origin(session))
+        revision = cString(bmw_probe_revision(session))
         tableCount = Int(bmw_probe_table_count(session))
 
         let count = bmw_probe_job_count(session)
         var parsed: [BMWPRGJobRow] = []
         if count > 0 {
             for index in 0..<count {
-                guard let name = bmw_probe_job_name(session, index).map(String.init(cString:)) else {
+                guard let namePointer = bmw_probe_job_name(session, index) else {
                     continue
                 }
+                let name = String(cString: namePointer)
                 parsed.append(
                     BMWPRGJobRow(
                         name: name,
