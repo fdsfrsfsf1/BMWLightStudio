@@ -262,7 +262,9 @@ struct BMWPRGInspectorView: View {
                             get: { model.selectedFileName ?? "" },
                             set: { model.selectedFileName = $0; model.loadSelectedFile() }
                         )) {
-                            ForEach(model.importedFiles, id: \.self) { name in
+                            ForEach(model.importedFiles.filter {
+                                $0.hasSuffix(".prg") || $0.hasSuffix(".grp")
+                            }, id: \.self) { name in
                                 Text(name).tag(name)
                             }
                         }
