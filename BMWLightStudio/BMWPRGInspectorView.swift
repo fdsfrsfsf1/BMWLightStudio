@@ -320,6 +320,7 @@ private final class BMWPRGInspectorModel: ObservableObject {
 struct BMWPRGInspectorView: View {
     @StateObject private var model = BMWPRGInspectorModel()
     @State private var showImporter = false
+    @State private var jobArguments = ""
 
     private var prgTypes: [UTType] {
         [UTType(filenameExtension: "prg") ?? .data,
@@ -426,6 +427,39 @@ struct BMWPRGInspectorView: View {
                                     }
                                 }
                             }
+                        }
+
+                        TextField("Аргументы Tool32, например AUSGANG_FL_LINKS;ein", text: $jobArguments)
+                            .font(.system(.caption, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+
+                        Button {
+                            model.runOfflineDryRun(arguments: jobArguments)
+                        } label: {
+                            Label("Анализировать задание без отправки", systemImage: "waveform.path.ecg")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(model.jobs.isEmpty)
+
+                        if !model.dryRunStatus.isEmpty {
+                            Text(model.dryRunStatus)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(model.dryRunTrace.indices, id: \.self) { index in
+                            Text(model.dryRunTrace[index])
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                        }
+                        if !model.dryRunRequestHex.isEmpty {
+                            Text("ПЕРВЫЙ ЗАПРОС PRG · ПЕРЕДАЧА НЕ ВЫПОЛНЯЛАСЬ")
+                                .font(.caption.weight(.bold))
+                                .tracking(0.7)
+                            Text(model.dryRunRequestHex)
+                                .font(.system(size: 12, design: .monospaced))
+                                .textSelection(.enabled)
                         }
                     }
                 }
