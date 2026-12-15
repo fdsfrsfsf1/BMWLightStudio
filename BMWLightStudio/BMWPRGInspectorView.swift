@@ -78,7 +78,14 @@ private final class BMWPRGInspectorModel: ObservableObject {
     }
 
     func loadSelectedFile() {
-        guard let session, let selectedFileName else { return }
+        if let currentSession = session {
+            bmw_probe_destroy(currentSession)
+        }
+        session = bmw_probe_create()
+        guard let session, let selectedFileName else {
+            statusText = "Не удалось создать EDIABASX runtime."
+            return
+        }
         isLoaded = false
         jobs = []
         selectedJobName = nil
