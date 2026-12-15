@@ -63,3 +63,17 @@ A positive response to a read-only status service does not prove that the status
 Build the common layers first: BLE adapter transport, KWP/diagnostic framing, ECU discovery, exact identity matching, profile selection, raw evidence capture, and per-profile regression fixtures. Populate FRM2/FRM3 and other variants from public diagnostic data, SGBD/PRG definitions, and bench/vehicle traces. Only then add their read-only and actuator capabilities.
 
 The user vehicle is no longer a development dependency. No live actuator command is sent by the current application.
+
+
+## LampNrTexte reference data and reset-job boundary
+
+The public BimmerGuide reference publishes separate tables for FRM_87 and FRM_70. BMW Light Studio includes both tables in the diagnostic screen, with the original German symbol and a Russian description.
+
+- FRM_87 / FRM1: IDs 0x00 through 0x1F.
+- FRM_70 / FRM2/FRM3: IDs 0x00 through 0x25.
+- The source associates these IDs with STATUS_LAMPEN_KURZSCHLUSS_COUNTER and the reset jobs _RESET_KURZSCHLUSS_SPERRE (FRM_87) / STEUERN_RESET_KURZSCHLUSSABSCHALTUNG (FRM_70).
+- The same source mentions LM60.prg and LM_e65.prg as separate light-module program files for E60 and E65 families.
+
+These IDs are Tool32 lamp/counter/reset references, not proof of direct output activation command IDs. The app does not execute reset jobs or output-control commands. The FRM_87 and FRM_70 tables also differ at some positions and contain equipment/market-dependent meanings, so the profile selector must remain explicit.
+
+Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/ (LampNrTexte tables and Tool32 job names).
