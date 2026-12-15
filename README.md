@@ -1,6 +1,6 @@
 # BMW Light Studio
 
-iOS companion app for BMW E-series lighting diagnostics, currently configured around the user's BMW E90 (2006) and vLinker BM+ / BM-IOS BLE adapter.
+iOS companion app for BMW E-series lighting diagnostics and FRM output-control research. The architecture is profile-based and is not tied to one vehicle. Live functions are enabled only for ECU variants with independently verified identification, status layouts, actuator requests, and safe control restoration.
 
 ## Current implementation
 
@@ -33,7 +33,7 @@ An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` da
 
 ## ECU profile coverage
 
-The current vehicle-specific diagnostic profile is **FRM_87 / FRM1**, based on the captured E90 (2006) session and the matching hardware-number evidence documented above. This does not establish support for every BMW E-series vehicle or every FRM generation. FRM_70 / FRM2 / FRM3 variants, other ECU addresses, coding variants, and their lamp-status layouts are not yet profiled or verified. The app must not treat a vehicle as supported merely because it belongs to the E-series. Until a variant has its own validated identification and read-only fixtures, its live status decoding and output controls remain unavailable.
+The profile registry is now vehicle-independent and separates FRM1, FRM2, FRM3, and reference-only SGBD entries. The only hardware identity currently backed by a complete checksum-valid sample is **FRM_87 / FRM1**, part number `9128184`, from the E90 reference capture. FRM_70 has a public Tool32 job reference but no verified wire-level actuator sequence. FRM2 and FRM3 are represented as pending profiles, not as supported live implementations. Other ECU addresses, coding variants, and lamp-status layouts must be added from exact identification evidence and validated fixtures. The app must not treat a vehicle as supported merely because it belongs to the E-series.
 
 ## FRM_87 lamp-channel reference
 
