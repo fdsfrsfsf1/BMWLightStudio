@@ -784,3 +784,9 @@ assert "Vehicle-independent FRM profile architecture" in (ROOT / "docs/FRM_PROFI
 assert "The user vehicle is no longer a development dependency." in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 print("PASS: vehicle-independent FRM registry has explicit FRM1/FRM2/FRM3 entries and exact-match resolution")
 print("PASS: every registered profile keeps actuator control disabled")
+
+
+profile_view = (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
+assert "BMWFRMProfileCatalog.profiles" in profile_view
+assert "РЕЕСТР ПРОФИЛЕЙ FRM E-СЕРИИ" in profile_view
+print("PASS: diagnostic screen exposes the vehicle-independent FRM profile registry")
