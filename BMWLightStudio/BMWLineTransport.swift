@@ -105,6 +105,70 @@ enum BMWFRMProfileCatalog {
     }
 }
 
+
+struct BMWFRMVehicleProfileDescriptor: Identifiable {
+    let id: String
+    let chassis: String
+    let lightingModule: String
+    let frmGeneration: BMWFRMGeneration
+    let sgbd: String
+    let diagnosticBus: String
+    let profileID: String
+    let sourceNote: String
+    let liveControlVerified: Bool
+}
+
+/// Public compatibility matrix transcribed as reference metadata.
+/// It does not claim that BMW Light Studio has verified these vehicles or commands.
+enum BMWFRMVehicleProfileCatalog {
+    static let profiles: [BMWFRMVehicleProfileDescriptor] = [
+        .init(
+            id: "e8x-frm1",
+            chassis: "E81 / E82 / E87 / E88",
+            lightingModule: "FRM1",
+            frmGeneration: .frm1,
+            sgbd: "FRM_87",
+            diagnosticBus: "BMW K-Line",
+            profileID: "frm1-frm87-9128184",
+            sourceNote: "Справочная матрица совместимости BimGlow; независимая проверка BMW Light Studio не выполнена.",
+            liveControlVerified: false
+        ),
+        .init(
+            id: "e8x-frm23",
+            chassis: "E81 / E82 / E87 / E88",
+            lightingModule: "FRM2 / FRM3",
+            frmGeneration: .frm2,
+            sgbd: "FRM_70",
+            diagnosticBus: "D-CAN",
+            profileID: "frm70-reference",
+            sourceNote: "Справочная матрица совместимости BimGlow; команды FRM_70 не перенесены без проверки.",
+            liveControlVerified: false
+        ),
+        .init(
+            id: "e9x-frm1",
+            chassis: "E90 / E91 / E92 / E93",
+            lightingModule: "FRM1",
+            frmGeneration: .frm1,
+            sgbd: "FRM_87",
+            diagnosticBus: "BMW K-Line",
+            profileID: "frm1-frm87-9128184",
+            sourceNote: "Справочная матрица совместимости BimGlow; идентификатор 9128184 подтверждён только на эталонном E90.",
+            liveControlVerified: false
+        ),
+        .init(
+            id: "e9x-frm23",
+            chassis: "E90 / E91 / E92 / E93",
+            lightingModule: "FRM2 / FRM3",
+            frmGeneration: .frm2,
+            sgbd: "FRM_70",
+            diagnosticBus: "D-CAN",
+            profileID: "frm70-reference",
+            sourceNote: "Справочная матрица совместимости BimGlow; команды FRM_70 не перенесены без проверки.",
+            liveControlVerified: false
+        )
+    ]
+}
+
 // MARK: - BMW K-Line transport
 
 protocol BMWKLineTransport {
