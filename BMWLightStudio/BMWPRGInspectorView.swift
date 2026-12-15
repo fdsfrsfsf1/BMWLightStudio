@@ -379,6 +379,19 @@ struct BMWPRGInspectorView: View {
                         .foregroundStyle(.secondary)
                     if !model.ecuName.isEmpty {
                         metadataRow("ECU", model.ecuName)
+                        if let profile = BMWFRMProfileCatalog.profile(
+                            manufacturerPartNumber: nil,
+                            sgbdIdentifier: model.ecuName
+                        ) {
+                            metadataRow("Профиль", profile.title)
+                            metadataRow("Готовность", profile.readiness.rawValue)
+                            Text(profile.evidence)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            metadataRow("Профиль", "Нет точного совпадения · raw only")
+                        }
                     }
                     if !model.origin.isEmpty {
                         metadataRow("Origin", model.origin)
