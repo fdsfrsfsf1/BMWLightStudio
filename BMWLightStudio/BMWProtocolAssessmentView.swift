@@ -159,6 +159,39 @@ struct BMWProtocolAssessmentView: View {
                 }
             }
 
+            VStack(alignment: .leading, spacing: 9) {
+                Text("ЗАДАНИЯ TOOL32 / EDIABAS")
+                    .font(.caption.weight(.bold))
+                    .tracking(1)
+
+                Text("Это названия заданий из PRG и публичных примеров. Здесь они не запускаются: для реального выполнения нужен совместимый PRG, его транспорт и проверенный сценарий возврата управления.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+
+                ForEach(BMWTool32JobCatalog.jobs) { job in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(job.jobName)
+                                .font(.caption.monospaced().weight(.semibold))
+                            Spacer()
+                            Text(job.evidence.rawValue)
+                                .font(.system(size: 9))
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        Text("\(job.ecuFile) · \(job.purpose)")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                        if let argument = job.exampleArgument {
+                            Text("Аргумент: \(argument)")
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
