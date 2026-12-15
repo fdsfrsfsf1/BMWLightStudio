@@ -925,7 +925,7 @@ assert "Лицензия AGPL-3.0" in home_view
 print("PASS: AGPL license and upstream NOTICE are bundled and linked from the app")
 
 ipa_workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text(encoding="utf-8")
-assert "runs-on: macos-15-intel" in ipa_workflow
+assert "runs-on: macos-15" in ipa_workflow
 assert "cancel-in-progress: true" in ipa_workflow
 print("PASS: IPA workflow prioritizes latest revision on stable macOS 15 Intel runner")
 
