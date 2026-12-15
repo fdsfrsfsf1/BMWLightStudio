@@ -894,3 +894,12 @@ assert "E90 · 2006" not in home_view
 assert "Based on PROBE by Michał Jaskólski" in prg_view
 assert "AGPL-3.0-only" in engine_doc and "No arbitrary Tool32 job" in engine_doc
 print("PASS: native EDIABASX C core, async PROBE bridge, and offline PRG inspector are integrated")
+
+
+# Preserve AGPL source and required PROBE attribution in the distributed app.
+assert (ROOT / "LICENSE").read_text(encoding="utf-8").startswith("                    GNU AFFERO GENERAL PUBLIC LICENSE")
+assert "Based on PROBE by Michał Jaskólski" in (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+assert "Based on PROBE by Michał Jaskólski" in home_view
+assert "AGPL-3.0" in home_view
+assert "cmake --build build-ediabasx" in (ROOT / ".github/workflows/catalog-safety.yml").read_text(encoding="utf-8")
+print("PASS: AGPL-3.0 license, required attribution, and embedded engine C tests are wired into the project")
