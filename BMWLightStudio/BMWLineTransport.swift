@@ -195,13 +195,103 @@ enum BMWLightingModuleVehicleCatalog {
     static let profiles: [BMWLightingModuleVehicleProfile] = [
         .init(id: "e60-e61-vfl-lm1", chassis: "E60 / E61 · VFL", module: "LM1 / LM_AHL", sgbd: nil, diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Профиль другого поколения светового блока. Нужна отдельная идентификация и проверка транспорта.", outputControlEnabled: false),
         .init(id: "e60-e61-lci-lm2", chassis: "E60 / E61 · LCI", module: "LM2", sgbd: nil, diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "Профиль LM2 из справочной матрицы BimGlow; реализация BMW Light Studio отсутствует.", outputControlEnabled: false),
-        .init(id: "e63-e64-vfl-lm1", chassis: "E63 / E64 · VFL", module: "LM1 / LM_AHL", sgbd: "LM_OLD", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Профиль LM1/LM_AHL из справочной матрицы; адреса и команды не подтверждены.", outputControlEnabled: false),
-        .init(id: "e63-e64-lci-lm2", chassis: "E63 / E64 · LCI", module: "LM2 / LM_AHL_2", sgbd: "LM2", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "Профиль LM2/LM_AHL_2 из справочной матрицы; реализация отсутствует.", outputControlEnabled: false),
+        .init(id: "e63-e64-vfl-lm1", chassis: "E63 / E64 · VFL", module: "LM1 / LM_AHL", sgbd: nil, diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Профиль LM1/LM_AHL из справочной матрицы; адреса и команды не подтверждены.", outputControlEnabled: false),
+        .init(id: "e63-e64-lci-lm2", chassis: "E63 / E64 · LCI", module: "LM2 / LM_AHL_2", sgbd: nil, diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "Профиль LM2/LM_AHL_2 из справочной матрицы; реализация отсутствует.", outputControlEnabled: false),
         .init(id: "e65-e66-lme65", chassis: "E65 / E66", module: "LM_E65_2", sgbd: nil, diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Отдельная архитектура светового блока E65/E66; нельзя использовать команды FRM или LM2 без проверки.", outputControlEnabled: false),
         .init(id: "e8x-frm1", chassis: "E81 / E82 / E87 / E88", module: "FRM1 / FRM_87", sgbd: "FRM_87", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
         .init(id: "e8x-frm23", chassis: "E81 / E82 / E87 / E88", module: "FRM2 / FRM3 / FRM_70", sgbd: "FRM_70", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "FRM2 и FRM3 объединены в справочной строке; конкретные варианты ПО и команды не подтверждены.", outputControlEnabled: false),
         .init(id: "e9x-frm1", chassis: "E90 / E91 / E92 / E93", module: "FRM1 / FRM_87", sgbd: "FRM_87", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
         .init(id: "e9x-frm23", chassis: "E90 / E91 / E92 / E93", module: "FRM2 / FRM3 / FRM_70", sgbd: "FRM_70", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "FRM2 и FRM3 объединены в справочной строке; конкретные варианты ПО и команды не подтверждены.", outputControlEnabled: false)
+    ]
+}
+
+
+
+struct BMWFRMLampReferenceEntry: Identifiable {
+    let id: UInt8
+    let symbol: String
+    let title: String
+
+    var hexID: String { String(format: "0x%02X", id) }
+}
+
+/// LampNrTexte IDs are Tool32 lamp/counter/reset references.
+/// They are NOT proven direct-output activation channel numbers.
+enum BMWFRMLampReferenceCatalog {
+    static let frm87: [BMWFRMLampReferenceEntry] = [
+        .init(id: 0x00, symbol: "AUSGANG_FL_LINKS", title: "Дальний свет слева"),
+        .init(id: 0x01, symbol: "AUSGANG_FL_RECHTS", title: "Дальний свет справа"),
+        .init(id: 0x02, symbol: "AUSGANG_AL_LINKS", title: "Ближний свет слева"),
+        .init(id: 0x03, symbol: "AUSGANG_AL_RECHTS", title: "Ближний свет справа"),
+        .init(id: 0x04, symbol: "AUSGANG_BEGRL_LINKS", title: "Габарит слева"),
+        .init(id: 0x05, symbol: "AUSGANG_BEGRL_RECHTS", title: "Габарит справа"),
+        .init(id: 0x06, symbol: "AUSGANG_NSW_LINKS", title: "Передняя ПТФ слева"),
+        .init(id: 0x07, symbol: "AUSGANG_NSW_RECHTS", title: "Передняя ПТФ справа"),
+        .init(id: 0x08, symbol: "AUSGANG_FRA_LINKS_VORN", title: "Передний поворотник слева"),
+        .init(id: 0x09, symbol: "AUSGANG_FRA_RECHTS_VORN", title: "Передний поворотник справа"),
+        .init(id: 0x0A, symbol: "AUSGANG_FRA_LINKS_HINTEN", title: "Задний поворотник слева"),
+        .init(id: 0x0B, symbol: "AUSGANG_FRA_RECHTS_HINTEN", title: "Задний поворотник справа"),
+        .init(id: 0x0C, symbol: "UNBELEGT_1", title: "Не используется"),
+        .init(id: 0x0D, symbol: "AUSGANG_BEL_WBL_TASTE", title: "Подсветка кнопки WBL"),
+        .init(id: 0x0E, symbol: "AUSGANG_BREMSLICHT_LINKS", title: "Стоп-сигнал слева"),
+        .init(id: 0x0F, symbol: "AUSGANG_BREMSLICHT_RECHTS", title: "Стоп-сигнал справа"),
+        .init(id: 0x10, symbol: "AUSGANG_BREMSLICHT_MITTE", title: "Центральный стоп-сигнал"),
+        .init(id: 0x11, symbol: "AUSGANG_SL_BL_LINKS_1", title: "Задний габарит / стоп слева, контур 1"),
+        .init(id: 0x12, symbol: "AUSGANG_SL_BL_RECHTS_1", title: "Задний габарит / стоп справа, контур 1"),
+        .init(id: 0x13, symbol: "AUSGANG_SL_BL_LINKS_2", title: "Задний габарит / стоп слева, контур 2"),
+        .init(id: 0x14, symbol: "AUSGANG_SL_BL_RECHTS_2", title: "Задний габарит / стоп справа, контур 2"),
+        .init(id: 0x15, symbol: "AUSGANG_KZL", title: "Подсветка номерного знака"),
+        .init(id: 0x16, symbol: "AUSGANG_INNENBELEUCHTUNG", title: "Освещение салона"),
+        .init(id: 0x17, symbol: "AUSGANG_NSL_LINKS", title: "Задняя ПТФ слева"),
+        .init(id: 0x18, symbol: "AUSGANG_NSL_RECHTS", title: "Задняя ПТФ справа"),
+        .init(id: 0x19, symbol: "AUSGANG_RFL_LINKS", title: "Фонарь заднего хода слева"),
+        .init(id: 0x1A, symbol: "AUSGANG_RFL_RECHTS", title: "Фонарь заднего хода справа"),
+        .init(id: 0x1B, symbol: "AUSGANG_BFD_LINKS", title: "Brake Force Display слева"),
+        .init(id: 0x1C, symbol: "AUSGANG_BFD_RECHTS", title: "Brake Force Display справа"),
+        .init(id: 0x1D, symbol: "AUSGANG_KL_58G", title: "Клемма 58g"),
+        .init(id: 0x1E, symbol: "AUSGANG_FLC_LED", title: "LED-индикатор контроля света"),
+        .init(id: 0x1F, symbol: "AUSGANG_VORFELD_BEL", title: "Подсветка пространства вокруг автомобиля")
+    ]
+
+    static let frm70: [BMWFRMLampReferenceEntry] = [
+        .init(id: 0x00, symbol: "AUSGANG_FL_LINKS", title: "Дальний свет / поворотное освещение слева"),
+        .init(id: 0x01, symbol: "AUSGANG_FL_RECHTS", title: "Дальний свет / поворотное освещение справа"),
+        .init(id: 0x02, symbol: "AUSGANG_AL_LINKS", title: "Ближний свет слева"),
+        .init(id: 0x03, symbol: "AUSGANG_AL_RECHTS", title: "Ближний свет справа"),
+        .init(id: 0x04, symbol: "AUSGANG_BEGRL_LINKS", title: "Габарит слева"),
+        .init(id: 0x05, symbol: "AUSGANG_BEGRL_RECHTS", title: "Габарит справа"),
+        .init(id: 0x06, symbol: "AUSGANG_NSW_LINKS", title: "Передняя ПТФ слева; на отдельных PL3 может быть иной выход"),
+        .init(id: 0x07, symbol: "AUSGANG_NSW_RECHTS", title: "Передняя ПТФ справа; на отдельных PL3 может быть иной выход"),
+        .init(id: 0x08, symbol: "AUSGANG_FRA_LINKS_VORN", title: "Передний поворотник слева"),
+        .init(id: 0x09, symbol: "AUSGANG_FRA_RECHTS_VORN", title: "Передний поворотник справа"),
+        .init(id: 0x0A, symbol: "AUSGANG_FRA_LINKS_HINTEN", title: "Задний поворотник слева"),
+        .init(id: 0x0B, symbol: "AUSGANG_FRA_RECHTS_HINTEN", title: "Задний поворотник справа"),
+        .init(id: 0x0C, symbol: "AUSGANG_R56_CS_ORANGE", title: "Дополнительный LED-поворотник слева / специальная функция R56"),
+        .init(id: 0x0D, symbol: "AUSGANG_R56_CS_BLAU", title: "Дополнительный LED-поворотник справа / специальная функция R56"),
+        .init(id: 0x0E, symbol: "AUSGANG_BREMSLICHT_LINKS", title: "Стоп-сигнал слева; на отдельных PL3 может быть ДХО"),
+        .init(id: 0x0F, symbol: "AUSGANG_BREMSLICHT_RECHTS", title: "Стоп-сигнал справа; на отдельных PL3 может быть ПТФ или ДХО"),
+        .init(id: 0x10, symbol: "AUSGANG_BREMSLICHT_MITTE", title: "Центральный стоп-сигнал"),
+        .init(id: 0x11, symbol: "AUSGANG_SL_BL_LINKS_1", title: "Задний габарит / стоп слева, контур 1"),
+        .init(id: 0x12, symbol: "AUSGANG_SL_BL_RECHTS_1", title: "Задний габарит / стоп справа, контур 1"),
+        .init(id: 0x13, symbol: "AUSGANG_E70_SL_BL_LINKS_2_R56_SML_LV_RH", title: "E70: задний габарит слева, контур 2; R56: боковой маркер"),
+        .init(id: 0x14, symbol: "AUSGANG_E70_SL_BL_RECHTS_2_R56_SML_RV_LH", title: "E70: задний габарит справа, контур 2; R56: боковой маркер"),
+        .init(id: 0x15, symbol: "AUSGANG_KZL", title: "Подсветка номерного знака"),
+        .init(id: 0x16, symbol: "AUSGANG_INNENBELEUCHTUNG", title: "Освещение салона"),
+        .init(id: 0x17, symbol: "AUSGANG_NSL_LINKS", title: "Задняя ПТФ слева / для отдельных рынков Brake Force Display"),
+        .init(id: 0x18, symbol: "AUSGANG_NSL_RECHTS", title: "Задняя ПТФ справа / для отдельных рынков Brake Force Display"),
+        .init(id: 0x19, symbol: "AUSGANG_RFL_LINKS", title: "Фонарь заднего хода слева"),
+        .init(id: 0x1A, symbol: "AUSGANG_RFL_RECHTS", title: "Фонарь заднего хода справа"),
+        .init(id: 0x1B, symbol: "AUSGANG_BFD_LINKS", title: "Brake Force Display слева"),
+        .init(id: 0x1C, symbol: "AUSGANG_BFD_RECHTS", title: "Brake Force Display справа"),
+        .init(id: 0x1D, symbol: "AUSGANG_DRL_LINKS", title: "Дневной ходовой свет слева"),
+        .init(id: 0x1E, symbol: "AUSGANG_DRL_RECHTS", title: "Дневной ходовой свет справа"),
+        .init(id: 0x1F, symbol: "AUSGANG_KLEMME_58G", title: "Клемма 58g"),
+        .init(id: 0x20, symbol: "AUSGANG_BIXENONKLAPPE", title: "Шторка биксенона"),
+        .init(id: 0x21, symbol: "AUSGANG_SMC", title: "SMC / управление адаптивным светом"),
+        .init(id: 0x22, symbol: "AUSGANG_FRA_ZUSATZ_LINKS", title: "Дополнительный поворотник слева, FRM3R"),
+        .init(id: 0x23, symbol: "AUSGANG_FRA_ZUSATZ_RECHTS", title: "Дополнительный поворотник справа, FRM3R"),
+        .init(id: 0x24, symbol: "AUSGANG_FUSSRAUMLEUCHTE", title: "Подсветка ног, FRM3R"),
+        .init(id: 0x25, symbol: "AUSGANG_R56_CS_GRUEN", title: "Специальная функция R56 / подсветка блока управления")
     ]
 }
 
