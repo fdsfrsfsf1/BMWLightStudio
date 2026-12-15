@@ -160,6 +160,13 @@ struct HomeView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
+
+                    Link(
+                        "Based on PROBE by Michał Jaskólski · AGPL-3.0",
+                        destination: URL(string: "https://github.com/emdzej/ediabasx-embedded")!
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
                 .padding(20)
             }
