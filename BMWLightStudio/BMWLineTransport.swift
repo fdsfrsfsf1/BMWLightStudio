@@ -296,6 +296,41 @@ enum BMWFRMLampReferenceCatalog {
     ]
 }
 
+
+
+enum BMWTool32JobEvidence: String {
+    case documented = "Задание описано в справочнике"
+    case observedInPRGViewer = "Задание видно в PRG"
+    case reportedExecuted = "Есть публичный пример выполнения"
+}
+
+struct BMWTool32JobReference: Identifiable {
+    let id: String
+    let ecuFile: String
+    let jobName: String
+    let purpose: String
+    let exampleArgument: String?
+    let evidence: BMWTool32JobEvidence
+}
+
+/// Job-level references from public Tool32/EDIABAS material.
+/// These are not raw KWP frames and are never executable from this catalog.
+enum BMWTool32JobCatalog {
+    static let jobs: [BMWTool32JobReference] = [
+        .init(id: "frm87-counter", ecuFile: "FRM_87.prg", jobName: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER", purpose: "Чтение счётчиков короткого замыкания по выходам FRM1.", exampleArgument: nil, evidence: .documented),
+        .init(id: "frm87-reset", ecuFile: "FRM_87.prg", jobName: "_RESET_KURZSCHLUSS_SPERRE", purpose: "Сброс блокировки короткого замыкания для выбранного выхода FRM1. Это не тест включения лампы.", exampleArgument: "Номер из LampNrTexte", evidence: .documented),
+        .init(id: "frm70-counter", ecuFile: "FRM_70.prg", jobName: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER", purpose: "Чтение счётчиков короткого замыкания по выходам FRM2/FRM3.", exampleArgument: nil, evidence: .documented),
+        .init(id: "frm70-reset", ecuFile: "FRM_70.prg", jobName: "STEUERN_RESET_KURZSCHLUSSABSCHALTUNG", purpose: "Сброс блокировки выбранного выхода FRM2/FRM3. Не является активацией света.", exampleArgument: "Номер из LampNrTexte", evidence: .documented),
+        .init(id: "frm70-lamp-digital", ecuFile: "FRM_70.prg", jobName: "steuern_lampen_digital", purpose: "Цифровое управление выходом лампы; публичный пример успешного запуска на FRM_70/E70.", exampleArgument: "AUSGANG_FL_LINKS;ein / AUSGANG_FL_LINKS;aus", evidence: .reportedExecuted),
+        .init(id: "lm60-lamp-digital", ecuFile: "LM60.prg", jobName: "steuern_lampen_digital", purpose: "Цифровое управление выходом светового модуля LM60; имя задания видно в публичном PRG/Tool32 примере.", exampleArgument: nil, evidence: .observedInPRGViewer),
+        .init(id: "lm60-dimmer-status", ecuFile: "LM60.prg", jobName: "status_dimmerwt", purpose: "Чтение состояния диммера.", exampleArgument: nil, evidence: .observedInPRGViewer),
+        .init(id: "lm60-dimmer", ecuFile: "LM60.prg", jobName: "steuern_dimmwert", purpose: "Управление значением яркости.", exampleArgument: nil, evidence: .observedInPRGViewer),
+        .init(id: "lm60-pwm", ecuFile: "LM60.prg", jobName: "steuern_lampen_pwm", purpose: "Управление лампами через PWM.", exampleArgument: nil, evidence: .observedInPRGViewer),
+        .init(id: "lm60-lamp-dimm", ecuFile: "LM60.prg", jobName: "steuern_lamp_dimmwert", purpose: "Управление яркостью отдельного выхода.", exampleArgument: nil, evidence: .observedInPRGViewer),
+        .init(id: "lm60-lamp-dimm-lear", ecuFile: "LM60.prg", jobName: "steuern_lamp_dimmwert_lear", purpose: "Вариант управления яркостью отдельного выхода.", exampleArgument: nil, evidence: .observedInPRGViewer)
+    ]
+}
+
 // MARK: - BMW K-Line transport
 
 protocol BMWKLineTransport {
