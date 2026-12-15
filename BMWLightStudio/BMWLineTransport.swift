@@ -182,7 +182,7 @@ struct BMWLightingModuleVehicleProfile: Identifiable {
     let id: String
     let chassis: String
     let module: String
-    let sgbd: String
+    let sgbd: String?
     let diagnosticBus: String
     let evidence: BMWLightingModuleEvidence
     let note: String
@@ -193,11 +193,11 @@ struct BMWLightingModuleVehicleProfile: Identifiable {
 /// These rows are catalogued for coverage planning only; no output command is enabled.
 enum BMWLightingModuleVehicleCatalog {
     static let profiles: [BMWLightingModuleVehicleProfile] = [
-        .init(id: "e60-e61-vfl-lm1", chassis: "E60 / E61 · VFL", module: "LM1 / LM_AHL", sgbd: "LM_OLD", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Профиль другого поколения светового блока. Нужна отдельная идентификация и проверка транспорта.", outputControlEnabled: false),
-        .init(id: "e60-e61-lci-lm2", chassis: "E60 / E61 · LCI", module: "LM2", sgbd: "LM2", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "Профиль LM2 из справочной матрицы BimGlow; реализация BMW Light Studio отсутствует.", outputControlEnabled: false),
+        .init(id: "e60-e61-vfl-lm1", chassis: "E60 / E61 · VFL", module: "LM1 / LM_AHL", sgbd: nil, diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Профиль другого поколения светового блока. Нужна отдельная идентификация и проверка транспорта.", outputControlEnabled: false),
+        .init(id: "e60-e61-lci-lm2", chassis: "E60 / E61 · LCI", module: "LM2", sgbd: nil, diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "Профиль LM2 из справочной матрицы BimGlow; реализация BMW Light Studio отсутствует.", outputControlEnabled: false),
         .init(id: "e63-e64-vfl-lm1", chassis: "E63 / E64 · VFL", module: "LM1 / LM_AHL", sgbd: "LM_OLD", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Профиль LM1/LM_AHL из справочной матрицы; адреса и команды не подтверждены.", outputControlEnabled: false),
         .init(id: "e63-e64-lci-lm2", chassis: "E63 / E64 · LCI", module: "LM2 / LM_AHL_2", sgbd: "LM2", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "Профиль LM2/LM_AHL_2 из справочной матрицы; реализация отсутствует.", outputControlEnabled: false),
-        .init(id: "e65-e66-lme65", chassis: "E65 / E66", module: "LM_E65_2", sgbd: "LM_E65_2", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Отдельная архитектура светового блока E65/E66; нельзя использовать команды FRM или LM2 без проверки.", outputControlEnabled: false),
+        .init(id: "e65-e66-lme65", chassis: "E65 / E66", module: "LM_E65_2", sgbd: nil, diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Отдельная архитектура светового блока E65/E66; нельзя использовать команды FRM или LM2 без проверки.", outputControlEnabled: false),
         .init(id: "e8x-frm1", chassis: "E81 / E82 / E87 / E88", module: "FRM1 / FRM_87", sgbd: "FRM_87", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
         .init(id: "e8x-frm23", chassis: "E81 / E82 / E87 / E88", module: "FRM2 / FRM3 / FRM_70", sgbd: "FRM_70", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "FRM2 и FRM3 объединены в справочной строке; конкретные варианты ПО и команды не подтверждены.", outputControlEnabled: false),
         .init(id: "e9x-frm1", chassis: "E90 / E91 / E92 / E93", module: "FRM1 / FRM_87", sgbd: "FRM_87", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
