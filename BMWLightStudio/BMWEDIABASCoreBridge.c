@@ -108,6 +108,14 @@ const char *bmw_probe_job_name(const bmw_probe_session_t *session, size_t index)
     const edxn_prg_t *prg = loaded_prg(session);
     return prg && index < prg->job_count ? prg->jobs[index].name : NULL;
 }
+size_t bmw_probe_job_arg_count(const bmw_probe_session_t *session, size_t index) {
+    const edxn_prg_t *prg = loaded_prg(session);
+    return prg && index < prg->job_count ? prg->jobs[index].arg_count : 0;
+}
+size_t bmw_probe_job_result_count(const bmw_probe_session_t *session, size_t index) {
+    const edxn_prg_t *prg = loaded_prg(session);
+    return prg && index < prg->job_count ? prg->jobs[index].result_count : 0;
+}
 size_t bmw_probe_table_count(const bmw_probe_session_t *session) {
     const edxn_prg_t *prg = loaded_prg(session);
     return prg ? prg->table_count : 0;
