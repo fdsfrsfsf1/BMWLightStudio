@@ -903,3 +903,13 @@ assert "Based on PROBE by Michał Jaskólski" in home_view
 assert "AGPL-3.0" in home_view
 assert "cmake --build build-ediabasx" in (ROOT / ".github/workflows/catalog-safety.yml").read_text(encoding="utf-8")
 print("PASS: AGPL-3.0 license, required attribution, and embedded engine C tests are wired into the project")
+
+
+assert "edxn_prg_describe" in bridge_c
+assert "bmw_probe_description_count" in bridge_c
+assert "bmw_probe_description_key" in bridge_c
+assert "bmw_probe_description_value" in bridge_c
+assert "bmw_probe_description_count(session)" in prg_view
+assert "Пояснение аргумента" in prg_view
+assert "selectedJobName" in prg_view
+print("PASS: PRG inspector exposes per-job argument and result descriptions without executing jobs")
