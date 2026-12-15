@@ -946,6 +946,6 @@ assert "Нет точного совпадения · raw only" in prg_view
 print("PASS: imported SGBD is matched only by exact FRM identifier; unknown PRG remains raw-only")
 
 assert "BMWLightingModuleVehicleCatalog.profiles.first(where:" in prg_view
-assert "prgReference?.caseInsensitiveCompare" in prg_view
+assert "$0.prgReference?.lowercased() == selectedFileName.lowercased()" in prg_view
 assert "Справочные кузова" in prg_view
 print("PASS: LM60/LM_e65 PRG files map by exact published filename without invented SGBD identifiers")
