@@ -43,3 +43,10 @@ The pinned source and its LICENSE / NOTICE.md are kept in the submodule. The app
 - No FRM actuator request is enabled.
 - Read-only PRG inspection does not establish that a job is safe.
 - Before enabling a lamp job, validate the exact SGBD revision, argument schema, request/response transport, negative responses, stop behavior, and control-return sequence.
+
+
+## Offline job dry-run
+
+The PRG Inspector can now execute a selected BEST/2 job in a no-transport dry-run. It virtually acknowledges only connection setup, parameter setup, answer-length setup, and timer requests. It stops before the first SEND/RAW/frequent-I/O operation and displays the requested bytes. If the job asks for a real interface value (ignition, battery, port, or other state), the dry-run stops rather than inventing a value.
+
+This exposes the first wire request encoded by a user-supplied PRG without connecting to a vehicle or adapter. The displayed bytes are the PRG's transport request before any profile-specific ELM framing; they are not automatically safe to transmit. The dry-run never calls BluetoothManager and never writes to the adapter.
