@@ -823,3 +823,21 @@ assert "E60 / E61 · VFL" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_te
 assert "E65 / E66" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 assert "not every vehicle/adapter combination has been tested" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 print("PASS: E-series lighting matrix includes LM and FRM families, exact source rows, and no guessed SGBD values")
+
+
+# Published Tool32 LampNrTexte references are separate for FRM1 and FRM2/3.
+assert "struct BMWFRMLampReferenceEntry" in transport
+assert "enum BMWFRMLampReferenceCatalog" in transport
+assert "BMWFRMLampReferenceCatalog.frm87" in profile_view
+assert "BMWFRMLampReferenceCatalog.frm70" in profile_view
+assert "selectedLampReferenceProfile" in profile_view
+assert "Это не команды включения ламп." in profile_view
+frm87_refs = transport.split("static let frm87:", 1)[1].split("static let frm70:", 1)[0]
+frm70_refs = transport.split("static let frm70:", 1)[1].split("// MARK: - BMW K-Line transport", 1)[0]
+assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm87_refs)) == 32
+assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm70_refs)) == 38
+assert "Tool32 lamp/counter/reset references" in transport
+assert "_RESET_KURZSCHLUSS_SPERRE" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "not as direct lamp activation" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "The app does not execute those reset jobs" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+print("PASS: FRM1 and FRM2/3 LampNrTexte tables include 32 and 38 Tool32 reference entries; no actuator mapping implied")
