@@ -2,6 +2,7 @@
 #include "probe/ediabas.h"
 #include "probe/results.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 struct bmw_probe_session {
