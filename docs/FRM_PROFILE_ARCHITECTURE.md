@@ -74,6 +74,6 @@ The public BimmerGuide reference publishes separate tables for FRM_87 and FRM_70
 - The source associates these IDs with STATUS_LAMPEN_KURZSCHLUSS_COUNTER and the reset jobs _RESET_KURZSCHLUSS_SPERRE (FRM_87) / STEUERN_RESET_KURZSCHLUSSABSCHALTUNG (FRM_70).
 - The same source mentions LM60.prg and LM_e65.prg as separate light-module program files for E60 and E65 families.
 
-These IDs are Tool32 lamp/counter/reset references, not proof of direct output activation command IDs. The app does not execute reset jobs or output-control commands. The FRM_87 and FRM_70 tables also differ at some positions and contain equipment/market-dependent meanings, so the profile selector must remain explicit.
+These IDs are Tool32 lamp/counter/reset references, not proof of direct output activation command IDs. The app does not execute those reset jobs or any output-control commands. The FRM_87 and FRM_70 tables also differ at some positions and contain equipment/market-dependent meanings, so the profile selector must remain explicit.
 
 Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/ (LampNrTexte tables and Tool32 job names).
