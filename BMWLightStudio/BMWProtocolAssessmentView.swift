@@ -66,6 +66,31 @@ struct BMWProtocolAssessmentView: View {
                 details: assessment.frmIdentityDetails
             )
 
+            VStack(alignment: .leading, spacing: 9) {
+                Text("РЕЕСТР ПРОФИЛЕЙ FRM E-СЕРИИ")
+                    .font(.caption.weight(.bold))
+                    .tracking(1)
+
+                ForEach(BMWFRMProfileCatalog.profiles) { profile in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(profile.title)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(profile.readiness.rawValue)
+                                .font(.caption2)
+                                .foregroundColor(profile.canReadLiveStatus ? .green : .secondary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        Text(profile.evidence)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
