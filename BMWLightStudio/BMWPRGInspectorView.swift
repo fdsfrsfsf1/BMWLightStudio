@@ -127,8 +127,11 @@ private final class BMWPRGInspectorModel: ObservableObject {
                 let nameBytes = request.prefix { $0 != 0 }
                 let requestedPath = String(decoding: nameBytes, as: UTF8.self)
                     .replacingOccurrences(of: "\\\\", with: "/")
-                requestedName = requestedPath.split(separator: "/").last.map(String.init)?.lowercased()
-                    ?? requestedPath.lowercased()
+                if let lastComponent = requestedPath.split(separator: "/").last {
+                    requestedName = String(lastComponent).lowercased()
+                } else {
+                    requestedName = requestedPath.lowercased()
+                }
             } else {
                 status = 1
                 break
