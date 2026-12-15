@@ -858,3 +858,39 @@ assert "reportedExecuted" in transport
 assert "здесь они не запускаются" in profile_view.lower()
 assert "The app does not execute them." in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 print("PASS: Tool32 job references are catalogued by ECU family and remain non-executable")
+
+
+# Native EDIABASX embedded engine is pinned and compiled into the iOS app.
+project_text = (ROOT / "BMWLightStudio.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+bridge_header = (ROOT / "BMWLightStudio/BMWLightStudio-Bridging-Header.h").read_text(encoding="utf-8")
+bridge_c = (ROOT / "BMWLightStudio/BMWEDIABASCoreBridge.c").read_text(encoding="utf-8")
+bridge_h = (ROOT / "BMWLightStudio/BMWEDIABASCoreBridge.h").read_text(encoding="utf-8")
+prg_view = (ROOT / "BMWLightStudio/BMWPRGInspectorView.swift").read_text(encoding="utf-8")
+home_view = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+gitmodules = (ROOT / ".gitmodules").read_text(encoding="utf-8")
+build_workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text(encoding="utf-8")
+safety_workflow = (ROOT / ".github/workflows/catalog-safety.yml").read_text(encoding="utf-8")
+engine_doc = (ROOT / "docs/EDIABAS_ENGINE_RESEARCH.md").read_text(encoding="utf-8")
+assert "vendor/ediabasx-embedded" in gitmodules
+assert "submodules: true" in build_workflow and "submodules: true" in safety_workflow
+assert "BMWLightStudio/BMWLightStudio-Bridging-Header.h" in project_text
+assert "vendor/ediabasx-embedded/include" in project_text
+for c_file in (
+    "prg.c", "registers.c", "flags.c", "stack.c", "vm.c", "ediabas.c",
+    "opcodes_arith.c", "opcodes_flow.c", "opcodes_string.c", "opcodes_result.c",
+    "opcodes_table.c", "opcodes_comm.c", "opcodes_misc.c", "result.c", "table.c",
+    "decode.c", "probe.c",
+):
+    assert f"vendor/ediabasx-embedded/src/{c_file}" in project_text, f"EDIABASX source not in iOS target: {c_file}"
+assert '#import "BMWEDIABASCoreBridge.h"' in bridge_header
+assert "host.async = 1" in bridge_c
+assert "probe_ediabas_reply_file" in bridge_c and "probe_ediabas_resume" in bridge_c
+assert "bmw_probe_job_arg_count" in bridge_c and "bmw_probe_job_result_count" in bridge_c
+assert ".fileImporter(" in prg_view and "bmw_probe_load_sgbd" in prg_view
+assert "bmw_probe_job_count" in prg_view and "bmw_probe_job_name" in prg_view
+assert "bmw_probe_exec(" not in prg_view, "PRG inspector must not expose arbitrary job execution"
+assert "BMWPRGInspectorView()" in home_view
+assert "E90 · 2006" not in home_view
+assert "Based on PROBE by Michał Jaskólski" in prg_view
+assert "AGPL-3.0-only" in engine_doc and "No arbitrary Tool32 job" in engine_doc
+print("PASS: native EDIABASX C core, async PROBE bridge, and offline PRG inspector are integrated")
