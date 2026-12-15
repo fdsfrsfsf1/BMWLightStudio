@@ -1,6 +1,111 @@
 
 import Foundation
 
+// MARK: - Multi-generation FRM profile registry
+
+enum BMWFRMGeneration: String, CaseIterable {
+    case frm1 = "FRM1"
+    case frm2 = "FRM2"
+    case frm3 = "FRM3"
+    case unknown = "Поколение не определено"
+}
+
+enum BMWFRMProfileReadiness: String {
+    case verifiedReadOnly = "Идентификация и чтение подтверждены"
+    case referenceOnly = "Есть справочные данные, протокол не подтверждён"
+    case unprofiled = "Профиль ещё не исследован"
+}
+
+struct BMWFRMProfileDescriptor: Identifiable {
+    let id: String
+    let title: String
+    let generation: BMWFRMGeneration
+    let sgbdIdentifiers: [String]
+    let manufacturerPartNumbers: [String]
+    let readiness: BMWFRMProfileReadiness
+    let diagnosticAddress: UInt8?
+    let evidence: String
+    let outputControlVerified: Bool
+
+    var canReadLiveStatus: Bool {
+        readiness == .verifiedReadOnly
+    }
+}
+
+/// Central registry for E-series FRM variants.
+/// A profile is selected only by an exact, documented identifier.
+/// Model year, chassis, ECU address, and a guessed SGBD name are not enough.
+enum BMWFRMProfileCatalog {
+    static let profiles: [BMWFRMProfileDescriptor] = [
+        BMWFRMProfileDescriptor(
+            id: "frm1-frm87-9128184",
+            title: "FRM1 · FRM_87",
+            generation: .frm1,
+            sgbdIdentifiers: ["FRM_87"],
+            manufacturerPartNumbers: ["9128184"],
+            readiness: .verifiedReadOnly,
+            diagnosticAddress: 0x72,
+            evidence: "Повторяющийся номер 1A 91 = 9128184; подтверждены адресный KWP-ответ и чтение трёх статусов на эталонном E90.",
+            outputControlVerified: false
+        ),
+        BMWFRMProfileDescriptor(
+            id: "frm70-reference",
+            title: "FRM_70 · справочный профиль",
+            generation: .unknown,
+            sgbdIdentifiers: ["FRM_70"],
+            manufacturerPartNumbers: [],
+            readiness: .referenceOnly,
+            diagnosticAddress: nil,
+            evidence: "Есть публичный пример Tool32 job STEUERN_LAMPEN_DIGITAL для FRM_70. Байты KWP, варианты ПО и безопасная последовательность возврата управления не подтверждены.",
+            outputControlVerified: false
+        ),
+        BMWFRMProfileDescriptor(
+            id: "frm2-pending",
+            title: "FRM2 · профиль ожидает данных",
+            generation: .frm2,
+            sgbdIdentifiers: [],
+            manufacturerPartNumbers: [],
+            readiness: .unprofiled,
+            diagnosticAddress: nil,
+            evidence: "Нет подтверждённой пары идентификаторов и диагностических ответов для отдельного профиля FRM2.",
+            outputControlVerified: false
+        ),
+        BMWFRMProfileDescriptor(
+            id: "frm3-pending",
+            title: "FRM3 · профиль ожидает данных",
+            generation: .frm3,
+            sgbdIdentifiers: [],
+            manufacturerPartNumbers: [],
+            readiness: .unprofiled,
+            diagnosticAddress: nil,
+            evidence: "Нет подтверждённой пары идентификаторов и диагностических ответов для отдельного профиля FRM3.",
+            outputControlVerified: false
+        )
+    ]
+
+    static func profile(
+        manufacturerPartNumber: String?,
+        sgbdIdentifier: String? = nil
+    ) -> BMWFRMProfileDescriptor? {
+        let normalizedPartNumber = manufacturerPartNumber?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let normalizedPartNumber, !normalizedPartNumber.isEmpty {
+            let matches = profiles.filter {
+                $0.manufacturerPartNumbers.contains(normalizedPartNumber)
+            }
+            return matches.count == 1 ? matches[0] : nil
+        }
+
+        guard let sgbdIdentifier else { return nil }
+        let normalizedSGBD = sgbdIdentifier.uppercased()
+        let matches = profiles.filter {
+            $0.sgbdIdentifiers.contains(normalizedSGBD)
+        }
+        return matches.count == 1 ? matches[0] : nil
+    }
+}
+
 // MARK: - BMW K-Line transport
 
 protocol BMWKLineTransport {
