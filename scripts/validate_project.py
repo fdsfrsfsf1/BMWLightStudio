@@ -838,6 +838,11 @@ assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm87_refs)) == 32
 assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm70_refs)) == 38
 assert "Tool32 lamp/counter/reset references" in transport
 assert "_RESET_KURZSCHLUSS_SPERRE" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
-assert "not as direct lamp activation" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "not proof of direct output activation" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 assert "The app does not execute those reset jobs" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 print("PASS: FRM1 and FRM2/3 LampNrTexte tables include 32 and 38 Tool32 reference entries; no actuator mapping implied")
+
+assert 'prgReference: "LM60.prg"' in transport
+assert 'prgReference: "LM_e65.prg"' in transport
+assert "PRG: " in profile_view
+print("PASS: published LM60.prg and LM_e65.prg references are displayed without inventing SGBD names")
