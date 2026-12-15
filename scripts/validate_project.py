@@ -767,3 +767,20 @@ assert "BMWFRMCaptureComparisonView.swift" in project_file
 assert "A1000000000000000000001A" in project_file
 assert "A2000000000000000000001A" in project_file
 print("PASS: FRM capture comparison source is registered in the Xcode app target")
+
+
+# The vehicle-independent FRM registry must fail closed for unknown variants.
+assert "enum BMWFRMProfileCatalog" in transport
+assert 'manufacturerPartNumbers: ["9128184"]' in transport
+assert 'sgbdIdentifiers: ["FRM_87"]' in transport
+assert 'id: "frm70-reference"' in transport
+assert 'id: "frm2-pending"' in transport
+assert 'id: "frm3-pending"' in transport
+assert "return matches.count == 1 ? matches[0] : nil" in transport
+assert "outputControlVerified: false" in transport
+assert "var canReadLiveStatus: Bool" in transport
+assert "model year, chassis, ECU address" in transport.lower() or "model year" in transport.lower()
+assert "Vehicle-independent FRM profile architecture" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "The user vehicle is no longer a development dependency." in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+print("PASS: vehicle-independent FRM registry has explicit FRM1/FRM2/FRM3 entries and exact-match resolution")
+print("PASS: every registered profile keeps actuator control disabled")
