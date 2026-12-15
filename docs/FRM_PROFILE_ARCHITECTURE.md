@@ -77,3 +77,19 @@ The public BimmerGuide reference publishes separate tables for FRM_87 and FRM_70
 These IDs are Tool32 lamp/counter/reset references, not proof of direct output activation command IDs. The app does not execute those reset jobs or any output-control commands. The FRM_87 and FRM_70 tables also differ at some positions and contain equipment/market-dependent meanings, so the profile selector must remain explicit.
 
 Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/ (LampNrTexte tables and Tool32 job names).
+
+
+## Tool32 job references
+
+The app's diagnostic screen also lists known job names separately from the LampNrTexte table:
+
+- FRM_87: STATUS_LAMPEN_KURZSCHLUSS_COUNTER and _RESET_KURZSCHLUSS_SPERRE.
+- FRM_70: STATUS_LAMPEN_KURZSCHLUSS_COUNTER, STEUERN_RESET_KURZSCHLUSSABSCHALTUNG, and steuern_lampen_digital.
+- LM60: steuern_lampen_digital, status_dimmerwt, steuern_dimmwert, steuern_lampen_pwm, steuern_lamp_dimmwert, and steuern_lamp_dimmwert_lear.
+
+A public E70/FRM_70 report shows steuern_lampen_digital being run with an output symbol and an ein/aus argument. A public LM60 Tool32 screenshot lists the corresponding digital-lamp and dimmer jobs. These are job-level references, not raw KWP request bytes. The app does not execute them. The FRM_70 example is not evidence that the same job exists in FRM_87 or that all FRM_70 software variants accept identical arguments.
+
+Sources:
+- https://www.bmw-forum.com/ (public Tool32 reports referenced in the research)
+- https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
+- https://blog.cnobi.jp/v1/blog/user/1558c1c7c0a5320811afc0ad841b7972/1384735892
