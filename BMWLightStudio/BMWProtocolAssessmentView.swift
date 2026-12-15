@@ -117,7 +117,7 @@ struct BMWProtocolAssessmentView: View {
                         Text("\(vehicleProfile.module) · \(vehicleProfile.diagnosticBus)")
                             .font(.caption.monospaced())
                             .foregroundColor(.secondary)
-                        Text("SGBD: \(vehicleProfile.sgbd ?? "не указан")")
+                        Text("SGBD: \(vehicleProfile.sgbd ?? "не указан") · PRG: \(vehicleProfile.prgReference ?? "не указан")")
                             .font(.caption2.monospaced())
                             .foregroundColor(.secondary)
                         Text(vehicleProfile.note)
