@@ -14,7 +14,7 @@ struct BMWFRMProfile: Identifiable {
     var canReadLiveStatus: Bool { readiness == .readOnlyVerified }
 }
 
-enum BMWFRMProfileCatalog {
+enum BMWFRMHardwareProfileCatalog {
     // Deliberately small, evidence-backed registry. Unknown identifiers remain raw-only.
     private static let profiles: [BMWFRMProfile] = [
         BMWFRMProfile(
