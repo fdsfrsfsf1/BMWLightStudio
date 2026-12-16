@@ -878,7 +878,7 @@ assert 'jobName: "_RESET_KURZSCHLUSS_SPERRE"' in transport
 assert 'jobName: "STEUERN_RESET_KURZSCHLUSSABSCHALTUNG"' in transport
 assert "reportedExecuted" in transport
 assert "здесь они не запускаются" in profile_view.lower()
-assert "The app does not execute them." in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "the app does not execute them." in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8").lower()
 print("PASS: Tool32 job references are catalogued by ECU family and remain non-executable")
 
 
