@@ -755,9 +755,10 @@ enum BMWFRM87RawStatusDecoder {
 
 // MARK: - FRM_87 lamp status snapshots
 
-/// Placeholder for future semantic FRM_87 status decoding.
-/// Raw record boundaries are extracted separately, but field meanings and mapping
-/// to LampNrTexte are unverified, so these semantic state arrays remain nil.
+/// FRM_87 status payload decoder placeholder.
+/// LampNrTexte IDs are documented as ORT arguments for the output-control job,
+/// but the raw STATUS_LAMPEN_DIGITAL / short-circuit payload fields are not yet
+/// decoded into named states. Keep semantic arrays nil until their layouts are proven.
 struct BMWFRM87LampSnapshot {
     var digitalStates: [UInt8]?
     var shortCircuitFlags: [UInt8]?
