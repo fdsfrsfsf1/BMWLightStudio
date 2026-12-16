@@ -826,7 +826,7 @@ struct BMWFRM87LampSnapshot {
 
 // MARK: - FRM_87 short-term lamp output control
 
-/// UNVERIFIED candidate only. Do not send to a vehicle.
+/// Documented FRM_87 request builder; not field-validated for live execution.
 /// Request schema documented by the EDIABASX SGBD reference for FRM_87
 /// revision 3.09: STEUERN_LAMPEN_DIGITAL takes ORT from LampNrTexte and
 /// AUSGANG_EIN from DigitalArgument (ein=1, aus=0). The job is KWP service
