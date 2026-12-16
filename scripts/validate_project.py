@@ -388,7 +388,7 @@ assert "30 01 07 <LAMPNR> <STATE>" in output_research
 assert "30 03 07 <LAMPNR> <STATE>" in output_research
 assert "ein = 1" in output_research and "aus = 0" in output_research
 assert "live output execution remains disabled" in output_research
-assert "request schema documented by the EDIABASX SGBD reference" in transport
+assert "Request schema documented by the EDIABASX SGBD reference" in transport
 print("PASS: FRM_87 and FRM_70 lamp-control request schemas are documented offline")
 print("PASS: documentation does not unlock live actuator execution")
 
