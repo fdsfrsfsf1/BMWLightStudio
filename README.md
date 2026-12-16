@@ -16,7 +16,7 @@ iOS companion app for BMW E-series lighting diagnostics and FRM output-control r
 - A dedicated response analyzer is reachable from the home screen and displays normalized live ECU identification and FRM_87 status responses, alongside manual HEX-frame analysis.
 - FRM capture comparison can take the before/after snapshots directly from the connected diagnostic session after a positive FRM_87 status response; it still compares only checksum-valid raw data and does not invent lamp names for unknown channels.
 - Conservative `1A 91` BMW hardware part-number decoding from three repeated valid BCD groups.
-- The FRM_87 diagnostics screen lists all 21 front/rear lighting functions and displays `LampNrTexte` IDs as reference labels only. They are not verified live status indexes. Output tests and permanent toggles remain locked.
+- The FRM_87 diagnostics screen lists all 21 front/rear lighting functions and displays `LampNrTexte` IDs. These IDs are documented `ORT` arguments for the FRM_87 lamp-control job, but they are not verified indexes in the raw live-status payload. This build does not send them; output tests and permanent toggles remain locked.
 - Lighting catalog: 11 front functions and 10 rear functions.
 - Offline virtual panel and light-show editor cover all 21 light elements, support multiple lights per step, editable step durations, and saved scenarios with load/delete actions. These are visual simulations only and never send commands to the vehicle.
 - Permanent live toggles and light-show execution remain locked until ECU identity and each control command are independently verified on the vehicle.
