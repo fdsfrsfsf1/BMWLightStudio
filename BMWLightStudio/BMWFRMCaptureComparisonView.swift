@@ -464,7 +464,7 @@ enum BMWFRM87CaptureComparator {
             && counterComparison.count == 1
             && counterComparison[0].changedBytes == ["Запись 0D: 00 → 32"]
             && malformedCounterComparison.count == 1
-            && malformedCounterComparison[0].changedBytes == ["Байт 27: 0D → 0C"]
+            && malformedCounterComparison[0].changedBytes == ["Байт 29: 0D → 0C"]
             && parse(invalidRawLog).isEmpty
     }
 
