@@ -1,49 +1,70 @@
 # FRM output-control protocol research
 
-Status: **not enabled; no actuator command is sent by the app**.
+Status: **the FRM_87 and FRM_70 SGBD job schemas are documented from offline references; live output execution remains disabled**.
 
-## Vehicle evidence already captured
+## Offline evidence
 
-The E90 session confirms KWP Fast Init to target address 0x72, tester 0xF1, and positive FRM responses for identification and read-only status services. The user's captures include:
+The project now uses the public EDIABASX SGBD reference repository:
 
-- `1A 80` identification response;
-- `1A 87` hardware-identification response;
-- `1A 89` supplier serial response;
-- `30 02 01` (`STATUS_LAMPEN_DIGITAL`) raw status response;
-- `30 14 01` (`STATUS_LAMPEN_KURZSCHLUSS`) raw response;
-- `30 16 01` (`STATUS_LAMPEN_KURZSCHLUSS_COUNTER`) raw response.
+- [FRM_87.prg reference](https://github.com/emdzej/ediabasx-docs-sgbd/blob/main/docs/sgbd/FRM_87.md), SGBD revision 3.09.
+- [FRM_70.prg reference](https://github.com/emdzej/ediabasx-docs-sgbd/blob/main/docs/sgbd/FRM_70.md), SGBD revision 4.000.
 
-These confirm communication and read-only access. They do not prove the byte semantics of the status payload or the actuator-control protocol.
+These pages expose ECU metadata, job names, argument/result schemas, and tables extracted from the corresponding SGBD definitions. They are not the original PRG bytecode and do not provide a captured response trace for this exact vehicle/software revision. They are nevertheless substantially stronger than a forum post that merely names a Tool32 job.
 
-## Public Tool32 evidence
+## FRM_87 / FRM1
 
-A publicly available BMW diagnostic discussion reports a successful call:
+The SGBD reference documents:
+
+- `STEUERN_LAMPEN_DIGITAL`: KWP service `0x30`, local identifier `0x01`, control parameter `0x07` (ShortTermAdjustment).
+- Argument `ORT`: selected from `LampNrTexte`.
+- Argument `AUSGANG_EIN`: selected from `DigitalArgument`; `ein = 1`, `aus = 0`.
+- `LampNrTexte`: output identifiers `0x00...0x1F`; `0xFF` is the unknown entry.
+
+The corresponding KWP request data layout is therefore:
 
 ```
-apiJob("FRM_70", "steuern_lampen_digital",
-       "AUSGANG_FL_LINKS;ein", "")
-JOB_STATUS = OKAY
+30 01 07 <LAMPNR> <STATE>
 ```
 
-The same discussion reports a right high-beam output example. This establishes that a Tool32 job named `STEUERN_LAMPEN_DIGITAL` exists for at least one FRM_70 diagnostic data set. It does **not** reveal the KWP request bytes, response semantics, pulse duration, off command, or return-control sequence. It is not proof that the same job exists in FRM_87 or that its arguments map identically on this E90.
+where `STATE` is `01` for `ein` and `00` for `aus`. The app's request builder matches this documented job schema. This is a protocol-derived request layout, not a claim that the full live control sequence has been field-tested.
 
-A separate FRM_87 reference table documents `LampNrTexte` values 0x00–0x1F for short-circuit counter/reset references. These are diagnostic lamp identifiers, not a wire-level actuator protocol. FRM_87 and FRM_70 mappings are not interchangeable in all variants.
+The same reference documents these read-only jobs:
 
-## Current implementation rule
+| Tool32 job | KWP request data | Meaning |
+|---|---|---|
+| `STATUS_LAMPEN_DIGITAL` | `30 02 01` | Digital lamp output status |
+| `STATUS_LAMPEN_KURZSCHLUSS` | `30 14 01` | Explicit short-circuit status |
+| `STATUS_LAMPEN_KURZSCHLUSS_COUNTER` | `30 16 01` | Short-circuit counters |
 
-- Keep `frm87OutputControlVerified = false`.
-- Never send the speculative `30 01 07 <channel> <state>` sequence.
-- Never treat `JOB_STATUS = OKAY` from a reset/counter job as proof of lamp activation.
-- Do not use a short-circuit counter reset as a substitute for component activation.
-- Do not infer lamp ON/OFF from the two-byte records in `STATUS_LAMPEN_DIGITAL`.
+The PRG reference lists named result fields for each job. The app currently retains the captured raw status records because their exact byte-to-result decoding has not yet been independently reproduced from the SGBD job implementation.
 
-## Evidence required before enabling control
+The reference also documents `_RESET_KURZSCHLUSS_SPERRE` as a separate FRM_87 job using local identifier `0x18` with ShortTermAdjustment `0x07`. This is a short-circuit lockout reset, **not** a lamp activation command. The app must not run it as part of a lamp test or use it to bypass a detected electrical fault.
 
-At minimum, obtain a trace for the exact ECU variant showing:
+## FRM_70 / FRM2 and FRM3
 
-1. the selected SGBD/PRG and ECU identification;
-2. one known-safe component activation request and its positive response;
-3. the corresponding deactivation or return-control request and response;
-4. the post-test read-only status and confirmation that normal ECU control resumed.
+The FRM_70 reference documents a separate `STEUERN_LAMPEN_DIGITAL` job with local identifier `0x03`, not `0x01`:
 
-The trace must come from the same ECU family and relevant software variant. Until then, the app may identify the ECU, read and preserve raw status records, and prepare diagnostic reports, but must not claim to activate lamps.
+```
+30 03 07 <LAMPNR> <STATE>
+```
+
+Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanings for several IDs. FRM_70 therefore must not inherit FRM_87 channel mappings or profile capabilities. The separate short-circuit reset job is `STEUERN_RESET_KURZSCHLUSSABSCHALTUNG`.
+
+## Why live output remains locked
+
+The offline references now document the job name, argument types, lamp table, state values, and KWP request layout. They do **not** independently establish all runtime conditions needed for safe execution on a particular FRM:
+
+1. Exact positive and negative response handling for the target software variant.
+2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
+3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
+4. Recovery behavior for timeout, adapter disconnect, or a negative response.
+
+The app already has a guarded pulse sequence, explicit OFF requests, ReturnControlToECU, a stop-session fallback, and a persistent safety lockout. Keep `frm87OutputControlVerified = false` until the missing offline decoding and response/restore cases have regression coverage. No car visit is needed to continue this source-level work; no live command is sent by the current build.
+
+## Implementation boundary
+
+- Keep FRM_87 and FRM_70 command profiles separate.
+- Keep all short-circuit reset jobs separate from lamp activation.
+- Do not infer lamp state from opaque two-byte records.
+- Do not mark a command verified merely because the request bytes can be reconstructed.
+- Preserve the hard runtime lock while offline tests are incomplete.
