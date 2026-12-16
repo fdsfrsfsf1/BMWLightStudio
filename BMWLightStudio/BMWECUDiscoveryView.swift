@@ -24,7 +24,7 @@ struct BMWECUDiscoveryView: View {
                         statistic("Опознано", discovery.identifiedCount)
                     }
 
-                    Text("BMW E90 · 2006 · FRM1")
+                    Text("BMW E-серия · профили блоков зависят от комплектации")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
