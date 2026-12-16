@@ -47,7 +47,7 @@ Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The
 
 A Tool32 job name alone is not a wire-level KWP request. The public EDIABASX SGBD reference now documents the FRM_87 and FRM_70 `STEUERN_LAMPEN_DIGITAL` argument schemas and their distinct local identifiers: FRM_87 uses `0x01`, FRM_70 uses `0x03`, both with ShortTermAdjustment `0x07`. The derived request layouts are `30 01 07 <LAMPNR> <STATE>` and `30 03 07 <LAMPNR> <STATE>` respectively. This documents the job schema, not the complete runtime transport, response handling, status semantics, or restoration behavior.
 
-A positive response to a read-only status service does not prove that the status payload is an ON/OFF bitfield. A lamp reference ID such as `LampNrTexte` is not automatically an actuator channel number.
+A positive response to a read-only status service does not prove that its payload is an ON/OFF bitfield. `LampNrTexte` IDs are documented `ORT` arguments for `STEUERN_LAMPEN_DIGITAL`, but they must not be assumed to be indexes in the opaque status payload.
 
 ## Implementation rules
 
@@ -74,7 +74,7 @@ The public BimmerGuide reference publishes separate tables for FRM_87 and FRM_70
 - The source associates these IDs with STATUS_LAMPEN_KURZSCHLUSS_COUNTER and the reset jobs _RESET_KURZSCHLUSS_SPERRE (FRM_87) / STEUERN_RESET_KURZSCHLUSSABSCHALTUNG (FRM_70).
 - The same source mentions LM60.prg and LM_e65.prg as separate light-module program files for E60 and E65 families.
 
-These IDs are Tool32 lamp/counter/reset references, not proof of direct output activation command IDs. The app does not execute those reset jobs or any output-control commands. The FRM_87 and FRM_70 tables also differ at some positions and contain equipment/market-dependent meanings, so the profile selector must remain explicit.
+These IDs are documented `ORT` arguments for the corresponding `STEUERN_LAMPEN_DIGITAL` jobs and are also used by the counter/reset jobs. That confirms their role as job arguments, not their meaning in the raw `STATUS_LAMPEN_DIGITAL` payload. The app does not execute reset jobs or output-control commands. The FRM_87 and FRM_70 tables differ at some positions and contain equipment/market-dependent meanings, so the profile selector must remain explicit.
 
 Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/ (LampNrTexte tables and Tool32 job names).
 
