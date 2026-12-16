@@ -379,6 +379,19 @@ assert "30 01 07" not in bluetooth
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 assert "commandsVerified = false" in manager
 
+# Offline EDIABASX SGBD references document the FRM_87 / FRM_70 job schemas.
+output_research = (ROOT / "docs/FRM_OUTPUT_CONTROL_RESEARCH.md").read_text(encoding="utf-8")
+assert "ediabasx-docs-sgbd" in output_research
+assert "FRM_87.prg reference" in output_research
+assert "FRM_70.prg reference" in output_research
+assert "30 01 07 <LAMPNR> <STATE>" in output_research
+assert "30 03 07 <LAMPNR> <STATE>" in output_research
+assert "ein = 1" in output_research and "aus = 0" in output_research
+assert "Live output execution remains disabled" in output_research
+assert "request schema documented by the EDIABASX SGBD reference" in transport
+print("PASS: FRM_87 and FRM_70 lamp-control request schemas are documented offline")
+print("PASS: documentation does not unlock live actuator execution")
+
 # The only FRM_87 actuation path is an explicit, short, guarded pulse.
 assert "enum BMWFRM87OutputControl" in transport
 assert "[0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]" in transport
