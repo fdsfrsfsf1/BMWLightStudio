@@ -16,6 +16,7 @@ struct BMWFRMProfile: Identifiable {
 
 enum BMWFRMHardwareProfileCatalog {
     // Deliberately small, evidence-backed registry. Unknown identifiers remain raw-only.
+    // Family placeholders are explicit, but do not inherit FRM_87 live-read capability.
     private static let profiles: [BMWFRMProfile] = [
         BMWFRMProfile(
             identifier: "FRM_87",
@@ -25,9 +26,21 @@ enum BMWFRMHardwareProfileCatalog {
         ),
         BMWFRMProfile(
             identifier: "FRM_70",
-            title: "FRM_70",
+            title: "FRM_70 · FRM2/FRM3 SGBD reference",
             readiness: .researchOnly,
-            evidence: "Известно имя задания Tool32 steuern_lampen_digital как направление исследования. Это не подтверждает совместимость с ELM327, аргументы задания или безопасное управление выходами."
+            evidence: "Известно имя задания Tool32 steuern_lampen_digital как направление исследования. Это не подтверждает совместимость с ELM327, аргументы задания или безопасное управление выходами. FRM_70 не наследует возможности FRM_87."
+        ),
+        BMWFRMProfile(
+            identifier: "FRM2",
+            title: "FRM2 · профиль ожидает идентификацию",
+            readiness: .researchOnly,
+            evidence: "Профиль FRM2 зарезервирован отдельно. Нет полного набора подтверждённых аппаратных идентификаторов, SGBD-вариантов и read-only регрессионных трасс. Live-диагностика и управление отключены."
+        ),
+        BMWFRMProfile(
+            identifier: "FRM3",
+            title: "FRM3 · профиль ожидает идентификацию",
+            readiness: .researchOnly,
+            evidence: "Профиль FRM3 зарезервирован отдельно. Нет полного набора подтверждённых аппаратных идентификаторов, SGBD-вариантов и read-only регрессионных трасс. Live-диагностика и управление отключены."
         )
     ]
 
