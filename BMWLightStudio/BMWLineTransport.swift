@@ -216,7 +216,7 @@ struct BMWFRMLampReferenceEntry: Identifiable {
     var hexID: String { String(format: "0x%02X", id) }
 }
 
-/// LampNrTexte IDs are Tool32 lamp/counter/reset references.
+/// LampNrTexte IDs are Tool32 lamp-output/counter/reset argument references.
 /// They are NOT proven direct-output activation channel numbers.
 enum BMWFRMLampReferenceCatalog {
     static let frm87: [BMWFRMLampReferenceEntry] = [
