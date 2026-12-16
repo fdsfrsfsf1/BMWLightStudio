@@ -28,7 +28,7 @@ enum BMWFRMHardwareProfileCatalog {
             identifier: "FRM_70",
             title: "FRM_70 · FRM2/FRM3 SGBD reference",
             readiness: .researchOnly,
-            evidence: "Известно имя задания Tool32 steuern_lampen_digital как направление исследования. Это не подтверждает совместимость с ELM327, аргументы задания или безопасное управление выходами. FRM_70 не наследует возможности FRM_87."
+            evidence: "EDIABASX SGBD reference FRM_70 rev. 4.000 documents STEUERN_LAMPEN_DIGITAL: local identifier 0x03, ShortTermAdjustment 0x07, ORT from LampNrTexte and ein/aus from DigitalArgument. Exact hardware/software match, D-CAN transport, status decoding and restore behavior are not validated. FRM_70 does not inherit FRM_87 capabilities."
         ),
         BMWFRMProfile(
             identifier: "FRM2",
