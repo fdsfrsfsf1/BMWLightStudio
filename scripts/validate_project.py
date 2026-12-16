@@ -949,3 +949,18 @@ assert "BMWLightingModulePRGReferenceCatalog.profiles.first(where:" in prg_view
 assert "$0.prgReference?.lowercased() == selectedFileName.lowercased()" in prg_view
 assert "Справочные кузова" in prg_view
 print("PASS: LM60/LM_e65 PRG files map by exact published filename without invented SGBD identifiers")
+
+# FRM2 and FRM3 are explicit pending profiles, never inherited FRM_87 support.
+profile_catalog = (ROOT / "BMWLightStudio/BMWFRMProfileCatalog.swift").read_text(encoding="utf-8")
+for identifier in ("FRM_87", "FRM_70", "FRM2", "FRM3"):
+    assert f'identifier: "{identifier}"' in profile_catalog, (
+        f"Missing explicit FRM profile registry entry: {identifier}"
+    )
+for pending_identifier in ("FRM_70", "FRM2", "FRM3"):
+    block = profile_catalog.split(f'identifier: "{pending_identifier}"', 1)[1].split("BMWFRMProfile(", 1)[0]
+    assert "readiness: .researchOnly" in block, (
+        f"{pending_identifier} must remain research-only"
+    )
+assert "return profiles.first { $0.identifier == normalized }" in profile_catalog
+assert "manufacturerPartNumber == 9_128_184" in profile_catalog
+print("PASS: FRM_87, FRM_70, FRM2, and FRM3 are separate exact-match profiles; only FRM_87 is read-only verified")
