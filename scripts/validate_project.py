@@ -717,7 +717,11 @@ print("PASS: GATT discovery, notifications, RX/TX, and RSSI callbacks ignore ina
 
 capture_comparison = (ROOT / "BMWLightStudio/BMWFRMCaptureComparisonView.swift").read_text(encoding="utf-8")
 assert "compareShortCircuitCounters" in capture_comparison
+assert "payload.count == 73" in capture_comparison
+assert "UInt8(0)...UInt8(0x22)" in capture_comparison
+assert "let offset = 3 + Int(recordID) * 2" in capture_comparison
 assert 'Запись %02X: %02X → %02X' in capture_comparison
+assert "counterBaseline.count == 73" in capture_comparison
 assert 'counterComparison[0].changedBytes == ["Запись 0D: 00 → 32"]' in capture_comparison
 for required_capture_behavior in (
     "static func parse(_ report: String)",
