@@ -10,7 +10,7 @@ on:
 # Keep only the newest source revision queued for an unsigned IPA build.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
