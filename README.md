@@ -11,7 +11,7 @@ iOS companion app for BMW E-series lighting diagnostics and FRM output-control r
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
 - Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
 - FRM_87 read-only status requests; raw positive responses are retained, but channel values are not decoded because the captured payload layouts are not yet verified. The connection panel now exposes the raw adapter response, validated KWP frame, payload, ECU addresses, and checksum status for each recent probe.
-- All lamp output activation is hard-disabled. No actuator command is sent until the status record layouts and safe output/restore sequence are verified on the vehicle.
+- The public EDIABASX SGBD references document the FRM_87 and FRM_70 `STEUERN_LAMPEN_DIGITAL` job schemas, argument tables, and KWP request layouts. Live output execution remains hard-disabled until status decoding and response/restore behavior have offline regression coverage.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
 - A dedicated response analyzer is reachable from the home screen and displays normalized live ECU identification and FRM_87 status responses, alongside manual HEX-frame analysis.
 - FRM capture comparison can take the before/after snapshots directly from the connected diagnostic session after a positive FRM_87 status response; it still compares only checksum-valid raw data and does not invent lamp names for unknown channels.
@@ -33,7 +33,7 @@ An E90 INPA report sample lists hardware number `9128184` as profile `FRM_87` da
 
 ## ECU profile coverage
 
-The profile registry is now vehicle-independent and separates FRM1, FRM2, FRM3, and reference-only SGBD entries. FRM_70 / FRM2 / FRM3 remain separate profiles and are not assumed to share a command protocol. The only hardware identity currently backed by a complete checksum-valid sample is **FRM_87 / FRM1**, part number `9128184`, from the E90 reference capture. FRM_70 has a public Tool32 job reference but no verified wire-level actuator sequence. FRM2 and FRM3 are represented as pending profiles, not as supported live implementations. Other ECU addresses, coding variants, and lamp-status layouts must be added from exact identification evidence and validated fixtures. The app must not treat a vehicle as supported merely because it belongs to the E-series.
+The profile registry is now vehicle-independent and separates FRM1, FRM2, FRM3, and reference-only SGBD entries. FRM_70 / FRM2 / FRM3 remain separate profiles and are not assumed to share a command protocol. The only hardware identity currently backed by a complete checksum-valid sample is **FRM_87 / FRM1**, part number `9128184`, from the E90 reference capture. Public EDIABASX SGBD documentation now exposes the FRM_87 and FRM_70 lamp-control job schemas; this documents the command layout but does not validate live output behavior or make FRM_70 compatible with FRM_87. FRM2 and FRM3 remain pending profiles, not supported live implementations. Other ECU addresses, coding variants, and lamp-status layouts must be added from exact identification evidence and validated fixtures. The app must not treat a vehicle as supported merely because it belongs to the E-series.
 
 ## FRM_87 lamp-channel reference
 
@@ -50,11 +50,11 @@ The latest combined front-and-rear fog-light capture is preserved as an offline 
 
 ### Output control
 
-All output-control commands are disabled. The presence of an FRM hardware number and a positive status response is not enough to prove the actuator command format, the meaning of its arguments, or reliable restoration of the previous state. No lamp activation, OFF command, return-control request, coding, programming, or short-circuit reset is sent by this build.
+The FRM_87 SGBD reference documents `STEUERN_LAMPEN_DIGITAL`: local identifier `0x01`, ShortTermAdjustment `0x07`, lamp selection from `LampNrTexte`, and `ein/aus` values from `DigitalArgument`. The resulting request layout is `30 01 07 <LAMPNR> <STATE>`. FRM_70 has a separate local identifier `0x03` and a different lamp table. The app's request builder reflects the FRM_87 schema, but live output-control commands remain disabled until status decoding, positive/negative response handling, and return-control behavior have offline regression coverage. No lamp activation, OFF command, return-control request, coding, programming, or short-circuit reset is sent by this build.
 
 ## Safety boundary
 
-A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. This build sends no output-control, return-control, coding, programming, or short-circuit-reset requests. The output-control code path has a hard runtime lock and remains unavailable until the status format, command semantics, and safe restoration sequence are independently verified on the exact module.
+A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. The FRM_87 command schema is now documented from the offline SGBD reference, but the live output-control path retains a hard runtime lock until the opaque status payloads and the full response/restore path have regression coverage. This build sends no output-control, return-control, coding, programming, or short-circuit-reset requests.
 
 ## Build
 
