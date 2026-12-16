@@ -400,7 +400,7 @@ enum BMWFRM87CaptureComparator {
             counterBaseline.append(contentsOf: [recordID, 0x00])
             counterChanged.append(contentsOf: [
                 recordID,
-                recordID == 0x0D ? 0x32 : 0x00
+                recordID == 0x00 ? 0x11 : recordID == 0x0D ? 0x32 : recordID == 0x22 ? 0x7F : 0x00
             ])
         }
         let counterComparison = compare(
@@ -462,7 +462,7 @@ enum BMWFRM87CaptureComparator {
             && counterBaseline[3] == 0x00
             && counterBaseline[71] == 0x22
             && counterComparison.count == 1
-            && counterComparison[0].changedBytes == ["Запись 0D: 00 → 32"]
+            && counterComparison[0].changedBytes == ["Запись 00: 00 → 11", "Запись 0D: 00 → 32", "Запись 22: 00 → 7F"]
             && malformedCounterComparison.count == 1
             && malformedCounterComparison[0].changedBytes == ["Байт 29: 0D → 0C"]
             && parse(invalidRawLog).isEmpty
