@@ -173,9 +173,14 @@ enum BMWFRM87CaptureComparator {
             let digitalChannelChanges = command == "STATUS_LAMPEN_DIGITAL"
                 ? compareDigitalChannels(before.payload, after.payload)
                 : nil
+            let counterChannelChanges = command == "STATUS_LAMPEN_KURZSCHLUSS_COUNTER"
+                ? compareShortCircuitCounters(before.payload, after.payload)
+                : nil
 
             if let digitalChannelChanges {
                 changes = digitalChannelChanges
+            } else if let counterChannelChanges {
+                changes = counterChannelChanges
             } else {
                 let count = max(before.payload.count, after.payload.count)
 
@@ -201,7 +206,9 @@ enum BMWFRM87CaptureComparator {
                     ? "RAW payload не изменился"
                     : digitalChannelChanges != nil
                         ? "Изменено каналов: \(changes.count)"
-                        : "Изменено байтов: \(changes.count)",
+                        : counterChannelChanges != nil
+                            ? "Изменено счётчиков: \(changes.count)"
+                            : "Изменено байтов: \(changes.count)",
                 changedBytes: changes
             )
         }
@@ -249,6 +256,51 @@ enum BMWFRM87CaptureComparator {
             return String(
                 format: "Канал %02X: %04X → %04X",
                 index,
+                oldValue,
+                newValue
+            )
+        }
+    }
+
+    /// Compares the indexed one-byte records observed in valid 301601
+    /// replies. IDs are retained as protocol record identifiers only; this
+    /// deliberately does not map them to LampNrTexte or named lamp outputs.
+    private static func compareShortCircuitCounters(
+        _ before: [UInt8],
+        _ after: [UInt8]
+    ) -> [String]? {
+        func entries(_ payload: [UInt8]) -> [UInt8: UInt8]? {
+            guard payload.count == 71,
+                  Array(payload.prefix(3)) == [0x70, 0x16, 0x01] else {
+                return nil
+            }
+
+            var result: [UInt8: UInt8] = [:]
+            for recordID in UInt8(1)...UInt8(0x22) {
+                let offset = 3 + (Int(recordID) - 1) * 2
+                guard payload[offset] == recordID else {
+                    return nil
+                }
+                result[recordID] = payload[offset + 1]
+            }
+            return result
+        }
+
+        guard let oldEntries = entries(before),
+              let newEntries = entries(after) else {
+            return nil
+        }
+
+        return (UInt8(1)...UInt8(0x22)).compactMap { recordID in
+            guard let oldValue = oldEntries[recordID],
+                  let newValue = newEntries[recordID],
+                  oldValue != newValue else {
+                return nil
+            }
+
+            return String(
+                format: "Запись %02X: %02X → %02X",
+                recordID,
                 oldValue,
                 newValue
             )
@@ -339,6 +391,50 @@ enum BMWFRM87CaptureComparator {
             ]
         )
 
+        var counterBaseline: [UInt8] = [0x70, 0x16, 0x01]
+        var counterChanged: [UInt8] = [0x70, 0x16, 0x01]
+        for recordID in UInt8(1)...UInt8(0x22) {
+            counterBaseline.append(contentsOf: [recordID, 0x00])
+            counterChanged.append(contentsOf: [
+                recordID,
+                recordID == 0x0D ? 0x32 : 0x00
+            ])
+        }
+        let counterComparison = compare(
+            baseline: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: counterBaseline
+                )
+            ],
+            capture: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: counterChanged
+                )
+            ]
+        )
+        var malformedCounterPayload = counterChanged
+        malformedCounterPayload[3 + (0x0D - 1) * 2] = 0x0C
+        let malformedCounterComparison = compare(
+            baseline: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: counterBaseline
+                )
+            ],
+            capture: [
+                BMWFRM87CaptureRecord(
+                    command: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER",
+                    status: "ПОЛОЖИТЕЛЬНЫЙ ОТВЕТ",
+                    payload: malformedCounterPayload
+                )
+            ]
+        )
+
         var corruptedFrame = capturedFrame
         corruptedFrame[corruptedFrame.count - 1] ^= 0x01
         let invalidRawLog = """
@@ -359,6 +455,10 @@ enum BMWFRM87CaptureComparator {
             && latestSampleComparison[0].changedBytes == ["Канал 0D: 11E4 → 1122"]
             && malformedIndexComparison.count == 1
             && malformedIndexComparison[0].changedBytes == ["Байт 42: 0D → 0C"]
+            && counterComparison.count == 1
+            && counterComparison[0].changedBytes == ["Запись 0D: 00 → 32"]
+            && malformedCounterComparison.count == 1
+            && malformedCounterComparison[0].changedBytes == ["Байт 27: 0D → 0C"]
             && parse(invalidRawLog).isEmpty
     }
 
