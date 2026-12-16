@@ -36,7 +36,7 @@ The same reference documents these read-only jobs:
 | `STATUS_LAMPEN_KURZSCHLUSS` | `30 14 01` | Explicit short-circuit status |
 | `STATUS_LAMPEN_KURZSCHLUSS_COUNTER` | `30 16 01` | Short-circuit counters |
 
-The PRG reference lists named result fields for each job. The app now performs a deliberately limited structural decode of the captured `0x16` reply: it validates the `70 16 01` prefix and the ordered record IDs `0x01...0x22`, then compares each following one-byte value by record ID. It does **not** map those record IDs to `LampNrTexte`, assign lamp names, or infer what a counter value means. The `0x02` two-byte values and `0x14` status fields remain opaque.
+The PRG reference lists named result fields for each job. The app now performs a deliberately limited structural decode of the captured `0x16` reply: it validates the `70 16 01` prefix and all 35 ordered record IDs `0x00...0x22` inclusive, then compares each following one-byte value by record ID. The expected 73-byte payload is the three-byte positive-response header plus 35 `[recordID, rawCounter]` pairs. It does **not** map those record IDs to `LampNrTexte`, assign lamp names, or infer what a counter value means. The `0x02` two-byte values and `0x14` status fields remain opaque.
 
 The reference also documents `_RESET_KURZSCHLUSS_SPERRE` as a separate FRM_87 job using local identifier `0x18` with ShortTermAdjustment `0x07`. This is a short-circuit lockout reset, **not** a lamp activation command. The app must not run it as part of a lamp test or use it to bypass a detected electrical fault.
 
