@@ -723,6 +723,7 @@ assert "let offset = 3 + Int(recordID) * 2" in capture_comparison
 assert 'Запись %02X: %02X → %02X' in capture_comparison
 assert "counterBaseline.count == 73" in capture_comparison
 assert 'counterComparison[0].changedBytes == ["Запись 0D: 00 → 32"]' in capture_comparison
+assert 'malformedCounterComparison[0].changedBytes == ["Байт 29: 0D → 0C"]' in capture_comparison
 for required_capture_behavior in (
     "static func parse(_ report: String)",
     "status.localizedCaseInsensitiveContains(\"ПОЛОЖИТЕЛЬНЫЙ\")",
