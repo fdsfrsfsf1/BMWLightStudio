@@ -65,7 +65,7 @@ assert "commandsVerified = true" not in manager, (
     "Command verification must not be enabled without a verified implementation"
 )
 
-# FRM_87 LampNrTexte IDs are reference identifiers only.
+# FRM_87 LampNrTexte IDs are documented job arguments, not decoded live-status indexes.
 reference_groups = re.findall(r"frm87LampReferenceIDs: \[(.*?)\]", models)
 reference_ids = [
     int(value, 16)
@@ -97,7 +97,7 @@ print("PASS: 11 front + 10 rear light functions")
 print("PASS: all 21 identifiers and titles are unique")
 
 print("PASS: real light controls require both FRM and command verification")
-print("PASS: LampNrTexte identifiers are explicitly reference-only")
+print("PASS: LampNrTexte identifiers are separated from live-status decoding")
 print("PASS: command verification remains locked")
 
 bluetooth = (ROOT / "BMWLightStudio/BluetoothManager.swift").read_text(encoding="utf-8")
@@ -122,7 +122,7 @@ assert "FRM_70 / FRM2 / FRM3" in (ROOT / "README.md").read_text(encoding="utf-8"
 print("PASS: app and documentation limit verified coverage to FRM_87 / FRM1")
 
 
-print("PASS: LampNrTexte reference IDs are not displayed as live output states")
+print("PASS: LampNrTexte IDs are not misreported as live output states")
 
 
 transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
@@ -858,11 +858,11 @@ frm87_refs = transport.split("static let frm87:", 1)[1].split("static let frm70:
 frm70_refs = transport.split("static let frm70:", 1)[1].split("// MARK: - BMW K-Line transport", 1)[0]
 assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm87_refs)) == 32
 assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm70_refs)) == 38
-assert "Tool32 lamp/counter/reset references" in transport
+assert "Tool32 lamp-output/counter/reset argument references" in transport
 assert "_RESET_KURZSCHLUSS_SPERRE" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
-assert "not proof of direct output activation" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "not their meaning in the raw" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 assert "The app does not execute those reset jobs" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
-print("PASS: FRM1 and FRM2/3 LampNrTexte tables include 32 and 38 Tool32 reference entries; no actuator mapping implied")
+print("PASS: FRM1 and FRM2/3 LampNrTexte tables include 32 and 38 job-argument entries; status decoding remains separate")
 
 assert 'prgReference: "LM60.prg"' in transport
 assert 'prgReference: "LM_e65.prg"' in transport
