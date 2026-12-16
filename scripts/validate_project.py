@@ -397,6 +397,15 @@ assert "enum BMWFRM87OutputControl" in transport
 assert "[0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]" in transport
 assert "returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]" in transport
 assert "stopDiagnosticSessionRequest: [UInt8] = [0x20]" in transport
+for documented_job in (
+    'id: "frm87-digital-status"',
+    'id: "frm87-short-status"',
+    'id: "frm87-lamp-digital"',
+    'id: "frm70-digital-status"',
+    'id: "frm70-lamp-digital"',
+):
+    assert documented_job in transport, f"Missing documented FRM job reference: {documented_job}"
+assert 'local identifier 0x03' in (ROOT / "BMWLightStudio/BMWFRMProfileCatalog.swift").read_text(encoding="utf-8")
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
 assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
