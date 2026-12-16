@@ -9,13 +9,13 @@ on:
 
 # Keep only the newest source revision queued for an unsigned IPA build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-macos26
+  group: ${{ github.workflow }}-${{ github.ref }}-macos15intel
   cancel-in-progress: false
 
 jobs:
   build:
-    # Use the current macOS 26 ARM64 runner with Xcode 26 for this iOS 16+ project.
-    runs-on: macos-26
+    # Use the macOS 15 Intel pool as an alternate hosted runner capacity lane.
+    runs-on: macos-15-intel
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
