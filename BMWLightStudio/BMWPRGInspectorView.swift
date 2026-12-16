@@ -390,7 +390,7 @@ struct BMWPRGInspectorView: View {
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else if let selectedFileName = model.selectedFileName,
-                                  let lightingProfile = BMWLightingModuleVehicleCatalog.profiles.first(where: {
+                                  let lightingProfile = BMWLightingModulePRGReferenceCatalog.profiles.first(where: {
                                       $0.prgReference?.lowercased() == selectedFileName.lowercased()
                                   }) {
                             metadataRow("Световой блок", lightingProfile.module)
