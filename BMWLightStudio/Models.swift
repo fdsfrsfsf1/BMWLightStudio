@@ -5,8 +5,8 @@ struct LightFunction: Identifiable, Hashable {
     let title: String
     let subtitle: String
     var enabled: Bool = false
-    /// Reference IDs from the FRM_87 LampNrTexte table.
-    /// They are display/reference data only and are never sent to the vehicle.
+    /// FRM_87 LampNrTexte IDs used as the documented Tool32 ORT arguments.
+    /// In this build they remain reference-only because live output control is locked.
     var frm87LampReferenceIDs: [UInt8] = []
 }
 
