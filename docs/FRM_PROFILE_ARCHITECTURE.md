@@ -11,7 +11,7 @@ BMW Light Studio is developed as a vehicle-independent BMW E-series application.
 | Registry ID | Display name | Identification | Live read-only | Output control |
 |---|---|---|---|---|
 | `frm1-frm87-9128184` | FRM1 / FRM_87 | Exact manufacturer part number 9128184 | Verified for captured reference profile | Not verified |
-| `frm70-reference` | FRM_70 reference | SGBD reference only; no part-number mapping | Not enabled | Not verified |
+| `frm70-reference` | FRM_70 reference | SGBD FRM_70 rev. 4.000 job schema documented; no part-number mapping | Not enabled | Not verified |
 | `frm2-pending` | FRM2 | No verified identifier set yet | Not enabled | Not verified |
 | `frm3-pending` | FRM3 | No verified identifier set yet | Not enabled | Not verified |
 
@@ -45,7 +45,7 @@ Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The
 
 ## Important protocol boundary
 
-A Tool32 job name is not a wire-level KWP request. The public FRM_70 example for `STEUERN_LAMPEN_DIGITAL` is useful research evidence, but it does not provide the request bytes or prove that FRM_87, FRM2, or FRM3 use the same job and arguments.
+A Tool32 job name alone is not a wire-level KWP request. The public EDIABASX SGBD reference now documents the FRM_87 and FRM_70 `STEUERN_LAMPEN_DIGITAL` argument schemas and their distinct local identifiers: FRM_87 uses `0x01`, FRM_70 uses `0x03`, both with ShortTermAdjustment `0x07`. The derived request layouts are `30 01 07 <LAMPNR> <STATE>` and `30 03 07 <LAMPNR> <STATE>` respectively. This documents the job schema, not the complete runtime transport, response handling, status semantics, or restoration behavior.
 
 A positive response to a read-only status service does not prove that the status payload is an ON/OFF bitfield. A lamp reference ID such as `LampNrTexte` is not automatically an actuator channel number.
 
@@ -83,11 +83,11 @@ Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-
 
 The app's diagnostic screen also lists known job names separately from the LampNrTexte table:
 
-- FRM_87: STATUS_LAMPEN_KURZSCHLUSS_COUNTER and _RESET_KURZSCHLUSS_SPERRE.
-- FRM_70: STATUS_LAMPEN_KURZSCHLUSS_COUNTER, STEUERN_RESET_KURZSCHLUSSABSCHALTUNG, and steuern_lampen_digital.
+- FRM_87: STATUS_LAMPEN_DIGITAL, STATUS_LAMPEN_KURZSCHLUSS, STATUS_LAMPEN_KURZSCHLUSS_COUNTER, STEUERN_LAMPEN_DIGITAL, and _RESET_KURZSCHLUSS_SPERRE.
+- FRM_70: STATUS_LAMPEN_DIGITAL, STATUS_LAMPEN_KURZSCHLUSS_COUNTER, STEUERN_LAMPEN_DIGITAL, and STEUERN_RESET_KURZSCHLUSSABSCHALTUNG.
 - LM60: steuern_lampen_digital, status_dimmerwt, steuern_dimmwert, steuern_lampen_pwm, steuern_lamp_dimmwert, and steuern_lamp_dimmwert_lear.
 
-A public E70/FRM_70 report shows steuern_lampen_digital being run with an output symbol and an ein/aus argument. A public LM60 Tool32 screenshot lists the corresponding digital-lamp and dimmer jobs. These are job-level references, not raw KWP request bytes. The app does not execute them. The FRM_70 example is not evidence that the same job exists in FRM_87 or that all FRM_70 software variants accept identical arguments.
+The EDIABASX SGBD references document the argument names, value tables, and KWP control identifiers for both FRM profiles. The derived request layouts are kept separate; the app does not execute them. This is not evidence that every FRM_70 software variant, D-CAN adapter, or vehicle configuration accepts the same job behavior.
 
 Sources:
 - https://www.motor-talk.de/forum/alc-codierung-funktioniert-nicht-codierexperte-gesucht-t7214979.html (FRM_70/E70 digital-lamp job report)
