@@ -57,7 +57,7 @@ enum BMWFRMProfileCatalog {
             manufacturerPartNumbers: [],
             readiness: .referenceOnly,
             diagnosticAddress: nil,
-            evidence: "Есть публичный пример Tool32 job STEUERN_LAMPEN_DIGITAL для FRM_70. Байты KWP, варианты ПО и безопасная последовательность возврата управления не подтверждены.",
+            evidence: "EDIABASX SGBD reference FRM_70 rev. 4.000 documents STEUERN_LAMPEN_DIGITAL with local identifier 0x03, ShortTermAdjustment 0x07, LampNrTexte and DigitalArgument. Exact ECU/software match, D-CAN transport, status decoding and restore behavior remain unverified.",
             outputControlVerified: false
         ),
         BMWFRMProfileDescriptor(
@@ -317,11 +317,15 @@ struct BMWTool32JobReference: Identifiable {
 /// These are not raw KWP frames and are never executable from this catalog.
 enum BMWTool32JobCatalog {
     static let jobs: [BMWTool32JobReference] = [
+        .init(id: "frm87-digital-status", ecuFile: "FRM_87.prg", jobName: "STATUS_LAMPEN_DIGITAL", purpose: "Чтение цифровых состояний выходов ламп FRM1.", exampleArgument: nil, evidence: .documented),
+        .init(id: "frm87-short-status", ecuFile: "FRM_87.prg", jobName: "STATUS_LAMPEN_KURZSCHLUSS", purpose: "Чтение признаков короткого замыкания выходов FRM1.", exampleArgument: nil, evidence: .documented),
         .init(id: "frm87-counter", ecuFile: "FRM_87.prg", jobName: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER", purpose: "Чтение счётчиков короткого замыкания по выходам FRM1.", exampleArgument: nil, evidence: .documented),
+        .init(id: "frm87-lamp-digital", ecuFile: "FRM_87.prg", jobName: "STEUERN_LAMPEN_DIGITAL", purpose: "Кратковременное цифровое включение/выключение выбранного выхода FRM1; схема запроса документирована, live-выполнение заблокировано.", exampleArgument: "ORT;ein / ORT;aus", evidence: .documented),
         .init(id: "frm87-reset", ecuFile: "FRM_87.prg", jobName: "_RESET_KURZSCHLUSS_SPERRE", purpose: "Сброс блокировки короткого замыкания для выбранного выхода FRM1. Это не тест включения лампы.", exampleArgument: "Номер из LampNrTexte", evidence: .documented),
+        .init(id: "frm70-digital-status", ecuFile: "FRM_70.prg", jobName: "STATUS_LAMPEN_DIGITAL", purpose: "Чтение цифровых состояний выходов ламп FRM2/FRM3.", exampleArgument: nil, evidence: .documented),
         .init(id: "frm70-counter", ecuFile: "FRM_70.prg", jobName: "STATUS_LAMPEN_KURZSCHLUSS_COUNTER", purpose: "Чтение счётчиков короткого замыкания по выходам FRM2/FRM3.", exampleArgument: nil, evidence: .documented),
         .init(id: "frm70-reset", ecuFile: "FRM_70.prg", jobName: "STEUERN_RESET_KURZSCHLUSSABSCHALTUNG", purpose: "Сброс блокировки выбранного выхода FRM2/FRM3. Не является активацией света.", exampleArgument: "Номер из LampNrTexte", evidence: .documented),
-        .init(id: "frm70-lamp-digital", ecuFile: "FRM_70.prg", jobName: "steuern_lampen_digital", purpose: "Цифровое управление выходом лампы; публичный пример успешного запуска на FRM_70/E70.", exampleArgument: "AUSGANG_FL_LINKS;ein / AUSGANG_FL_LINKS;aus", evidence: .reportedExecuted),
+        .init(id: "frm70-lamp-digital", ecuFile: "FRM_70.prg", jobName: "STEUERN_LAMPEN_DIGITAL", purpose: "Кратковременное цифровое включение/выключение выбранного выхода FRM2/3; схема запроса документирована, live-выполнение заблокировано.", exampleArgument: "ORT;ein / ORT;aus", evidence: .documented),
         .init(id: "lm60-lamp-digital", ecuFile: "LM60.prg", jobName: "steuern_lampen_digital", purpose: "Цифровое управление выходом светового модуля LM60; имя задания видно в публичном PRG/Tool32 примере.", exampleArgument: nil, evidence: .observedInPRGViewer),
         .init(id: "lm60-dimmer-status", ecuFile: "LM60.prg", jobName: "status_dimmerwt", purpose: "Чтение состояния диммера.", exampleArgument: nil, evidence: .observedInPRGViewer),
         .init(id: "lm60-dimmer", ecuFile: "LM60.prg", jobName: "steuern_dimmwert", purpose: "Управление значением яркости.", exampleArgument: nil, evidence: .observedInPRGViewer),
