@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   build:
-    # Use the stable macOS 15 Intel runner with Xcode 16 for this iOS 16+ project.
-    runs-on: macos-15-intel
+    # Use the current macOS 26 ARM64 runner with Xcode 26 for this iOS 16+ project.
+    runs-on: macos-26
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
