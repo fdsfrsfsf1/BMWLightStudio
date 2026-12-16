@@ -861,7 +861,7 @@ assert len(re.findall(r"\.init\(id: 0x[0-9A-F]{2},", frm70_refs)) == 38
 assert "Tool32 lamp-output/counter/reset argument references" in transport
 assert "_RESET_KURZSCHLUSS_SPERRE" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
 assert "not their meaning in the raw" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
-assert "The app does not execute those reset jobs" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8")
+assert "the app does not execute reset jobs" in (ROOT / "docs/FRM_PROFILE_ARCHITECTURE.md").read_text(encoding="utf-8").lower()
 print("PASS: FRM1 and FRM2/3 LampNrTexte tables include 32 and 38 job-argument entries; status decoding remains separate")
 
 assert 'prgReference: "LM60.prg"' in transport
