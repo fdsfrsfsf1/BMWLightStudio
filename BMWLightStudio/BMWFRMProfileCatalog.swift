@@ -5,11 +5,13 @@ enum BMWFRMReadiness: String {
     case researchOnly = "Требуется проверка PRG и транспорта"
 }
 
-struct BMWFRMProfile {
+struct BMWFRMProfile: Identifiable {
     let identifier: String
     let title: String
     let readiness: BMWFRMReadiness
     let evidence: String
+    var id: String { identifier }
+    var canReadLiveStatus: Bool { readiness == .readOnlyVerified }
 }
 
 enum BMWFRMProfileCatalog {
