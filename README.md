@@ -100,9 +100,9 @@ This workflow does not create an Apple signing identity or provisioning profile.
 
 ## Controlled FRM_87 status-capture procedure
 
-The next decoding step requires paired captures from the same FRM_87 module. The current three status responses prove that the ECU returns repeatable, checksum-valid data, but they do not prove which record belongs to which lamp or what a raw value means. Do not infer a lamp state from a non-zero byte.
+Further semantic mapping would require paired physical-state captures from the same FRM_87 module. The current offline work does not depend on collecting new captures or visiting the vehicle: the app can inspect previously saved reports, validate KWP framing, and compare indexed raw records. Existing captures still do not prove which record belongs to which lamp or what a raw value means. Do not infer a lamp state from a non-zero byte.
 
-When collecting evidence on the reference E90:
+The following procedure is retained as optional documentation for a future controlled evidence session, not as a required development step:
 
 1. Keep the vehicle, ignition state, adapter, and app version unchanged for the whole capture set. Park safely and do not work near moving engine parts.
 2. Open BMW Light Studio, connect the vLinker adapter, confirm the FRM_87 identification result, and run the read-only status check.
@@ -128,7 +128,7 @@ Source: https://bimglow.de/ (public vehicle compatibility table, App 0.50).
 
 ## FRM lamp reference tables
 
-The diagnostic screen contains separate LampNrTexte reference tables for FRM_87 (0x00-0x1F) and FRM_70 (0x00-0x25), including original Tool32 symbols and Russian labels. These numbers are documented as arguments/references for short-circuit counter and reset jobs, not as direct lamp activation commands. The app does not execute those reset jobs or any unverified actuator command.
+The diagnostic screen contains separate LampNrTexte reference tables for FRM_87 (0x00-0x1F) and FRM_70 (0x00-0x25), including original Tool32 symbols and Russian labels. For FRM_87, LampNrTexte values are documented `ORT` arguments to `STEUERN_LAMPEN_DIGITAL` as well as references used by related diagnostic jobs. They are not indexes in the opaque live-status payload. The current build displays these IDs for reference only and sends no actuator or reset commands.
 
 Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 
