@@ -848,6 +848,17 @@ enum BMWFRM87OutputControl {
     static let returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]
     static let stopDiagnosticSessionRequest: [UInt8] = [0x20]
 
+    /// Offline fixture for the documented FRM_87 Tool32 request layout.
+    /// This validates byte construction only, not ECU acceptance or lamp mapping.
+    static func requestFixtureSelfTest() -> Bool {
+        makeLampDigitalRequest(channelID: 0x02, enabled: true) ==
+            [0x30, 0x01, 0x07, 0x02, 0x01] &&
+        makeLampDigitalRequest(channelID: 0x02, enabled: false) ==
+            [0x30, 0x01, 0x07, 0x02, 0x00] &&
+        returnControlRequest == [0x30, 0x01, 0x00] &&
+        stopDiagnosticSessionRequest == [0x20]
+    }
+
     static func negativeResponseCode(_ payload: [UInt8], service: UInt8) -> UInt8? {
         guard payload.count >= 3, payload[0] == 0x7F, payload[1] == service else {
             return nil
