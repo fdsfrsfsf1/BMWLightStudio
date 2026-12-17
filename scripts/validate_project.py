@@ -465,6 +465,8 @@ assert 'UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLock
 assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
 assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "activeFRM87FunctionID" in bluetooth
+assert '"Выполняется…"' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert 'Button("Отправить ON → OFF", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "экспериментальный импульс ON → OFF на 1 секунду" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
