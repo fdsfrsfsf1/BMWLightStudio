@@ -73,6 +73,9 @@ struct BMWDiagnosticAnalyzerView: View {
         let second = BMWDiagnosticResponseAnalyzer.analyze(
             "86F1124100BF9FA89161"
         )
+        let tabSeparated = BMWDiagnosticResponseAnalyzer.analyze(
+            "86\\tF1\\t18\\t41\\t00\\t80\\t18\\t00\\t11\\t79"
+        )
 
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(
             "86F11841008018001178"
@@ -99,6 +102,11 @@ struct BMWDiagnosticAnalyzerView: View {
                 "Второй ответ адаптера",
                 second.type == .obd,
                 "86F1124100BF9FA89161"
+            ),
+            (
+                "HEX с табуляцией",
+                tabSeparated.type == .obd,
+                "Табуляция удаляется как пробельный разделитель"
             ),
             (
                 "Проверка контрольной суммы",
