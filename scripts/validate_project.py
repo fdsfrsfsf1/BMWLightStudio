@@ -107,7 +107,7 @@ expected_frm87 = {
 }
 for function_id, expected_channels in expected_frm87.items():
     line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
-    match = re.search(r"frm87LampReferenceIDs: \\[(.*?)\\]", line)
+    match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
     assert match, f"Missing FRM_87 mapping for {function_id}"
     actual_channels = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
     assert actual_channels == expected_channels, (
