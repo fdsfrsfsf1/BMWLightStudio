@@ -540,13 +540,15 @@ struct LightListView: View {
                                 )
                             )
                             .labelsHidden()
-                        } else if bluetooth.canRunFRM87Test(for: item) {
-                            Button("Проверить") {
+                        } else if !item.frm87LampReferenceIDs.isEmpty {
+                            Button("Импульс 1 с") {
                                 selectedFunction = item
                                 showPulseConfirmation = true
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.borderedProminent)
+                            .tint(.orange)
                             .controlSize(.small)
+                            .disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))
                         } else {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 14))
@@ -564,7 +566,7 @@ struct LightListView: View {
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text("Активация ламп и постоянное управление заблокированы. Сначала нужно подтвердить структуру статусов и безопасный протокол возврата управления на автомобиле.")
+                    Text("Доступен экспериментальный импульс ON → OFF на 1 секунду для функций с документированными LampNrTexte ID. Статусы ламп пока не расшифрованы, поэтому постоянные переключатели и автоматическое определение состояния не показываются.")
                         .foregroundStyle(.secondary)
 
                     if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
@@ -590,20 +592,20 @@ struct LightListView: View {
         )
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Краткий тест FRM_87", isPresented: $showPulseConfirmation) {
+        .alert("Экспериментальное управление FRM_87", isPresented: $showPulseConfirmation) {
             Button("Отмена", role: .cancel) {
                 selectedFunction = nil
             }
-            Button("Запустить тест", role: .destructive) {
+            Button("Отправить ON → OFF", role: .destructive) {
                 if let function = selectedFunction {
                     Task {
-                        await bluetooth.performFRM87LampPulse(for: function)
+                        await bluetooth.performFRM87ExperimentalLampPulse(for: function)
                     }
                 }
                 selectedFunction = nil
             }
         } message: {
-            Text("Тесты исполнительных выходов в этой версии заблокированы. Команды активации не отправляются, пока структура ответов FRM и безопасный возврат управления не будут подтверждены.")
+            Text("Будет отправлена реальная команда FRM_87 ON на 1 секунду, затем OFF и ReturnControlToECU. Эксперимент не проверен на этом автомобиле. Запускай только на неподвижном автомобиле в положении P, с затянутым стояночным тормозом и без людей рядом с движущимися частями. Если возврат управления не подтвердится, приложение заблокирует следующие команды.")
         }
         .confirmationDialog(
             "Снятие блокировки безопасности",
