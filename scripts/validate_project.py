@@ -415,7 +415,7 @@ assert 'local identifier 0x03' in (ROOT / "BMWLightStudio/BMWFRMProfileCatalog.s
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
 assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
-assert "Команды активации ламп в этой версии не отправляются." in report
+assert "экспериментальный импульс ON на 1 секунду → OFF" in report
 
 assert "let requestHex: String" in bluetooth
 assert "requestHex: command" in bluetooth
