@@ -1382,6 +1382,13 @@ final class BluetoothManager: NSObject, ObservableObject {
             log("FRM_87 RAW STATUS STRUCTURE TEST: PASSED")
             log("Indexed raw bytes validated; lamp-state meanings remain undecoded")
 
+            guard BMWFRM87OutputControl.requestFixtureSelfTest() else {
+                log("FRM_87 OUTPUT REQUEST BYTE TEST: FAILED")
+                throw BMWKWPCodecError.invalidLength
+            }
+            log("FRM_87 OUTPUT REQUEST BYTE TEST: PASSED")
+            log("ON/OFF, ReturnControlToECU and StopDiagnosticSession bytes match the documented SGBD schema")
+
         } catch let error as BMWKWPCodecError {
             log("KWP CODEC ERROR: \(error.description)")
         } catch {
