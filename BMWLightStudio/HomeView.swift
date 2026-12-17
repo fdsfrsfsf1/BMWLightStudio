@@ -541,9 +541,21 @@ struct LightListView: View {
                             )
                             .labelsHidden()
                         } else if !item.frm87LampReferenceIDs.isEmpty {
-                            Button("Импульс 1 с") {
+                            Button {
                                 selectedFunction = item
                                 showPulseConfirmation = true
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if bluetooth.activeFRM87FunctionID == item.id {
+                                        ProgressView()
+                                            .controlSize(.mini)
+                                    }
+                                    Text(
+                                        bluetooth.activeFRM87FunctionID == item.id
+                                        ? "Выполняется…"
+                                        : "Импульс 1 с"
+                                    )
+                                }
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(.orange)
