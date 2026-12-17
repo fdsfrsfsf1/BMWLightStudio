@@ -13,7 +13,7 @@ models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
-assert "это справочные ID из таблицы LampNrTexte" in report
+assert "это документированные аргументы ORT для задания STEUERN_LAMPEN_DIGITAL" in report
 assert "не подтверждают индексы записей live-статуса FRM_87" in report
 print("PASS: exported report distinguishes reference IDs from live status indexes")
 
@@ -317,7 +317,7 @@ assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
 assert "Verified permanent control remains disabled" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
-assert 'guard frm87OutputControlVerified else {' in bluetooth
+assert 'guard frm87ExperimentalOutputControlEnabled else {' in bluetooth
 assert 'ЗАБЛОКИРОВАНО: экспериментальное управление FRM_87 выключено.' in bluetooth
 assert 'requestHex: ""' in bluetooth
 assert 'status: .blocked' in bluetooth
@@ -340,7 +340,7 @@ assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_t
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "Доступны статусы и краткие тесты каналов" not in home
 assert "Ответы статусов доступны только в сыром виде" in home
-assert "расшифровка каналов и управление лампами заблокированы" in home
+assert "постоянное управление заблокировано, экспериментальный импульс ON → OFF доступен отдельно" in home
 assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
 
@@ -375,9 +375,9 @@ assert "Поделиться отчётом" in home
 assert "updatedSnapshot.update(localIdentifier:" in bluetooth
 assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "FRM_87 · READ-ONLY STATUS" in report
-assert "Команды активации и сброса короткого замыкания сюда не включаются." in report
-assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "FRM_87 · STATUS READOUT" in report
+assert "Экспериментальные импульсы ON/OFF отражаются отдельно ниже." in report
+assert "Постоянное управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
 assert "Блокировка безопасности:" in report
 assert "30%02X01" in bluetooth
 assert "300107" not in bluetooth
@@ -414,7 +414,7 @@ for documented_job in (
 assert 'local identifier 0x03' in (ROOT / "BMWLightStudio/BMWFRMProfileCatalog.swift").read_text(encoding="utf-8")
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
-assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "Постоянное управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
 assert "экспериментальный импульс ON на 1 секунду → OFF" in report
 
 assert "let requestHex: String" in bluetooth
@@ -640,7 +640,7 @@ print("PASS: lamp pulse requires the hard verification gate before control reque
 
 # Experimental FRM_87 output is a separate, explicitly confirmed one-second pulse.
 experimental_start = bluetooth.index("func performFRM87ExperimentalLampPulse(for function: LightFunction) async")
-experimental_end = bluetooth.index("\\n    func lampStatusSummary", experimental_start)
+experimental_end = bluetooth.index("\n    func lampStatusSummary", experimental_start)
 experimental_pulse = bluetooth[experimental_start:experimental_end]
 experimental_guard = experimental_pulse.index("guard canRunFRM87ExperimentalOutput(for: function) else {")
 experimental_first_write = experimental_pulse.index("sendFRM87ControlRequest(")
