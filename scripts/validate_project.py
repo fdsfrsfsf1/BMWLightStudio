@@ -83,6 +83,36 @@ for mapping in (
     'frm87LampReferenceIDs: [0x1B, 0x1C]',
 ):
     assert mapping in models, f"Missing documented FRM_87 mapping: {mapping}"
+
+# Exact FRM_87 LampNrTexte mapping for all exposed experimental light functions.
+expected_frm87 = {
+    "front_low_beam": [0x02, 0x03],
+    "front_high_beam": [0x00, 0x01],
+    "front_position": [0x04, 0x05],
+    "front_turn_left": [0x08],
+    "front_turn_right": [0x09],
+    "front_hazard": [0x08, 0x09, 0x0A, 0x0B],
+    "front_fog": [0x06, 0x07],
+    "front_flash": [0x00, 0x01],
+    "rear_position": [0x11, 0x12, 0x13, 0x14],
+    "rear_brake": [0x0E, 0x0F],
+    "rear_third_brake": [0x10],
+    "rear_turn_left": [0x0A],
+    "rear_turn_right": [0x0B],
+    "rear_hazard": [0x0A, 0x0B],
+    "rear_reverse": [0x19, 0x1A],
+    "rear_fog": [0x17, 0x18],
+    "rear_license_plate": [0x15],
+    "rear_brake_force_display": [0x1B, 0x1C],
+}
+for function_id, expected_channels in expected_frm87.items():
+    line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
+    match = re.search(r"frm87LampReferenceIDs: \\[(.*?)\\]", line)
+    assert match, f"Missing FRM_87 mapping for {function_id}"
+    actual_channels = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
+    assert actual_channels == expected_channels, (
+        f"FRM_87 LampNrTexte mismatch for {function_id}: {actual_channels}"
+    )
 assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_daytime_running"' in line
 )
