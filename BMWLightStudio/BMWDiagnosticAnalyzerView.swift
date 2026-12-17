@@ -74,7 +74,7 @@ struct BMWDiagnosticAnalyzerView: View {
             "86F1124100BF9FA89161"
         )
         let tabSeparated = BMWDiagnosticResponseAnalyzer.analyze(
-            "86\\tF1\\t18\\t41\\t00\\t80\\t18\\t00\\t11\\t79"
+            "86\tF1\t18\t41\t00\t80\t18\t00\t11\t79"
         )
 
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(

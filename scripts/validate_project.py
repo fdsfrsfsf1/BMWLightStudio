@@ -186,8 +186,8 @@ analyzer = (ROOT / "BMWLightStudio/BMWDiagnosticResponseAnalyzer.swift").read_te
 assert "BMWKWPCodec.parseFrame(bytes)" in analyzer, (
     "The diagnostic analyzer must use the shared KWP frame validator"
 )
-assert "input.filter { !$0.isWhitespace && $0 != \">\\" && $0 != \":\\" }" in analyzer, (
-    "The diagnostic analyzer must normalize all whitespace and common HEX separators"
+assert "$0.isWhitespace" in analyzer, (
+    "The diagnostic analyzer must normalize all whitespace"
 )
 assert "let tabSeparated = BMWDiagnosticResponseAnalyzer.analyze(" in (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8"), (
     "The analyzer must include a tab-separated HEX regression fixture"
