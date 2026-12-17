@@ -326,6 +326,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var frm87LampSnapshot: BMWFRM87LampSnapshot = .empty
     @Published private(set) var lightTestRunning = false
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
+    @Published private(set) var activeFRM87FunctionID: String?
     // Output activation stays hard-disabled until status layouts and the exact
     // FRM_87 control/restore sequence are independently verified on the vehicle.
     // Verified permanent control remains disabled; only the separate one-shot experimental pulse is exposed.
@@ -897,7 +898,11 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         lightTestRunning = true
-        defer { lightTestRunning = false }
+        activeFRM87FunctionID = function.id
+        defer {
+            activeFRM87FunctionID = nil
+            lightTestRunning = false
+        }
 
         let channels = function.frm87LampReferenceIDs
         log("========== EXPERIMENTAL FRM_87 OUTPUT ==========")
