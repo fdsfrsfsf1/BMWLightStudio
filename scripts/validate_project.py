@@ -461,7 +461,7 @@ for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifier
     assert field in report, f"Diagnostic report omits structured field {field}"
 assert "Аппаратная идентификация FRM:" in report
 assert "FRM_87 LAMPNRTEXTE" in report
-assert "не являются подтверждёнными командами активации" in report
+assert "соответствие физическим лампам на этом автомобиле ещё не проверено" in report
 
 print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
 
