@@ -14,7 +14,7 @@ manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 assert "это документированные аргументы ORT для задания STEUERN_LAMPEN_DIGITAL" in report
-assert "не подтверждают индексы записей live-статуса FRM_87" in report
+assert "а не индексы записей live-статуса FRM_87" in report
 print("PASS: exported report distinguishes reference IDs from live status indexes")
 
 
