@@ -392,6 +392,11 @@ assert "FRM_87.prg reference" in output_research
 assert "FRM_70.prg reference" in output_research
 assert "30 01 07 <LAMPNR> <STATE>" in output_research
 assert "30 03 07 <LAMPNR> <STATE>" in output_research
+line_transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+assert "func requestFixtureSelfTest() -> Bool" in line_transport
+assert "[0x30, 0x01, 0x07, 0x02, 0x01]" in line_transport
+assert "[0x30, 0x01, 0x07, 0x02, 0x00]" in line_transport
+assert "BMWFRM87OutputControl.requestFixtureSelfTest()" in bluetooth
 assert "ein = 1" in output_research and "aus = 0" in output_research
 assert "live output execution remains disabled" in output_research
 assert "Request schema documented by the EDIABASX SGBD reference" in transport
