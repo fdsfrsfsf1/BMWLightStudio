@@ -328,6 +328,8 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
     // Output activation stays hard-disabled until status layouts and the exact
     // FRM_87 control/restore sequence are independently verified on the vehicle.
+    // Verified permanent control remains disabled; only the separate one-shot experimental pulse is exposed.
+    private let frm87OutputControlVerified = false
     private let frm87ExperimentalOutputControlEnabled = true
     private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
     @Published private(set) var frm87OutputSafetyLockout = UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")
