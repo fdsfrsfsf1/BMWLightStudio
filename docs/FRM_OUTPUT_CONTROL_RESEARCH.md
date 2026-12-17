@@ -1,6 +1,6 @@
 # FRM output-control protocol research
 
-Status: **the FRM_87 and FRM_70 SGBD job schemas are documented from offline references; live output execution remains disabled**.
+Status: **FRM_87 has an explicitly gated experimental one-second ON → OFF pulse path. It is not field-verified. Permanent toggles, FRM_70 output, reset jobs, and status-based automatic control remain disabled.**
 
 ## Offline evidence
 
@@ -52,14 +52,14 @@ Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanin
 
 ## Why live output remains locked
 
-The offline references now document the job name, argument types, lamp table, state values, and KWP request layout. They do **not** independently establish all runtime conditions needed for safe execution on a particular FRM:
+The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app now exposes a narrow experimental path only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
 
 1. Exact positive and negative response handling for the target software variant.
 2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
 3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
 4. Recovery behavior for timeout, adapter disconnect, or a negative response.
 
-The app already has a guarded pulse sequence, explicit OFF requests, ReturnControlToECU, a stop-session fallback, and a persistent safety lockout. Keep `frm87OutputControlVerified = false` until the missing offline decoding and response/restore cases have regression coverage. No car visit is needed to continue this source-level work; no live command is sent by the current build.
+The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
 
 ## Implementation boundary
 
