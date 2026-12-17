@@ -59,7 +59,7 @@ The offline references document the job name, argument types, lamp table, state 
 3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
 4. Recovery behavior for timeout, adapter disconnect, or a negative response.
 
-The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
+Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
 
 ## Implementation boundary
 
