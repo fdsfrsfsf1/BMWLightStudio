@@ -76,6 +76,9 @@ struct BMWDiagnosticAnalyzerView: View {
         let tabSeparated = BMWDiagnosticResponseAnalyzer.analyze(
             "86\tF1\t18\t41\t00\t80\t18\t00\t11\t79"
         )
+        let colonSeparated = BMWDiagnosticResponseAnalyzer.analyze(
+            "86:F1:18:41:00:80:18:00:11:79"
+        )
 
         let corrupted = BMWDiagnosticResponseAnalyzer.analyze(
             "86F11841008018001178"
@@ -107,6 +110,11 @@ struct BMWDiagnosticAnalyzerView: View {
                 "HEX с табуляцией",
                 tabSeparated.type == .obd,
                 "Табуляция удаляется как пробельный разделитель"
+            ),
+            (
+                "HEX с двоеточиями",
+                colonSeparated.type == .obd,
+                "Двоеточия удаляются как разделители байтов"
             ),
             (
                 "Проверка контрольной суммы",

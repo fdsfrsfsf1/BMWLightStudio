@@ -963,7 +963,7 @@ print("PASS: AGPL license and upstream NOTICE are bundled and linked from the ap
 ipa_workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text(encoding="utf-8")
 assert "runs-on: macos-15" in ipa_workflow
 assert "cancel-in-progress: false" in ipa_workflow
-print("PASS: IPA workflow queues builds safely on stable macOS 15 Intel runner")
+print("PASS: IPA workflow queues unsigned builds on the macOS 15 hosted runner")
 
 
 # Offline PRG dry-run stops before the first wire operation.
