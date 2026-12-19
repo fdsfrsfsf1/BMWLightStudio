@@ -26,16 +26,16 @@ jobs:
       - name: Build app
         run: |
           set -euo pipefail
-          xcodebuild \\
-            -project BMWLightStudio.xcodeproj \\
-            -scheme BMWLightStudio \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -destination 'generic/platform=iOS' \\
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \\
-            CODE_SIGNING_ALLOWED=NO \\
-            CODE_SIGNING_REQUIRED=NO \\
-            CODE_SIGN_IDENTITY="" \\
+          xcodebuild \
+            -project BMWLightStudio.xcodeproj \
+            -scheme BMWLightStudio \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
 
       - name: Package IPA
