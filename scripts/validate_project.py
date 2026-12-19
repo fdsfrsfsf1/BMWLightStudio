@@ -447,7 +447,9 @@ for documented_job in (
 ):
     assert documented_job in transport, f"Missing documented FRM job reference: {documented_job}"
 assert 'local identifier 0x03' in (ROOT / "BMWLightStudio/BMWFRMProfileCatalog.swift").read_text(encoding="utf-8")
-assert 'id: "e9x-frm1".*prgReference: "FRM_87.prg"' not in ""  # checked structurally below
+vehicle_catalog = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+assert re.search(r'\.init\(id: "e9x-frm1".*?prgReference: "FRM_87\.prg"', vehicle_catalog)
+assert re.search(r'\.init\(id: "e9x-frm23".*?prgReference: "FRM_70\.prg"', vehicle_catalog)
 
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
