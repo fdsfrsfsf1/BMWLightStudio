@@ -856,7 +856,42 @@ enum BMWFRM87OutputControl {
         makeLampDigitalRequest(channelID: 0x02, enabled: false) ==
             [0x30, 0x01, 0x07, 0x02, 0x00] &&
         returnControlRequest == [0x30, 0x01, 0x00] &&
-        stopDiagnosticSessionRequest == [0x20]
+        stopDiagnosticSessionRequest == [0x20] &&
+        recoveryFixtureSelfTest()
+    }
+
+    /// A fallback session stop or an unconfirmed OFF/release must never be
+    /// reported as a clean completion. This is a conservative lockout rule,
+    /// not proof that the ECU physically switched an output off.
+    static func requiresSafetyLockout(
+        offConfirmed: Bool,
+        returnControlConfirmed: Bool,
+        usedSessionFallback: Bool
+    ) -> Bool {
+        !offConfirmed || !returnControlConfirmed || usedSessionFallback
+    }
+
+    static func recoveryFixtureSelfTest() -> Bool {
+        !requiresSafetyLockout(
+            offConfirmed: true,
+            returnControlConfirmed: true,
+            usedSessionFallback: false
+        ) &&
+        requiresSafetyLockout(
+            offConfirmed: false,
+            returnControlConfirmed: true,
+            usedSessionFallback: false
+        ) &&
+        requiresSafetyLockout(
+            offConfirmed: true,
+            returnControlConfirmed: false,
+            usedSessionFallback: false
+        ) &&
+        requiresSafetyLockout(
+            offConfirmed: true,
+            returnControlConfirmed: true,
+            usedSessionFallback: true
+        )
     }
 
     static func negativeResponseCode(_ payload: [UInt8], service: UInt8) -> UInt8? {
