@@ -687,6 +687,14 @@ assert "returnControlRequest" in experimental_pulse
 assert "stopDiagnosticSessionRequest" in experimental_pulse
 assert "setFRM87OutputSafetyLockout(true)" in experimental_pulse
 assert "Task.sleep(nanoseconds: 1_000_000_000)" in experimental_pulse
+assert "wait interrupted; continuing with OFF recovery" in experimental_pulse
+assert "task cancelled; OFF recovery will still be attempted" in experimental_pulse
+assert "requiresSafetyLockout(" in experimental_pulse
+assert "recoveryFixtureSelfTest()" in line_transport
+assert "offConfirmed: false" in line_transport
+assert "returnControlConfirmed: false" in line_transport
+assert "usedSessionFallback: true" in line_transport
+assert "Принудительное завершение приложения, сбой iOS или потеря питания адаптера могут прервать OFF-команду" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "func canRunFRM87ExperimentalOutput(for function: LightFunction) -> Bool" in bluetooth
 assert "channels.allSatisfy { $0 <= 0x1F }" in bluetooth
 assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
