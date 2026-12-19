@@ -933,7 +933,18 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
 
         if activationSuccess {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            // Cancellation shortens the wait but must not skip the OFF recovery
+            // sequence below. A force-quit or iOS process suspension can still
+            // interrupt all in-process cleanup; the UI warns about this limit.
+            do {
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+            } catch {
+                log("EXPERIMENTAL OUTPUT: wait interrupted; continuing with OFF recovery")
+            }
+        }
+
+        if Task.isCancelled {
+            log("EXPERIMENTAL OUTPUT: task cancelled; OFF recovery will still be attempted")
         }
 
         var offSuccess = !attemptedChannels.isEmpty
@@ -990,7 +1001,11 @@ final class BluetoothManager: NSObject, ObservableObject {
             return
         }
 
-        if usedSessionFallback || !offSuccess {
+        if BMWFRM87OutputControl.requiresSafetyLockout(
+            offConfirmed: offSuccess,
+            returnControlConfirmed: releaseSuccess,
+            usedSessionFallback: usedSessionFallback
+        ) {
             setFRM87OutputSafetyLockout(true)
             lastLampTestMessage = usedSessionFallback
                 ? "FRM не подтвердил ReturnControlToECU; диагностическая сессия остановлена резервной командой. Блокировка до выключения зажигания и отключения адаптера."
