@@ -201,8 +201,8 @@ enum BMWLightingModuleVehicleCatalog {
         .init(id: "e65-e66-lme65", chassis: "E65 / E66", module: "LM_E65_2", sgbd: nil, prgReference: "LM_e65.prg", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Отдельная архитектура светового блока E65/E66; нельзя использовать команды FRM или LM2 без проверки.", outputControlEnabled: false),
         .init(id: "e8x-frm1", chassis: "E81 / E82 / E87 / E88", module: "FRM1 / FRM_87", sgbd: "FRM_87", prgReference: "FRM_87.prg", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
         .init(id: "e8x-frm23", chassis: "E81 / E82 / E87 / E88", module: "FRM2 / FRM3 / FRM_70", sgbd: "FRM_70", prgReference: "FRM_70.prg", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "FRM2 и FRM3 объединены в справочной строке; конкретные варианты ПО и команды не подтверждены.", outputControlEnabled: false),
-        .init(id: "e9x-frm1", chassis: "E90 / E91 / E92 / E93", module: "FRM1 / FRM_87", sgbd: "FRM_87", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
-        .init(id: "e9x-frm23", chassis: "E90 / E91 / E92 / E93", module: "FRM2 / FRM3 / FRM_70", sgbd: "FRM_70", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "FRM2 и FRM3 объединены в справочной строке; конкретные варианты ПО и команды не подтверждены.", outputControlEnabled: false)
+        .init(id: "e9x-frm1", chassis: "E90 / E91 / E92 / E93", module: "FRM1 / FRM_87", sgbd: "FRM_87", prgReference: "FRM_87.prg", diagnosticBus: "BMW K-Line", evidence: .referenceOnly, note: "Справочная совместимость BimGlow; аппаратная идентификация подтверждена только для одного эталонного номера 9128184.", outputControlEnabled: false),
+        .init(id: "e9x-frm23", chassis: "E90 / E91 / E92 / E93", module: "FRM2 / FRM3 / FRM_70", sgbd: "FRM_70", prgReference: "FRM_70.prg", diagnosticBus: "D-CAN", evidence: .referenceOnly, note: "FRM2 и FRM3 объединены в справочной строке; конкретные варианты ПО и команды не подтверждены.", outputControlEnabled: false)
     ]
 }
 
@@ -838,7 +838,8 @@ struct BMWFRM87LampSnapshot {
 /// 0x30, local identifier 0x01, ShortTermAdjustment 0x07. KWP wire order is
 /// SID, local identifier, control parameter, then the job's control state.
 /// This documents the request layout; it does not validate target-specific
-/// responses, status decoding, or restoration. Runtime execution stays locked.
+/// responses, status decoding, or restoration. Runtime use is restricted to a separate
+/// explicitly confirmed experimental one-shot pulse; permanent control remains disabled.
 enum BMWFRM87OutputControl {
     static func makeLampDigitalRequest(channelID: UInt8, enabled: Bool) -> [UInt8] {
         [0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]
@@ -846,6 +847,52 @@ enum BMWFRM87OutputControl {
 
     static let returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]
     static let stopDiagnosticSessionRequest: [UInt8] = [0x20]
+
+    /// Offline fixture for the documented FRM_87 Tool32 request layout.
+    /// This validates byte construction only, not ECU acceptance or lamp mapping.
+    static func requestFixtureSelfTest() -> Bool {
+        makeLampDigitalRequest(channelID: 0x02, enabled: true) ==
+            [0x30, 0x01, 0x07, 0x02, 0x01] &&
+        makeLampDigitalRequest(channelID: 0x02, enabled: false) ==
+            [0x30, 0x01, 0x07, 0x02, 0x00] &&
+        returnControlRequest == [0x30, 0x01, 0x00] &&
+        stopDiagnosticSessionRequest == [0x20] &&
+        recoveryFixtureSelfTest()
+    }
+
+    /// A fallback session stop or an unconfirmed OFF/release must never be
+    /// reported as a clean completion. This is a conservative lockout rule,
+    /// not proof that the ECU physically switched an output off.
+    static func requiresSafetyLockout(
+        offConfirmed: Bool,
+        returnControlConfirmed: Bool,
+        usedSessionFallback: Bool
+    ) -> Bool {
+        !offConfirmed || !returnControlConfirmed || usedSessionFallback
+    }
+
+    static func recoveryFixtureSelfTest() -> Bool {
+        !requiresSafetyLockout(
+            offConfirmed: true,
+            returnControlConfirmed: true,
+            usedSessionFallback: false
+        ) &&
+        requiresSafetyLockout(
+            offConfirmed: false,
+            returnControlConfirmed: true,
+            usedSessionFallback: false
+        ) &&
+        requiresSafetyLockout(
+            offConfirmed: true,
+            returnControlConfirmed: false,
+            usedSessionFallback: false
+        ) &&
+        requiresSafetyLockout(
+            offConfirmed: true,
+            returnControlConfirmed: true,
+            usedSessionFallback: true
+        )
+    }
 
     static func negativeResponseCode(_ payload: [UInt8], service: UInt8) -> UInt8? {
         guard payload.count >= 3, payload[0] == 0x7F, payload[1] == service else {

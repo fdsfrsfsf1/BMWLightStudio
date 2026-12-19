@@ -5,8 +5,8 @@ struct LightFunction: Identifiable, Hashable {
     let title: String
     let subtitle: String
     var enabled: Bool = false
-    /// FRM_87 LampNrTexte IDs used as the documented Tool32 ORT arguments.
-    /// In this build they remain reference-only because live output control is locked.
+    /// FRM_87 LampNrTexte IDs used as documented Tool32 ORT arguments.
+    /// The app exposes only an experimental one-second pulse; physical lamp mapping is not field-verified.
     var frm87LampReferenceIDs: [UInt8] = []
 }
 

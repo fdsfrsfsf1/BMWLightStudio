@@ -11,7 +11,7 @@ iOS companion app for BMW E-series lighting diagnostics and FRM output-control r
 - ELM327 setup for BMW K-Line / KWP Fast Init (`ATSP5`, `ATST40`).
 - Read-only identification probes to ECU address `0x72`: `1A80`, `1A87`, `1A89`, and `1A91`.
 - FRM_87 read-only status requests; raw positive responses are retained, but channel values are not decoded because the captured payload layouts are not yet verified. The connection panel now exposes the raw adapter response, validated KWP frame, payload, ECU addresses, and checksum status for each recent probe.
-- The public EDIABASX SGBD references document the FRM_87 and FRM_70 `STEUERN_LAMPEN_DIGITAL` job schemas, argument tables, and KWP request layouts. Live output execution remains hard-disabled until status decoding and response/restore behavior have offline regression coverage.
+- The public EDIABASX SGBD references document the FRM_87 and FRM_70 `STEUERN_LAMPEN_DIGITAL` job schemas, argument tables, and KWP request layouts. FRM_87 now has a narrowly gated experimental one-second ON → OFF pulse after exact identity and KWP transport checks; it is not field-verified. Permanent toggles and FRM_70 live output remain disabled.
 - KWP frame validation, address checks, checksum checks, and structured per-probe reporting. Offline regression fixtures also reject wrong ECU addresses, truncated extended frames, and zero-length extended payloads.
 - A dedicated response analyzer is reachable from the home screen and displays normalized live ECU identification and FRM_87 status responses, alongside manual HEX-frame analysis.
 - FRM capture comparison can take the before/after snapshots directly from the connected diagnostic session after a positive FRM_87 status response; it still compares only checksum-valid raw data and does not invent lamp names for unknown channels.
@@ -50,11 +50,11 @@ The latest combined front-and-rear fog-light capture is preserved as an offline 
 
 ### Output control
 
-The FRM_87 SGBD reference documents `STEUERN_LAMPEN_DIGITAL`: local identifier `0x01`, ShortTermAdjustment `0x07`, lamp selection from `LampNrTexte`, and `ein/aus` values from `DigitalArgument`. The resulting request layout is `30 01 07 <LAMPNR> <STATE>`. FRM_70 has a separate local identifier `0x03` and a different lamp table. The app's request builder reflects the FRM_87 schema, but live output-control commands remain disabled until status decoding, positive/negative response handling, and return-control behavior have offline regression coverage. No lamp activation, OFF command, return-control request, coding, programming, or short-circuit reset is sent by this build.
+The FRM_87 SGBD reference documents `STEUERN_LAMPEN_DIGITAL`: local identifier `0x01`, ShortTermAdjustment `0x07`, lamp selection from `LampNrTexte`, and `ein/aus` values from `DigitalArgument`. The resulting request layout is `30 01 07 <LAMPNR> <STATE>`. FRM_70 has a separate local identifier `0x03` and a different lamp table. The app's request builder reflects the FRM_87 schema. A separate experimental path can send ON for one second, OFF for each attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. It is gated by exact FRM_87 identity, KWP Fast Init and active BLE/OBD transport. The path is not field-verified; opaque status bytes are not interpreted and a positive KWP reply does not prove that the physical lamp illuminated. Permanent toggles, FRM_70 output, coding, programming and short-circuit reset remain disabled.
 
 ## Safety boundary
 
-A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. The FRM_87 command schema is now documented from the offline SGBD reference, but the live output-control path retains a hard runtime lock until the opaque status payloads and the full response/restore path have regression coverage. This build sends no output-control, return-control, coding, programming, or short-circuit-reset requests.
+A positive KWP response from address `0x72` confirms that an ECU at that address responded. Hardware identity is accepted only from the checksum-valid `1A 91` part-number structure. The FRM_87 command schema is documented from the offline SGBD reference. Only the experimental one-second pulse path is enabled for a positively identified FRM_87; permanent output control retains a hard runtime lock. The app does not decode opaque status payloads, and the live sequence has not been field-tested. No coding, programming, or short-circuit-reset requests are sent.
 
 ## Build
 
@@ -100,9 +100,9 @@ This workflow does not create an Apple signing identity or provisioning profile.
 
 ## Controlled FRM_87 status-capture procedure
 
-The next decoding step requires paired captures from the same FRM_87 module. The current three status responses prove that the ECU returns repeatable, checksum-valid data, but they do not prove which record belongs to which lamp or what a raw value means. Do not infer a lamp state from a non-zero byte.
+Further semantic mapping would require paired physical-state captures from the same FRM_87 module. The current offline work does not depend on collecting new captures or visiting the vehicle: the app can inspect previously saved reports, validate KWP framing, and compare indexed raw records. Existing captures still do not prove which record belongs to which lamp or what a raw value means. Do not infer a lamp state from a non-zero byte.
 
-When collecting evidence on the reference E90:
+The following procedure is retained as optional documentation for a future controlled evidence session, not as a required development step:
 
 1. Keep the vehicle, ignition state, adapter, and app version unchanged for the whole capture set. Park safely and do not work near moving engine parts.
 2. Open BMW Light Studio, connect the vLinker adapter, confirm the FRM_87 identification result, and run the read-only status check.
@@ -117,18 +117,18 @@ To inspect a pair without assigning unverified meanings, open **Сравнени
 
 Do not pull fuses, disconnect lamps, trigger short-circuit protection, clear counters, reset FRM faults, or run actuator tests to create a difference. Those procedures can change module state and are not needed for the initial read-only correlation.
 
-A capture set is considered sufficient for a lamp mapping only after repeated ON/OFF comparisons isolate the same record or records without unexplained changes elsewhere. Until then, the app must continue to show raw values as unknown and keep all output controls disabled.
+A capture set is considered sufficient for a lamp mapping only after repeated ON/OFF comparisons isolate the same record or records without unexplained changes elsewhere. Until then, the app must continue to show raw values as unknown and keep permanent output controls disabled; only the separately gated experimental one-shot pulse is available for FRM_87.
 
 ## E-series lighting-module reference matrix
 
-The app now includes the public BimGlow App 0.50 reference rows for E60/E61, E63/E64, E65/E66, E81/E82/E87/E88, and E90/E91/E92/E93. The catalog separates LM1/LM_AHL, LM2/LM_AHL_2, LM_E65_2, FRM1/FRM_87, and FRM2/FRM3/FRM_70, with the published K-Line or D-CAN bus selection. This is reference compatibility metadata only: it is not a claim that BMW Light Studio has implemented or verified those ECUs. SGBD is left unspecified where the source does not name one. Every profile keeps live output control disabled.
+The app now includes the public BimGlow App 0.50 reference rows for E60/E61, E63/E64, E65/E66, E81/E82/E87/E88, and E90/E91/E92/E93. The catalog separates LM1/LM_AHL, LM2/LM_AHL_2, LM_E65_2, FRM1/FRM_87, and FRM2/FRM3/FRM_70, with the published K-Line or D-CAN bus selection. This is reference compatibility metadata only: it is not a claim that BMW Light Studio has implemented or verified those ECUs. SGBD is left unspecified where the source does not name one. Every profile keeps permanent live output control disabled; only the exact FRM_87 reference profile has the experimental one-shot pulse path.
 
 Source: https://bimglow.de/ (public vehicle compatibility table, App 0.50).
 
 
 ## FRM lamp reference tables
 
-The diagnostic screen contains separate LampNrTexte reference tables for FRM_87 (0x00-0x1F) and FRM_70 (0x00-0x25), including original Tool32 symbols and Russian labels. These numbers are documented as arguments/references for short-circuit counter and reset jobs, not as direct lamp activation commands. The app does not execute those reset jobs or any unverified actuator command.
+The diagnostic screen contains separate LampNrTexte reference tables for FRM_87 (0x00-0x1F) and FRM_70 (0x00-0x25), including original Tool32 symbols and Russian labels. For FRM_87, LampNrTexte values are documented `ORT` arguments to `STEUERN_LAMPEN_DIGITAL` as well as references used by related diagnostic jobs. They are not indexes in the opaque live-status payload. The current build displays these IDs for reference only and sends no actuator or reset commands.
 
 Source: https://www.bimmerguide.de/e-modelle-lampen-counters-kurzschluss-sperre-reset/
 

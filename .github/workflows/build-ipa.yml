@@ -9,13 +9,14 @@ on:
 
 # Keep only the newest source revision queued for an unsigned IPA build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-macos26
+  group: ${{ github.workflow }}-${{ github.ref }}-macos15arm
   cancel-in-progress: false
 
 jobs:
   build:
-    # Use the current macOS 26 ARM64 runner with Xcode 26 for this iOS 16+ project.
-    runs-on: macos-26
+    # macOS is required for Xcode's iOS device SDK.
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -24,20 +25,28 @@ jobs:
 
       - name: Build app
         run: |
+          set -euo pipefail
           xcodebuild \
             -project BMWLightStudio.xcodeproj \
             -scheme BMWLightStudio \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
 
       - name: Package IPA
         run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/BMWLightStudio.app"
+          test -d "$APP_PATH"
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/BMWLightStudio.app Payload/
-          zip -qry BMWLightStudio-unsigned.ipa Payload
+          cp -R "$APP_PATH" Payload/BMWLightStudio.app
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload BMWLightStudio-unsigned.ipa
+          test -s BMWLightStudio-unsigned.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4

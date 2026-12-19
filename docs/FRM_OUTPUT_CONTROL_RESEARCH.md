@@ -1,6 +1,6 @@
 # FRM output-control protocol research
 
-Status: **the FRM_87 and FRM_70 SGBD job schemas are documented from offline references; live output execution remains disabled**.
+Status: **FRM_87 has an explicitly gated experimental one-second ON → OFF pulse path. It is not field-verified. Permanent toggles, FRM_70 output, reset jobs, and status-based automatic control remain disabled.**
 
 ## Offline evidence
 
@@ -20,6 +20,32 @@ The SGBD reference documents:
 - Argument `AUSGANG_EIN`: selected from `DigitalArgument`; `ein = 1`, `aus = 0`.
 - `LampNrTexte`: output identifiers `0x00...0x1F`; `0xFF` is the unknown entry.
 
+The FRM_87 LampNrTexte table assigns the following output names. This is a generic FRM_87 table; equipment, market and chassis differences still matter (for example, IDs 0x00/0x01 have an E92/E93 cornering-light alternate meaning).
+
+| ID | SGBD output | Meaning |
+|---|---|---|
+| 00 / 01 | AUSGANG_FL_LINKS / RECHTS | High beam left / right |
+| 02 / 03 | AUSGANG_AL_LINKS / RECHTS | Low beam left / right |
+| 04 / 05 | AUSGANG_BEGRL_LINKS / RECHTS | Position/parking light left / right |
+| 06 / 07 | AUSGANG_NSW_LINKS / RECHTS | Front fog light left / right |
+| 08 / 09 | AUSGANG_FRA_LINKS_VORN / RECHTS_VORN | Front turn signal left / right |
+| 0A / 0B | AUSGANG_FRA_LINKS_HINTEN / RECHTS_HINTEN | Rear turn signal left / right |
+| 0C | UNBELEGT_1 | Unassigned |
+| 0D | AUSGANG_BEL_WBL_TASTE | WBL button illumination |
+| 0E / 0F | AUSGANG_BREMSLICHT_LINKS / RECHTS | Brake light left / right |
+| 10 | AUSGANG_BREMSLICHT_MITTE | Center brake light |
+| 11–14 | AUSGANG_SL_BL_* | Tail/brake light circuits |
+| 15 | AUSGANG_KZL | License-plate light |
+| 16 | AUSGANG_INNENBELEUCHTUNG | Interior lighting |
+| 17 / 18 | AUSGANG_NSL_LINKS / RECHTS | Rear fog light left / right |
+| 19 / 1A | AUSGANG_RFL_LINKS / RECHTS | Reverse light left / right |
+| 1B / 1C | AUSGANG_BFD_LINKS / RECHTS | Brake Force Display left / right |
+| 1D | AUSGANG_KL_58G | Terminal 58g |
+| 1E | AUSGANG_FLC_LED | Driving-light control LED |
+| 1F | AUSGANG_VORFELD_BEL | Approach-area illumination |
+
+The current app catalog exposes 18 mapped test functions, including paired outputs; it intentionally leaves DRL, angel eyes and cornering-light labels without guessed FRM_87 IDs for this E90 profile.
+
 The corresponding KWP request data layout is therefore:
 
 ```
@@ -36,7 +62,7 @@ The same reference documents these read-only jobs:
 | `STATUS_LAMPEN_KURZSCHLUSS` | `30 14 01` | Explicit short-circuit status |
 | `STATUS_LAMPEN_KURZSCHLUSS_COUNTER` | `30 16 01` | Short-circuit counters |
 
-The PRG reference lists named result fields for each job. The app now performs a deliberately limited structural decode of the captured `0x16` reply: it validates the `70 16 01` prefix and the ordered record IDs `0x01...0x22`, then compares each following one-byte value by record ID. It does **not** map those record IDs to `LampNrTexte`, assign lamp names, or infer what a counter value means. The `0x02` two-byte values and `0x14` status fields remain opaque.
+The PRG reference lists named result fields for each job. The app now performs a deliberately limited structural decode of the captured `0x16` reply: it validates the `70 16 01` prefix and all 35 ordered record IDs `0x00...0x22` inclusive, then compares each following one-byte value by record ID. The expected 73-byte payload is the three-byte positive-response header plus 35 `[recordID, rawCounter]` pairs. It does **not** map those record IDs to `LampNrTexte`, assign lamp names, or infer what a counter value means. The `0x02` two-byte values and `0x14` status fields remain opaque.
 
 The reference also documents `_RESET_KURZSCHLUSS_SPERRE` as a separate FRM_87 job using local identifier `0x18` with ShortTermAdjustment `0x07`. This is a short-circuit lockout reset, **not** a lamp activation command. The app must not run it as part of a lamp test or use it to bypass a detected electrical fault.
 
@@ -50,16 +76,16 @@ The FRM_70 reference documents a separate `STEUERN_LAMPEN_DIGITAL` job with loca
 
 Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanings for several IDs. FRM_70 therefore must not inherit FRM_87 channel mappings or profile capabilities. The separate short-circuit reset job is `STEUERN_RESET_KURZSCHLUSSABSCHALTUNG`.
 
-## Why live output remains locked
+## Why permanent live output remains locked
 
-The offline references now document the job name, argument types, lamp table, state values, and KWP request layout. They do **not** independently establish all runtime conditions needed for safe execution on a particular FRM:
+The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app now exposes a narrow experimental path only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
 
 1. Exact positive and negative response handling for the target software variant.
 2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
 3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
-4. Recovery behavior for timeout, adapter disconnect, or a negative response.
+4. Recovery behavior for timeout, adapter disconnect, or a negative response on every supported adapter/ECU variant.
 
-The app already has a guarded pulse sequence, explicit OFF requests, ReturnControlToECU, a stop-session fallback, and a persistent safety lockout. Keep `frm87OutputControlVerified = false` until the missing offline decoding and response/restore cases have regression coverage. No car visit is needed to continue this source-level work; no live command is sent by the current build.
+Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
 
 ## Implementation boundary
 
@@ -67,4 +93,4 @@ The app already has a guarded pulse sequence, explicit OFF requests, ReturnContr
 - Keep all short-circuit reset jobs separate from lamp activation.
 - Do not infer lamp state from opaque two-byte records.
 - Do not mark a command verified merely because the request bytes can be reconstructed.
-- Preserve the hard runtime lock while offline tests are incomplete.
+- Preserve the hard runtime lock on permanent toggles and all unverified profiles; keep the experimental FRM_87 one-shot path visibly labelled and separately gated.
