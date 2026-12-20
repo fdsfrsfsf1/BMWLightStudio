@@ -33,8 +33,42 @@ enum LightCatalog {
         .init(id: "aux_approach", title: "Подсветка зоны перед автомобилем", subtitle: "Vorfeld illumination", frm87LampReferenceIDs: [0x1F])
     ]
 
+    static let individualChannels: [LightFunction] = [
+        .init(id: "frm87_channel_00", title: "Дальний свет · левый канал", subtitle: "LampNrTexte 0x00 · AUSGANG_FL_LINKS", frm87LampReferenceIDs: [0x00]),
+        .init(id: "frm87_channel_01", title: "Дальний свет · правый канал", subtitle: "LampNrTexte 0x01 · AUSGANG_FL_RECHTS", frm87LampReferenceIDs: [0x01]),
+        .init(id: "frm87_channel_02", title: "Ближний свет · левый канал", subtitle: "LampNrTexte 0x02 · AUSGANG_AL_LINKS", frm87LampReferenceIDs: [0x02]),
+        .init(id: "frm87_channel_03", title: "Ближний свет · правый канал", subtitle: "LampNrTexte 0x03 · AUSGANG_AL_RECHTS", frm87LampReferenceIDs: [0x03]),
+        .init(id: "frm87_channel_04", title: "Габарит · левый канал", subtitle: "LampNrTexte 0x04 · AUSGANG_BEGRL_LINKS", frm87LampReferenceIDs: [0x04]),
+        .init(id: "frm87_channel_05", title: "Габарит · правый канал", subtitle: "LampNrTexte 0x05 · AUSGANG_BEGRL_RECHTS", frm87LampReferenceIDs: [0x05]),
+        .init(id: "frm87_channel_06", title: "Передняя ПТФ · левый канал", subtitle: "LampNrTexte 0x06 · AUSGANG_NSW_LINKS", frm87LampReferenceIDs: [0x06]),
+        .init(id: "frm87_channel_07", title: "Передняя ПТФ · правый канал", subtitle: "LampNrTexte 0x07 · AUSGANG_NSW_RECHTS", frm87LampReferenceIDs: [0x07]),
+        .init(id: "frm87_channel_08", title: "Передний поворотник · левый", subtitle: "LampNrTexte 0x08", frm87LampReferenceIDs: [0x08]),
+        .init(id: "frm87_channel_09", title: "Передний поворотник · правый", subtitle: "LampNrTexte 0x09", frm87LampReferenceIDs: [0x09]),
+        .init(id: "frm87_channel_0A", title: "Задний поворотник · левый", subtitle: "LampNrTexte 0x0A", frm87LampReferenceIDs: [0x0A]),
+        .init(id: "frm87_channel_0B", title: "Задний поворотник · правый", subtitle: "LampNrTexte 0x0B", frm87LampReferenceIDs: [0x0B]),
+        .init(id: "frm87_channel_0D", title: "Подсветка кнопки WBL", subtitle: "LampNrTexte 0x0D · AUSGANG_BEL_WBL_TASTE", frm87LampReferenceIDs: [0x0D]),
+        .init(id: "frm87_channel_0E", title: "Стоп-сигнал · левый", subtitle: "LampNrTexte 0x0E", frm87LampReferenceIDs: [0x0E]),
+        .init(id: "frm87_channel_0F", title: "Стоп-сигнал · правый", subtitle: "LampNrTexte 0x0F", frm87LampReferenceIDs: [0x0F]),
+        .init(id: "frm87_channel_10", title: "Третий стоп-сигнал", subtitle: "LampNrTexte 0x10 · AUSGANG_BREMSLICHT_MITTE", frm87LampReferenceIDs: [0x10]),
+        .init(id: "frm87_channel_11", title: "Задний световой контур 1", subtitle: "LampNrTexte 0x11 · AUSGANG_SL_BL", frm87LampReferenceIDs: [0x11]),
+        .init(id: "frm87_channel_12", title: "Задний световой контур 2", subtitle: "LampNrTexte 0x12 · AUSGANG_SL_BL", frm87LampReferenceIDs: [0x12]),
+        .init(id: "frm87_channel_13", title: "Задний световой контур 3", subtitle: "LampNrTexte 0x13 · AUSGANG_SL_BL", frm87LampReferenceIDs: [0x13]),
+        .init(id: "frm87_channel_14", title: "Задний световой контур 4", subtitle: "LampNrTexte 0x14 · AUSGANG_SL_BL", frm87LampReferenceIDs: [0x14]),
+        .init(id: "frm87_channel_15", title: "Подсветка номера", subtitle: "LampNrTexte 0x15 · AUSGANG_KZL", frm87LampReferenceIDs: [0x15]),
+        .init(id: "frm87_channel_16", title: "Салонное освещение", subtitle: "LampNrTexte 0x16 · AUSGANG_INNENBELEUCHTUNG", frm87LampReferenceIDs: [0x16]),
+        .init(id: "frm87_channel_17", title: "Задняя ПТФ · левый канал", subtitle: "LampNrTexte 0x17 · AUSGANG_NSL_LINKS", frm87LampReferenceIDs: [0x17]),
+        .init(id: "frm87_channel_18", title: "Задняя ПТФ · правый канал", subtitle: "LampNrTexte 0x18 · AUSGANG_NSL_RECHTS", frm87LampReferenceIDs: [0x18]),
+        .init(id: "frm87_channel_19", title: "Фонарь заднего хода · левый", subtitle: "LampNrTexte 0x19 · AUSGANG_RFL_LINKS", frm87LampReferenceIDs: [0x19]),
+        .init(id: "frm87_channel_1A", title: "Фонарь заднего хода · правый", subtitle: "LampNrTexte 0x1A · AUSGANG_RFL_RECHTS", frm87LampReferenceIDs: [0x1A]),
+        .init(id: "frm87_channel_1B", title: "BFD · левый канал", subtitle: "LampNrTexte 0x1B · AUSGANG_BFD_LINKS", frm87LampReferenceIDs: [0x1B]),
+        .init(id: "frm87_channel_1C", title: "BFD · правый канал", subtitle: "LampNrTexte 0x1C · AUSGANG_BFD_RECHTS", frm87LampReferenceIDs: [0x1C]),
+        .init(id: "frm87_channel_1D", title: "Клемма 58g", subtitle: "LampNrTexte 0x1D · AUSGANG_KL_58G", frm87LampReferenceIDs: [0x1D]),
+        .init(id: "frm87_channel_1E", title: "Индикатор FLC", subtitle: "LampNrTexte 0x1E · AUSGANG_FLC_LED", frm87LampReferenceIDs: [0x1E]),
+        .init(id: "frm87_channel_1F", title: "Подсветка зоны перед автомобилем", subtitle: "LampNrTexte 0x1F · AUSGANG_VORFELD_BEL", frm87LampReferenceIDs: [0x1F])
+    ]
+
     static var all: [LightFunction] {
-        front + rear + auxiliary
+        front + rear + auxiliary + individualChannels
     }
 
     static let rear: [LightFunction] = [
