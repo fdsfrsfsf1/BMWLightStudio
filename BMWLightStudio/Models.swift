@@ -6,7 +6,7 @@ struct LightFunction: Identifiable, Hashable {
     let subtitle: String
     var enabled: Bool = false
     /// FRM_87 LampNrTexte IDs used as documented Tool32 ORT arguments.
-    /// The app exposes only an experimental one-second pulse; physical lamp mapping is not field-verified.
+    /// The app exposes a guarded one-second ON/OFF test, not a persistent toggle.
     var frm87LampReferenceIDs: [UInt8] = []
 }
 
@@ -25,8 +25,16 @@ enum LightCatalog {
         .init(id: "front_flash", title: "Моргание дальним", subtitle: "Кратковременная световая сигнализация", frm87LampReferenceIDs: [0x00, 0x01])
     ]
 
+    static let auxiliary: [LightFunction] = [
+        .init(id: "aux_wbl_button", title: "Подсветка кнопки WBL", subtitle: "Освещение кнопки WBL", frm87LampReferenceIDs: [0x0D]),
+        .init(id: "aux_interior", title: "Салонное освещение", subtitle: "Выход внутреннего освещения", frm87LampReferenceIDs: [0x16]),
+        .init(id: "aux_terminal_58g", title: "Клемма 58g", subtitle: "Управляемая подсветка приборов и органов управления", frm87LampReferenceIDs: [0x1D]),
+        .init(id: "aux_flc_led", title: "Индикатор FLC", subtitle: "Светодиод системы управления дальним светом", frm87LampReferenceIDs: [0x1E]),
+        .init(id: "aux_approach", title: "Подсветка зоны перед автомобилем", subtitle: "Vorfeld illumination", frm87LampReferenceIDs: [0x1F])
+    ]
+
     static var all: [LightFunction] {
-        front + rear
+        front + rear + auxiliary
     }
 
     static let rear: [LightFunction] = [
