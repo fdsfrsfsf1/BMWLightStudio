@@ -137,9 +137,9 @@ struct BMWDiagnosticTransportView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("Режим только чтения", systemImage: "lock.fill")
+                    Label("Экспериментальный режим FRM_87", systemImage: "exclamationmark.triangle.fill")
                         .font(.headline)
-                    Text("Команды активации ламп, сброса короткого замыкания, кодирования и программирования заблокированы. Неизвестные данные native BLE не отправляются.")
+                    Text("Доступен только отдельный импульс ON → OFF на 1 секунду для подтверждённого FRM_87. Постоянные переключатели, сброс короткого замыкания, кодирование и программирование заблокированы. Неизвестные данные native BLE не отправляются.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
