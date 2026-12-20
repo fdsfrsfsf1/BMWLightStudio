@@ -3,7 +3,7 @@ name: Build unsigned iOS IPA
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, ci/macos-intel-runner]
   push:
     branches: [ main ]
 
