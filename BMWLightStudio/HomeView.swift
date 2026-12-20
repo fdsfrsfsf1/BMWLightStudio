@@ -577,9 +577,11 @@ struct LightListView: View {
                             .controlSize(.small)
                             .disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))
                         } else {
-                            Image(systemName: "lock.fill")
-                                .font(.system(size: 14))
+                            Text("Нет подтверждённого канала")
+                                .font(.caption2)
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 112)
                         }
                     }
                     .padding(.vertical, 5)
@@ -593,7 +595,7 @@ struct LightListView: View {
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text("Доступен экспериментальный импульс ON → OFF на 1 секунду для функций с документированными LampNrTexte ID. Статусы ламп пока не расшифрованы, поэтому постоянные переключатели и автоматическое определение состояния не показываются.")
+                    Text("Для 23 документированных выходов FRM_87 доступен тестовый импульс ON → OFF на 1 секунду. Это не постоянные переключатели: семантика ответов статуса и безопасное удержание выхода пока не подтверждены. DRL, ангельские глазки и подсветка поворотов оставлены без команды, потому что для них нельзя достоверно назначить отдельный ID FRM_87.")
                         .foregroundStyle(.secondary)
 
                     if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
