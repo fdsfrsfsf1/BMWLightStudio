@@ -845,6 +845,13 @@ enum BMWFRM87OutputControl {
         [0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]
     }
 
+    /// Dedicated FRM_87 Tool32 job STEUERN_AL_EINSCHALTEN.
+    /// The SGBD documents local identifier 0x22 and DigitalArgument ein=1/aus=0.
+    /// Kept as a byte fixture until the dedicated job is integrated into the live control flow.
+    static func makeLowBeamRequest(enabled: Bool) -> [UInt8] {
+        [0x30, 0x22, 0x07, enabled ? 0x01 : 0x00]
+    }
+
     static let returnControlRequest: [UInt8] = [0x30, 0x01, 0x00]
     static let stopDiagnosticSessionRequest: [UInt8] = [0x20]
 
@@ -855,6 +862,8 @@ enum BMWFRM87OutputControl {
             [0x30, 0x01, 0x07, 0x02, 0x01] &&
         makeLampDigitalRequest(channelID: 0x02, enabled: false) ==
             [0x30, 0x01, 0x07, 0x02, 0x00] &&
+        makeLowBeamRequest(enabled: true) == [0x30, 0x22, 0x07, 0x01] &&
+        makeLowBeamRequest(enabled: false) == [0x30, 0x22, 0x07, 0x00] &&
         returnControlRequest == [0x30, 0x01, 0x00] &&
         stopDiagnosticSessionRequest == [0x20] &&
         recoveryFixtureSelfTest()
