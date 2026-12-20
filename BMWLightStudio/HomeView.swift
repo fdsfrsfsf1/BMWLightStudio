@@ -80,6 +80,21 @@ struct HomeView: View {
 
                         NavigationLink {
                             LightListView(
+                                title: "Дополнительные световые цепи",
+                                items: LightCatalog.auxiliary,
+                                manager: lightCommands,
+                                bluetooth: bluetooth
+                            )
+                        } label: {
+                            MenuTile(
+                                title: "Дополнительные световые цепи",
+                                detail: "\(LightCatalog.auxiliary.count) выходов FRM_87",
+                                symbol: "lightbulb.2.fill"
+                            )
+                        }
+
+                        NavigationLink {
+                            LightListView(
                                 title: "Диагностика FRM_87",
                                 items: LightCatalog.all,
                                 manager: lightCommands,
