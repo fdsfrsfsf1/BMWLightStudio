@@ -502,7 +502,7 @@ assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in (ROOT / "
 assert "activeFRM87FunctionID" in bluetooth
 assert '"Выполняется…"' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert 'Button("Отправить ON → OFF", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "экспериментальный импульс ON → OFF на 1 секунду" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "Для 23 документированных выходов FRM_87 доступен тестовый импульс ON → OFF на 1 секунду." in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 
 
