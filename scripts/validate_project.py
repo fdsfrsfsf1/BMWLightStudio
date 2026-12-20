@@ -146,7 +146,7 @@ for function_id, _ in individual_channels:
     channel_id = int(channel_hex, 16)
     assert channel_id in expected_channel_ids, f"Unexpected individual channel {function_id}"
     line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
-    match = re.search(r"frm87LampReferenceIDs: \\[(.*?)\\]", line)
+    match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
     assert match, f"Missing channel reference for {function_id}"
     actual = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
     assert actual == [channel_id], f"Channel ID mismatch for {function_id}: {actual}"
