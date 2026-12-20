@@ -44,7 +44,7 @@ The FRM_87 LampNrTexte table assigns the following output names. This is a gener
 | 1E | AUSGANG_FLC_LED | Driving-light control LED |
 | 1F | AUSGANG_VORFELD_BEL | Approach-area illumination |
 
-The current app catalog exposes 18 mapped test functions, including paired outputs; it intentionally leaves DRL, angel eyes and cornering-light labels without guessed FRM_87 IDs for this E90 profile.
+The app catalog now exposes 23 mapped FRM_87 test functions, including five auxiliary outputs: WBL button illumination (0x0D), interior lighting (0x16), terminal 58g (0x1D), FLC LED (0x1E), and approach-area illumination (0x1F). DRL, angel eyes and cornering-light labels remain without guessed FRM_87 IDs for this E90 profile.
 
 The corresponding KWP request data layout is therefore:
 
@@ -78,14 +78,14 @@ Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanin
 
 ## Why permanent live output remains locked
 
-The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app now exposes a narrow experimental path only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
+The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app exposes a guarded one-second experimental pulse for 23 documented FRM_87 output functions only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
 
 1. Exact positive and negative response handling for the target software variant.
 2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
 3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
 4. Recovery behavior for timeout, adapter disconnect, or a negative response on every supported adapter/ECU variant.
 
-Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
+Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates for the 23 documented output functions. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
 
 ## Implementation boundary
 
@@ -93,4 +93,4 @@ Permanent live output execution remains disabled; only the separate FRM_87 exper
 - Keep all short-circuit reset jobs separate from lamp activation.
 - Do not infer lamp state from opaque two-byte records.
 - Do not mark a command verified merely because the request bytes can be reconstructed.
-- Preserve the hard runtime lock on permanent toggles and all unverified profiles; keep the experimental FRM_87 one-shot path visibly labelled and separately gated.
+- Preserve the hard runtime lock on permanent toggles and all unverified profiles; keep the experimental FRM_87 one-shot path visibly labelled and separately gated for documented channels only.
