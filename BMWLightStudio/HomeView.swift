@@ -95,6 +95,21 @@ struct HomeView: View {
 
                         NavigationLink {
                             LightListView(
+                                title: "Все каналы FRM_87",
+                                items: LightCatalog.individualChannels,
+                                manager: lightCommands,
+                                bluetooth: bluetooth
+                            )
+                        } label: {
+                            MenuTile(
+                                title: "Все каналы FRM_87",
+                                detail: "\(LightCatalog.individualChannels.count) отдельных выходов",
+                                symbol: "switch.2"
+                            )
+                        }
+
+                        NavigationLink {
+                            LightListView(
                                 title: "Диагностика FRM_87",
                                 items: LightCatalog.all,
                                 manager: lightCommands,
