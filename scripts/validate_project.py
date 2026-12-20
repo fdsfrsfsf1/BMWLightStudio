@@ -456,6 +456,8 @@ line_transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(enco
 assert "func requestFixtureSelfTest() -> Bool" in line_transport
 assert "[0x30, 0x01, 0x07, 0x02, 0x01]" in line_transport
 assert "[0x30, 0x01, 0x07, 0x02, 0x00]" in line_transport
+assert "makeLowBeamRequest(enabled: true) == [0x30, 0x22, 0x07, 0x01]" in line_transport
+assert "makeLowBeamRequest(enabled: false) == [0x30, 0x22, 0x07, 0x00]" in line_transport
 assert "BMWFRM87OutputControl.requestFixtureSelfTest()" in bluetooth
 assert "ein = 1" in output_research and "aus = 0" in output_research
 assert "live output execution remains disabled" in output_research
