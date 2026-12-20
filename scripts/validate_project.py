@@ -42,12 +42,16 @@ def parse_catalog(section: str):
 front = parse_catalog("front")
 rear = parse_catalog("rear")
 auxiliary = parse_catalog("auxiliary")
+individual_channels = parse_catalog("individualChannels")
 
 assert len(front) == 11, f"Expected 11 front functions, found {len(front)}"
 assert len(rear) == 10, f"Expected 10 rear functions, found {len(rear)}"
 assert len(auxiliary) == 5, f"Expected 5 auxiliary functions, found {len(auxiliary)}"
+assert len(individual_channels) == 31, (
+    f"Expected 31 individually addressable FRM_87 channels, found {len(individual_channels)}"
+)
 
-all_items = front + rear + auxiliary
+all_items = front + rear + auxiliary + individual_channels
 ids = [item_id for item_id, _ in all_items]
 titles = [title for _, title in all_items]
 
@@ -115,6 +119,7 @@ expected_frm87 = {
 }
 assert "static let auxiliary: [LightFunction]" in models
 assert "LightCatalog.auxiliary" in home
+assert "LightCatalog.individualChannels" in home
 for function_id, expected_channels in expected_frm87.items():
     line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
     match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
@@ -133,8 +138,23 @@ assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
+# Individual channel screen must expose every documented FRM_87 output ID
+# except 0x0C, which is explicitly marked UNBELEGT_1 in the SGBD table.
+expected_channel_ids = [value for value in range(0x20) if value != 0x0C]
+for function_id, _ in individual_channels:
+    channel_hex = function_id.removeprefix("frm87_channel_")
+    channel_id = int(channel_hex, 16)
+    assert channel_id in expected_channel_ids, f"Unexpected individual channel {function_id}"
+    line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
+    match = re.search(r"frm87LampReferenceIDs: \\[(.*?)\\]", line)
+    assert match, f"Missing channel reference for {function_id}"
+    actual = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
+    assert actual == [channel_id], f"Channel ID mismatch for {function_id}: {actual}"
+assert {int(function_id.removeprefix("frm87_channel_"), 16) for function_id, _ in individual_channels} == set(expected_channel_ids)
+
 print("PASS: 11 front + 10 rear + 5 auxiliary light functions")
-print("PASS: all 26 identifiers and titles are unique")
+print("PASS: all 26 function identifiers and titles are unique")
+print("PASS: all 31 documented FRM_87 output channels are individually exposed")
 
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: LampNrTexte identifiers are separated from live-status decoding")
