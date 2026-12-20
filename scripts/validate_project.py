@@ -104,7 +104,14 @@ expected_frm87 = {
     "rear_fog": [0x17, 0x18],
     "rear_license_plate": [0x15],
     "rear_brake_force_display": [0x1B, 0x1C],
+    "aux_wbl_button": [0x0D],
+    "aux_interior": [0x16],
+    "aux_terminal_58g": [0x1D],
+    "aux_flc_led": [0x1E],
+    "aux_approach": [0x1F],
 }
+assert "static let auxiliary: [LightFunction]" in models
+assert "LightCatalog.auxiliary" in home
 for function_id, expected_channels in expected_frm87.items():
     line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
     match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
