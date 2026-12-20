@@ -11,6 +11,7 @@ assert not obsolete_catalog.exists(), (
 )
 models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 assert "это документированные аргументы ORT для задания STEUERN_LAMPEN_DIGITAL" in report
@@ -40,11 +41,13 @@ def parse_catalog(section: str):
 
 front = parse_catalog("front")
 rear = parse_catalog("rear")
+auxiliary = parse_catalog("auxiliary")
 
 assert len(front) == 11, f"Expected 11 front functions, found {len(front)}"
 assert len(rear) == 10, f"Expected 10 rear functions, found {len(rear)}"
+assert len(auxiliary) == 5, f"Expected 5 auxiliary functions, found {len(auxiliary)}"
 
-all_items = front + rear
+all_items = front + rear + auxiliary
 ids = [item_id for item_id, _ in all_items]
 titles = [title for _, title in all_items]
 
@@ -130,8 +133,8 @@ assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
-print("PASS: 11 front + 10 rear light functions")
-print("PASS: all 21 identifiers and titles are unique")
+print("PASS: 11 front + 10 rear + 5 auxiliary light functions")
+print("PASS: all 26 identifiers and titles are unique")
 
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: LampNrTexte identifiers are separated from live-status decoding")
