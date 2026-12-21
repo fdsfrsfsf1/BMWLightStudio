@@ -1099,3 +1099,16 @@ for pending_identifier in ("FRM_70", "FRM2", "FRM3"):
 assert "return profiles.first { $0.identifier == normalized }" in profile_catalog
 assert "manufacturerPartNumber == 9_128_184" in profile_catalog
 print("PASS: FRM_87, FRM_70, FRM2, and FRM3 are separate exact-match profiles; only FRM_87 is read-only verified")
+
+
+# The read-only FRM_87 status inspector exposes indexed payloads without assigning semantics.
+assert "BMWFRM87RawStatusView(bluetooth: bluetooth)" in home_view
+assert "refreshFRM87StatusForDisplay()" in home_view
+assert "STATUS_LAMPEN_DIGITAL · 0x02" in home_view
+assert "STATUS_LAMPEN_KURZSCHLUSS · 0x14" in home_view
+assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER · 0x16" in home_view
+assert "Индекс записи не считается номером LampNrTexte" in home_view
+assert "func refreshFRM87StatusForDisplay() async" in transport
+assert "await runFRM87StatusProbes()" in transport
+assert "ReportCurrentState only" in transport
+print("PASS: FRM_87 status inspector refreshes documented read-only jobs and presents raw indexed records without guessing ON/OFF semantics")
