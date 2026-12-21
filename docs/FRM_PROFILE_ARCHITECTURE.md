@@ -1,6 +1,6 @@
 # Vehicle-independent FRM profile architecture
 
-Status: profile registry added; only one profile has verified live read-only evidence. No actuator command is enabled.
+Status: profile registry added; FRM_87 has a guarded experimental one-shot output path for documented channels. No permanent actuator toggle is enabled.
 
 ## Goal
 
@@ -33,7 +33,7 @@ The following chassis/module/bus combinations are transcribed as reference metad
 | E90 / E91 / E92 / E93 | FRM1 / FRM_87 | FRM_87 | BMW K-Line |
 | E90 / E91 / E92 / E93 | FRM2 / FRM3 / FRM_70 | FRM_70 | D-CAN |
 
-Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The source says the installed lighting module determines compatibility and that not every vehicle/adapter combination has been tested. BMW Light Studio stores these as reference-only rows. For LM1, LM_AHL, LM2, LM_AHL_2, and LM_E65_2, the source does not publish an SGBD identifier; the app deliberately leaves that field blank instead of inventing one. All rows keep output control disabled until the ECU identity, bus transport, status layout, and complete activation/deactivation/restore sequence are independently verified.
+Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The source says the installed lighting module determines compatibility and that not every vehicle/adapter combination has been tested. BMW Light Studio stores these as reference-only rows. For LM1, LM_AHL, LM2, LM_AHL_2, and LM_E65_2, the source does not publish an SGBD identifier; the app deliberately leaves that field blank instead of inventing one. FRM_70/FRM2/FRM3 rows keep output control disabled until ECU identity, bus transport, status layout, and complete activation/deactivation/restore sequence are independently verified. FRM_87 is limited to the separate experimental one-shot path.
 
 ## Evidence required for each profile
 

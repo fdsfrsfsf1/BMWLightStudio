@@ -44,7 +44,7 @@ The FRM_87 LampNrTexte table assigns the following output names. This is a gener
 | 1E | AUSGANG_FLC_LED | Driving-light control LED |
 | 1F | AUSGANG_VORFELD_BEL | Approach-area illumination |
 
-The current app catalog exposes 18 mapped test functions, including paired outputs; it intentionally leaves DRL, angel eyes and cornering-light labels without guessed FRM_87 IDs for this E90 profile.
+The app catalog now exposes 23 mapped FRM_87 test functions, including five auxiliary outputs: WBL button illumination (0x0D), interior lighting (0x16), terminal 58g (0x1D), FLC LED (0x1E), and approach-area illumination (0x1F). DRL, angel eyes and cornering-light labels remain without guessed FRM_87 IDs for this E90 profile. A separate individual-channel screen exposes all 31 documented output IDs from 0x00 through 0x1F except 0x0C (`UNBELEGT_1`), with one one-second ON/OFF test per channel. This gives direct access to every documented FRM_87 output argument without guessing a dedicated DRL, angel-eye, or cornering-light mapping.
 
 The corresponding KWP request data layout is therefore:
 
@@ -53,6 +53,20 @@ The corresponding KWP request data layout is therefore:
 ```
 
 where `STATE` is `01` for `ein` and `00` for `aus`. The app's request builder matches this documented job schema. This is a protocol-derived request layout, not a claim that the full live control sequence has been field-tested.
+
+The same FRM_87 SGBD revision also documents a dedicated low-beam job, `STEUERN_AL_EINSCHALTEN`: local identifier `0x22`, ShortTermAdjustment `0x07`, argument `AL_EIN_AUS` from `DigitalArgument`. Its derived request layout is:
+
+```
+30 22 07 <STATE>
+```
+
+The app now has an offline byte fixture for this dedicated command, but it is not yet wired to live control. It must not be treated as a verified persistent toggle.
+
+The SGBD also lists named `STAT_AUSGANG_*_EIN` results for `STATUS_LAMPEN_DIGITAL`, named dimming results for `STATUS_DIMMWERT`, and per-output `*_SHORT_CIRCUIT` results for `STATUS_LAMPEN_KURZSCHLUSS`. This is stronger semantic documentation than the raw capture alone. However, the current capture parser still sees indexed two-byte values, and the exact byte/bit extraction rules have not yet been validated against the SGBD result definitions or an offline PRG execution. Do not infer ON/OFF from a nonzero 16-bit value.
+
+The iOS app now includes a read-only **FRM_87 status inspector** with a manual refresh action. It sends only the three documented ReportCurrentState probes (`30 02 01`, `30 14 01`, `30 16 01`) after exact FRM_87 identity and active KWP transport gates pass. The screen presents the digital-status response as 32 indexed records with two raw bytes each, the explicit short-circuit response as opaque bytes, and the counter response as 35 indexed one-byte records. It deliberately does not equate record indexes with `LampNrTexte`, does not translate raw values into ON/OFF or fault states, and does not unlock output controls.
+
+The public SGBD result schema names the semantic fields (`STAT_AUSGANG_*_EIN` and `STAT_*_SHORT_CIRCUIT`), but the Markdown reference does not publish the byte/bit extraction expressions that map the captured wire payload to those named fields. The original `FRM_87.prg` binary is not present in the public reference repository; it contains only extracted documentation. Therefore the exact decoder still cannot be implemented honestly from the available files.
 
 The same reference documents these read-only jobs:
 
@@ -78,14 +92,14 @@ Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanin
 
 ## Why permanent live output remains locked
 
-The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app now exposes a narrow experimental path only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
+The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app exposes a guarded one-second experimental pulse for 23 documented FRM_87 output functions only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
 
 1. Exact positive and negative response handling for the target software variant.
 2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
 3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
 4. Recovery behavior for timeout, adapter disconnect, or a negative response on every supported adapter/ECU variant.
 
-Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
+Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates for the 23 documented output functions. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
 
 ## Implementation boundary
 
@@ -93,4 +107,4 @@ Permanent live output execution remains disabled; only the separate FRM_87 exper
 - Keep all short-circuit reset jobs separate from lamp activation.
 - Do not infer lamp state from opaque two-byte records.
 - Do not mark a command verified merely because the request bytes can be reconstructed.
-- Preserve the hard runtime lock on permanent toggles and all unverified profiles; keep the experimental FRM_87 one-shot path visibly labelled and separately gated.
+- Preserve the hard runtime lock on permanent toggles and all unverified profiles; keep the experimental FRM_87 one-shot path visibly labelled and separately gated for documented channels only.

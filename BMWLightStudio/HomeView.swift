@@ -80,6 +80,36 @@ struct HomeView: View {
 
                         NavigationLink {
                             LightListView(
+                                title: "Дополнительные световые цепи",
+                                items: LightCatalog.auxiliary,
+                                manager: lightCommands,
+                                bluetooth: bluetooth
+                            )
+                        } label: {
+                            MenuTile(
+                                title: "Дополнительные световые цепи",
+                                detail: "\(LightCatalog.auxiliary.count) выходов FRM_87",
+                                symbol: "lightbulb.2.fill"
+                            )
+                        }
+
+                        NavigationLink {
+                            LightListView(
+                                title: "Все каналы FRM_87",
+                                items: LightCatalog.individualChannels,
+                                manager: lightCommands,
+                                bluetooth: bluetooth
+                            )
+                        } label: {
+                            MenuTile(
+                                title: "Все каналы FRM_87",
+                                detail: "\(LightCatalog.individualChannels.count) отдельных выходов",
+                                symbol: "switch.2"
+                            )
+                        }
+
+                        NavigationLink {
+                            LightListView(
                                 title: "Диагностика FRM_87",
                                 items: LightCatalog.all,
                                 manager: lightCommands,
@@ -90,6 +120,16 @@ struct HomeView: View {
                                 title: "Диагностика FRM_87",
                                 detail: "Идентификация и сырые ответы",
                                 symbol: "slider.horizontal.3"
+                            )
+                        }
+
+                        NavigationLink {
+                            BMWFRM87RawStatusView(bluetooth: bluetooth)
+                        } label: {
+                            MenuTile(
+                                title: "Состояния выходов FRM_87",
+                                detail: "Чтение 0x02 · 0x14 · 0x16 · RAW",
+                                symbol: "waveform.path.ecg"
                             )
                         }
 
@@ -562,9 +602,11 @@ struct LightListView: View {
                             .controlSize(.small)
                             .disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))
                         } else {
-                            Image(systemName: "lock.fill")
-                                .font(.system(size: 14))
+                            Text("Нет подтверждённого канала")
+                                .font(.caption2)
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 112)
                         }
                     }
                     .padding(.vertical, 5)
@@ -578,7 +620,7 @@ struct LightListView: View {
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text("Доступен экспериментальный импульс ON → OFF на 1 секунду для функций с документированными LampNrTexte ID. Статусы ламп пока не расшифрованы, поэтому постоянные переключатели и автоматическое определение состояния не показываются.")
+                    Text("Для 23 документированных выходов FRM_87 доступен тестовый импульс ON → OFF на 1 секунду. Это не постоянные переключатели: семантика ответов статуса и безопасное удержание выхода пока не подтверждены. DRL, ангельские глазки и подсветка поворотов оставлены без команды, потому что для них нельзя достоверно назначить отдельный ID FRM_87.")
                         .foregroundStyle(.secondary)
 
                     if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
@@ -670,6 +712,128 @@ struct PlaceholderView: View {
             Color(red: 0.035, green: 0.04, blue: 0.05)
         )
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+// MARK: - FRM_87 raw status inspector
+
+struct BMWFRM87RawStatusView: View {
+    @ObservedObject var bluetooth: BluetoothManager
+
+    private func latestRecord(_ identifier: UInt8) -> BMWFRM87ServiceRecord? {
+        bluetooth.frm87ServiceRecords.last {
+            $0.localIdentifier == identifier
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Text("Только чтение. Индексы и байты показаны как RAW: приложение пока не переводит их в состояния ВКЛ/ВЫКЛ и не связывает с физическими лампами.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Button {
+                    Task {
+                        await bluetooth.refreshFRM87StatusForDisplay()
+                    }
+                } label: {
+                    HStack {
+                        if bluetooth.frm87StatusRefreshRunning {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        Text(bluetooth.frm87StatusRefreshRunning ? "Читаю FRM…" : "Обновить статусы FRM")
+                    }
+                }
+                .disabled(
+                    bluetooth.frm87StatusRefreshRunning ||
+                    bluetooth.obdTestRunning ||
+                    bluetooth.lightTestRunning
+                )
+            }
+
+            Section("STATUS_LAMPEN_DIGITAL · 0x02") {
+                if let record = latestRecord(0x02) {
+                    LabeledContent("Время", value: record.timestamp)
+                    LabeledContent("Ответ", value: record.status.rawValue)
+                    LabeledContent("Payload", value: record.payloadHex.isEmpty ? "нет данных" : record.payloadHex)
+                    if let evidence = record.rawStatusEvidence,
+                       !evidence.indexedRecords.isEmpty {
+                        ForEach(evidence.indexedRecords) { item in
+                            HStack {
+                                Text(String(format: "Индекс %02X", item.recordIndex))
+                                    .font(.system(.body, design: .monospaced))
+                                Spacer()
+                                Text(item.hex.isEmpty ? "—" : item.hex)
+                                    .font(.system(.body, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        Text("Структура ответа не распознана. Сохранён исходный payload.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("Ответ ещё не получен.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("STATUS_LAMPEN_KURZSCHLUSS · 0x14") {
+                if let record = latestRecord(0x14) {
+                    LabeledContent("Время", value: record.timestamp)
+                    LabeledContent("Ответ", value: record.status.rawValue)
+                    Text(record.rawStatusEvidence?.opaqueBytesHex.isEmpty == false
+                         ? record.rawStatusEvidence!.opaqueBytesHex
+                         : (record.payloadHex.isEmpty ? "нет данных" : record.payloadHex))
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                    Text("Байты не расшифрованы. Они не используются как признак отсутствия или наличия короткого замыкания.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Ответ ещё не получен.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("STATUS_LAMPEN_KURZSCHLUSS_COUNTER · 0x16") {
+                if let record = latestRecord(0x16) {
+                    LabeledContent("Время", value: record.timestamp)
+                    LabeledContent("Ответ", value: record.status.rawValue)
+                    if let evidence = record.rawStatusEvidence,
+                       !evidence.indexedRecords.isEmpty {
+                        ForEach(evidence.indexedRecords) { item in
+                            HStack {
+                                Text(String(format: "Запись %02X", item.recordIndex))
+                                    .font(.system(.body, design: .monospaced))
+                                Spacer()
+                                Text(item.hex.isEmpty ? "—" : item.hex)
+                                    .font(.system(.body, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        Text(record.payloadHex.isEmpty ? "нет данных" : record.payloadHex)
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                    Text("Индекс записи не считается номером LampNrTexte. Значение счётчика пока не интерпретируется.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Ответ ещё не получен.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(red: 0.035, green: 0.04, blue: 0.05))
+        .navigationTitle("Состояния FRM_87")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -11,6 +11,7 @@ assert not obsolete_catalog.exists(), (
 )
 models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
 assert "это документированные аргументы ORT для задания STEUERN_LAMPEN_DIGITAL" in report
@@ -40,11 +41,17 @@ def parse_catalog(section: str):
 
 front = parse_catalog("front")
 rear = parse_catalog("rear")
+auxiliary = parse_catalog("auxiliary")
+individual_channels = parse_catalog("individualChannels")
 
 assert len(front) == 11, f"Expected 11 front functions, found {len(front)}"
 assert len(rear) == 10, f"Expected 10 rear functions, found {len(rear)}"
+assert len(auxiliary) == 5, f"Expected 5 auxiliary functions, found {len(auxiliary)}"
+assert len(individual_channels) == 31, (
+    f"Expected 31 individually addressable FRM_87 channels, found {len(individual_channels)}"
+)
 
-all_items = front + rear
+all_items = front + rear + auxiliary + individual_channels
 ids = [item_id for item_id, _ in all_items]
 titles = [title for _, title in all_items]
 
@@ -104,7 +111,15 @@ expected_frm87 = {
     "rear_fog": [0x17, 0x18],
     "rear_license_plate": [0x15],
     "rear_brake_force_display": [0x1B, 0x1C],
+    "aux_wbl_button": [0x0D],
+    "aux_interior": [0x16],
+    "aux_terminal_58g": [0x1D],
+    "aux_flc_led": [0x1E],
+    "aux_approach": [0x1F],
 }
+assert "static let auxiliary: [LightFunction]" in models
+assert "LightCatalog.auxiliary" in home
+assert "LightCatalog.individualChannels" in home
 for function_id, expected_channels in expected_frm87.items():
     line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
     match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
@@ -123,8 +138,23 @@ assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
-print("PASS: 11 front + 10 rear light functions")
-print("PASS: all 21 identifiers and titles are unique")
+# Individual channel screen must expose every documented FRM_87 output ID
+# except 0x0C, which is explicitly marked UNBELEGT_1 in the SGBD table.
+expected_channel_ids = [value for value in range(0x20) if value != 0x0C]
+for function_id, _ in individual_channels:
+    channel_hex = function_id.removeprefix("frm87_channel_")
+    channel_id = int(channel_hex, 16)
+    assert channel_id in expected_channel_ids, f"Unexpected individual channel {function_id}"
+    line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
+    match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
+    assert match, f"Missing channel reference for {function_id}"
+    actual = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
+    assert actual == [channel_id], f"Channel ID mismatch for {function_id}: {actual}"
+assert {int(function_id.removeprefix("frm87_channel_"), 16) for function_id, _ in individual_channels} == set(expected_channel_ids)
+
+print("PASS: 11 front + 10 rear + 5 auxiliary light functions")
+print("PASS: all 26 function identifiers and titles are unique")
+print("PASS: all 31 documented FRM_87 output channels are individually exposed")
 
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: LampNrTexte identifiers are separated from live-status decoding")
@@ -426,6 +456,8 @@ line_transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(enco
 assert "func requestFixtureSelfTest() -> Bool" in line_transport
 assert "[0x30, 0x01, 0x07, 0x02, 0x01]" in line_transport
 assert "[0x30, 0x01, 0x07, 0x02, 0x00]" in line_transport
+assert "makeLowBeamRequest(enabled: true) == [0x30, 0x22, 0x07, 0x01]" in line_transport
+assert "makeLowBeamRequest(enabled: false) == [0x30, 0x22, 0x07, 0x00]" in line_transport
 assert "BMWFRM87OutputControl.requestFixtureSelfTest()" in bluetooth
 assert "ein = 1" in output_research and "aus = 0" in output_research
 assert "live output execution remains disabled" in output_research
@@ -472,7 +504,7 @@ assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in (ROOT / "
 assert "activeFRM87FunctionID" in bluetooth
 assert '"Выполняется…"' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert 'Button("Отправить ON → OFF", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "экспериментальный импульс ON → OFF на 1 секунду" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "Для 23 документированных выходов FRM_87 доступен тестовый импульс ON → OFF на 1 секунду." in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 
 
@@ -1067,3 +1099,30 @@ for pending_identifier in ("FRM_70", "FRM2", "FRM3"):
 assert "return profiles.first { $0.identifier == normalized }" in profile_catalog
 assert "manufacturerPartNumber == 9_128_184" in profile_catalog
 print("PASS: FRM_87, FRM_70, FRM2, and FRM3 are separate exact-match profiles; only FRM_87 is read-only verified")
+
+
+# The read-only FRM_87 status inspector exposes indexed payloads without assigning semantics.
+assert "BMWFRM87RawStatusView(bluetooth: bluetooth)" in home_view
+assert "refreshFRM87StatusForDisplay()" in home_view
+assert "STATUS_LAMPEN_DIGITAL · 0x02" in home_view
+assert "STATUS_LAMPEN_KURZSCHLUSS · 0x14" in home_view
+assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER · 0x16" in home_view
+assert "Индекс записи не считается номером LampNrTexte" in home_view
+assert "func refreshFRM87StatusForDisplay() async" in bluetooth
+assert "await runFRM87StatusProbes()" in bluetooth
+assert "ReportCurrentState only" in bluetooth
+print("PASS: FRM_87 status inspector refreshes documented read-only jobs and presents raw indexed records without guessing ON/OFF semantics")
+
+
+# Status refresh must remain read-only and the research note must match the shipped UI.
+status_refresh = bluetooth[bluetooth.index("func refreshFRM87StatusForDisplay() async"):]
+status_refresh = status_refresh[:status_refresh.index("private func setFRM87OutputSafetyLockout")]
+assert "identityConfirmed" in status_refresh
+assert "obdTestRunning = true" in status_refresh
+assert "await runFRM87StatusProbes()" in status_refresh
+assert "makeLampDigitalRequest" not in status_refresh
+assert "sendFRM87ControlRequest" not in status_refresh
+research_doc = (ROOT / "docs/FRM_OUTPUT_CONTROL_RESEARCH.md").read_text(encoding="utf-8")
+assert "read-only **FRM_87 status inspector**" in research_doc
+assert "original `FRM_87.prg` binary is not present" in research_doc
+print("PASS: status refresh is identity-gated and read-only; documentation records the PRG extraction limitation")

@@ -323,6 +323,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var obdTestRunning = false
     @Published private(set) var ecuIdentificationRecords: [BMWECUIdentificationRecord] = []
     @Published private(set) var frm87ServiceRecords: [BMWFRM87ServiceRecord] = []
+    @Published private(set) var frm87StatusRefreshRunning = false
     @Published private(set) var frm87LampSnapshot: BMWFRM87LampSnapshot = .empty
     @Published private(set) var lightTestRunning = false
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
@@ -674,6 +675,36 @@ final class BluetoothManager: NSObject, ObservableObject {
                 localIdentifier: probe.localIdentifier
             )
         }
+    }
+
+    /// Refreshes the three documented FRM_87 status jobs using ReportCurrentState only.
+    /// This is read-only: it never sends ShortTermAdjustment or reset commands.
+    func refreshFRM87StatusForDisplay() async {
+        let identityConfirmed = ecuIdentificationRecords.contains {
+            $0.confirmsKnownBMWFRMPartNumber
+        }
+        guard isConnected,
+              obdReady,
+              bmwGT1ProfileReady,
+              bmwProtocolInitialized,
+              identityConfirmed,
+              !obdTestRunning,
+              !lightTestRunning,
+              !frm87StatusRefreshRunning else {
+            lastLampTestMessage = "Чтение статусов недоступно: проверь BLE/KWP-соединение, идентификацию FRM_87 и отсутствие другой диагностической операции."
+            return
+        }
+
+        frm87StatusRefreshRunning = true
+        obdTestRunning = true
+        defer {
+            obdTestRunning = false
+            frm87StatusRefreshRunning = false
+        }
+
+        log("========== FRM_87 READ-ONLY STATUS REFRESH ==========")
+        await runFRM87StatusProbes()
+        log("========== FRM_87 STATUS REFRESH COMPLETE ==========")
     }
 
     private func setFRM87OutputSafetyLockout(_ locked: Bool) {
