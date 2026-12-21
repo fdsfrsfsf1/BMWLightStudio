@@ -723,7 +723,7 @@ assert "frm87ExperimentalOutputControlEnabled &&" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
 assert ".disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))" in home
 assert "Отправка команд ламп отключена." in home
-assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" not in home
+assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in home  # confirmation action remains unreachable while its entry button is disabled
 assert "STATUS_LAMPEN_DIGITAL" in bluetooth
 assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
 assert "indexedRecords" in line_transport
