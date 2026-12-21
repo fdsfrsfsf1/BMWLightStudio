@@ -5,7 +5,9 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - feature/live-control-button-feedback
 
 # Keep only the newest source revision queued for an unsigned IPA build.
 concurrency:
