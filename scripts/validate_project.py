@@ -1112,3 +1112,17 @@ assert "func refreshFRM87StatusForDisplay() async" in bluetooth
 assert "await runFRM87StatusProbes()" in bluetooth
 assert "ReportCurrentState only" in bluetooth
 print("PASS: FRM_87 status inspector refreshes documented read-only jobs and presents raw indexed records without guessing ON/OFF semantics")
+
+
+# Status refresh must remain read-only and the research note must match the shipped UI.
+status_refresh = bluetooth[bluetooth.index("func refreshFRM87StatusForDisplay() async"):]
+status_refresh = status_refresh[:status_refresh.index("private func setFRM87OutputSafetyLockout")]
+assert "identityConfirmed" in status_refresh
+assert "obdTestRunning = true" in status_refresh
+assert "await runFRM87StatusProbes()" in status_refresh
+assert "makeLampDigitalRequest" not in status_refresh
+assert "sendFRM87ControlRequest" not in status_refresh
+research_doc = (ROOT / "docs/FRM_OUTPUT_CONTROL_RESEARCH.md").read_text(encoding="utf-8")
+assert "read-only **FRM_87 status inspector**" in research_doc
+assert "original `FRM_87.prg` binary is not present" in research_doc
+print("PASS: status refresh is identity-gated and read-only; documentation records the PRG extraction limitation")
