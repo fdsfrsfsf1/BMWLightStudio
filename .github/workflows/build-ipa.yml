@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     # macOS is required for Xcode's iOS device SDK.
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Checkout source
