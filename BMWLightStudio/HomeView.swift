@@ -298,7 +298,7 @@ struct HomeView: View {
                     Label("FRM_87 идентифицирован", systemImage: "checkmark.circle.fill")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.green)
-                    Text("Можно запускать только документированные экспериментальные импульсы. Постоянное управление пока не подтверждено.")
+                    Text("Идентификация подтверждена. Команды ламп временно заблокированы: приложение пока не умеет безопасно восстановить исходное состояние уже включённого выхода.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else if bluetooth.ecuIdentificationRecords.contains(where: { $0.hasValidAddressedKWPFrame }) {
@@ -445,7 +445,7 @@ struct HomeView: View {
                         bluetooth.ecuIdentificationRecords.contains {
                             $0.confirmsKnownBMWFRMPartNumber
                         }
-                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Ответы статусов доступны только в сыром виде; постоянное управление заблокировано, экспериментальный импульс ON → OFF доступен отдельно."
+                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Доступно чтение сырых статусов; управление выходами заблокировано до декодирования исходного состояния и проверки восстановления."
                         : (bluetooth.bmwGT1ProfileReady
                             ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM_87 ещё не подтверждена."
                             : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды активации не отправляются.")
@@ -619,14 +619,8 @@ struct LightListView: View {
                             .labelsHidden()
                         } else if !item.frm87LampReferenceIDs.isEmpty {
                             Button {
-                                if bluetooth.canRunFRM87ExperimentalOutput(for: item) {
-                                    selectedFunction = item
-                                    showPulseConfirmation = true
-                                } else {
-                                    Task {
-                                        await bluetooth.performFRM87ExperimentalLampPulse(for: item)
-                                    }
-                                }
+                                selectedFunction = item
+                                showPulseConfirmation = true
                             } label: {
                                 HStack(spacing: 5) {
                                     if bluetooth.activeFRM87FunctionID == item.id {
@@ -643,6 +637,7 @@ struct LightListView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(.orange)
                             .controlSize(.small)
+                            .disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))
                         } else {
                             Text("Нет подтверждённого канала")
                                 .font(.caption2)
@@ -662,7 +657,7 @@ struct LightListView: View {
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text("Для 23 документированных выходов FRM_87 доступен тестовый импульс ON → OFF на 1 секунду. Это не постоянные переключатели: семантика ответов статуса и безопасное удержание выхода пока не подтверждены. DRL, ангельские глазки и подсветка поворотов оставлены без команды, потому что для них нельзя достоверно назначить отдельный ID FRM_87.")
+                    Text("Для 23 документированных выходов FRM_87 отображаются справочные каналы, но отправка управления временно заблокирована. Сырые статусы ещё не декодированы в исходное состояние каждого выхода. Без этого команда OFF может выключить лампу, которая была включена до теста. DRL, ангельские глазки и подсветка поворотов оставлены без назначенного ID.")
                         .foregroundStyle(.secondary)
 
                     if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
