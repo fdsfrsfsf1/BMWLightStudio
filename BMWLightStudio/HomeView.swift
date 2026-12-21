@@ -288,6 +288,43 @@ struct HomeView: View {
 
             BMWProtocolAssessmentView(manager: bluetooth)
 
+            VStack(alignment: .leading, spacing: 5) {
+                Text("СВЯЗЬ С БЛОКОМ FRM")
+                    .font(.caption.weight(.bold))
+                    .tracking(1)
+                    .foregroundStyle(.secondary)
+
+                if bluetooth.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
+                    Label("FRM_87 идентифицирован", systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.green)
+                    Text("Можно запускать только документированные экспериментальные импульсы. Постоянное управление пока не подтверждено.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if bluetooth.ecuIdentificationRecords.contains(where: { $0.hasValidAddressedKWPFrame }) {
+                    Label("Блок по адресу 0x72 ответил, профиль не подтверждён", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    Text("Ответ ECU получен, но отправлять команды управления лампами нельзя до точной идентификации.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if bluetooth.isConnected && bluetooth.bmwGT1ProfileReady {
+                    Label("Адаптер готов, ответа FRM пока нет", systemImage: "bolt.horizontal.circle")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    Text("Bluetooth-соединение не означает связь с автомобилем. Проверь зажигание, K-Line/D-CAN совместимость и диагностический разъём.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Label("Ожидается настройка адаптера и ответ FRM", systemImage: "car.side")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+
             Button {
                 UIPasteboard.general.string = bluetooth.fullDiagnosticReport
             } label: {
