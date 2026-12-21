@@ -630,7 +630,7 @@ struct LightListView: View {
                                     Text(
                                         bluetooth.activeFRM87FunctionID == item.id
                                         ? "Выполняется…"
-                                        : "Импульс 1 с"
+                                        : "Заблокировано"
                                     )
                                 }
                             }
