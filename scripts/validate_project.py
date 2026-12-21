@@ -400,8 +400,8 @@ assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_t
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "Доступны статусы и краткие тесты каналов" not in home
 assert "управление выходами заблокировано до декодирования исходного состояния" in home
-assert "отправка управления временно заблокирована" in home
-assert "может выключить лампу, которая была включена до теста" in home
+assert "отправка управления заблокирована" in home
+assert "Команда OFF могла бы выключить лампу, которая уже горела до теста" in home
 assert ".disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))" in home
 assert "frm87ExperimentalOutputControlEnabled = false" in bluetooth
 assert "frm87ExperimentalOutputControlEnabled &&" in bluetooth
