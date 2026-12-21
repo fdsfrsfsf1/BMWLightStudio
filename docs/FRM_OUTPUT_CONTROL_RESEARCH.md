@@ -44,7 +44,7 @@ The FRM_87 LampNrTexte table assigns the following output names. This is a gener
 | 1E | AUSGANG_FLC_LED | Driving-light control LED |
 | 1F | AUSGANG_VORFELD_BEL | Approach-area illumination |
 
-The app catalog now exposes 23 mapped FRM_87 test functions, including five auxiliary outputs: WBL button illumination (0x0D), interior lighting (0x16), terminal 58g (0x1D), FLC LED (0x1E), and approach-area illumination (0x1F). DRL, angel eyes and cornering-light labels remain without guessed FRM_87 IDs for this E90 profile. A separate individual-channel screen exposes all 31 documented output IDs from 0x00 through 0x1F except 0x0C (`UNBELEGT_1`), with one one-second ON/OFF test per channel. This gives direct access to every documented FRM_87 output argument without guessing a dedicated DRL, angel-eye, or cornering-light mapping.
+The app catalog retains 23 mapped FRM_87 output references, including five auxiliary outputs: WBL button illumination (0x0D), interior lighting (0x16), terminal 58g (0x1D), FLC LED (0x1E), and approach-area illumination (0x1F). DRL, angel eyes and cornering-light labels remain without guessed FRM_87 IDs for this E90 profile. A separate individual-channel screen exposes all 31 documented output IDs from 0x00 through 0x1F except 0x0C (`UNBELEGT_1`), with a reference entry per channel. The entries are diagnostic references only; no actuator command is sent while pre-test output state remains undecoded.
 
 The corresponding KWP request data layout is therefore:
 
