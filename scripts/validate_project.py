@@ -374,7 +374,7 @@ assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessme
 assert "private func statusSummary(for record: BMWFRM87ServiceRecord)" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "индексированных записей выделено · значения RAW" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
-assert "Verified permanent control remains disabled" in bluetooth
+assert "All actuator output remains disabled; the legacy one-shot implementation is not exposed in the UI." in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
 assert 'guard frm87ExperimentalOutputControlEnabled else {' in bluetooth
