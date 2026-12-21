@@ -332,7 +332,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     // FRM_87 control/restore sequence are independently verified on the vehicle.
     // Verified permanent control remains disabled; only the separate one-shot experimental pulse is exposed.
     private let frm87OutputControlVerified = false
-    private let frm87ExperimentalOutputControlEnabled = true
+    private let frm87ExperimentalOutputControlEnabled = false
     private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
     @Published private(set) var frm87OutputSafetyLockout = UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")
 
@@ -915,6 +915,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             !obdTestRunning &&
             !lightTestRunning &&
             !frm87OutputSafetyLockout &&
+            frm87ExperimentalOutputControlEnabled &&
             channels.count > 0 &&
             channels.count <= 4 &&
             Set(channels).count == channels.count &&
