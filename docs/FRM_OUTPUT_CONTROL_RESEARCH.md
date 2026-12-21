@@ -64,6 +64,10 @@ The app now has an offline byte fixture for this dedicated command, but it is no
 
 The SGBD also lists named `STAT_AUSGANG_*_EIN` results for `STATUS_LAMPEN_DIGITAL`, named dimming results for `STATUS_DIMMWERT`, and per-output `*_SHORT_CIRCUIT` results for `STATUS_LAMPEN_KURZSCHLUSS`. This is stronger semantic documentation than the raw capture alone. However, the current capture parser still sees indexed two-byte values, and the exact byte/bit extraction rules have not yet been validated against the SGBD result definitions or an offline PRG execution. Do not infer ON/OFF from a nonzero 16-bit value.
 
+The iOS app now includes a read-only **FRM_87 status inspector** with a manual refresh action. It sends only the three documented ReportCurrentState probes (`30 02 01`, `30 14 01`, `30 16 01`) after exact FRM_87 identity and active KWP transport gates pass. The screen presents the digital-status response as 32 indexed records with two raw bytes each, the explicit short-circuit response as opaque bytes, and the counter response as 35 indexed one-byte records. It deliberately does not equate record indexes with `LampNrTexte`, does not translate raw values into ON/OFF or fault states, and does not unlock output controls.
+
+The public SGBD result schema names the semantic fields (`STAT_AUSGANG_*_EIN` and `STAT_*_SHORT_CIRCUIT`), but the Markdown reference does not publish the byte/bit extraction expressions that map the captured wire payload to those named fields. The original `FRM_87.prg` binary is not present in the public reference repository; it contains only extracted documentation. Therefore the exact decoder still cannot be implemented honestly from the available files.
+
 The same reference documents these read-only jobs:
 
 | Tool32 job | KWP request data | Meaning |
