@@ -942,20 +942,40 @@ final class BluetoothManager: NSObject, ObservableObject {
         log("Команда: STEUERN_LAMPEN_DIGITAL · ShortTermAdjustment 0x07")
         log("ВНИМАНИЕ: экспериментальный live output; статусные байты не декодируются.")
 
-        var attemptedChannels: [UInt8] = []
+        // Low beam has a dedicated FRM_87 Tool32 job (local ID 0x22).
+        // High beam and other mapped outputs continue to use individual LampNrTexte channels.
+        let commands: [(name: String, on: [UInt8], off: [UInt8], localIdentifier: UInt8, positiveResponsePrefix: [UInt8])] =
+            function.id == "front_low_beam"
+            ? [(
+                name: "STEUERN_AL_EINSCHALTEN",
+                on: BMWFRM87OutputControl.makeLowBeamRequest(enabled: true),
+                off: BMWFRM87OutputControl.makeLowBeamRequest(enabled: false),
+                localIdentifier: 0x22,
+                positiveResponsePrefix: [0x70, 0x22]
+            )]
+            : channels.map { channel in
+                (
+                    name: "STEUERN_LAMPEN_DIGITAL_\\(String(format: "%02X", channel))",
+                    on: BMWFRM87OutputControl.makeLampDigitalRequest(channelID: channel, enabled: true),
+                    off: BMWFRM87OutputControl.makeLampDigitalRequest(channelID: channel, enabled: false),
+                    localIdentifier: 0x01,
+                    positiveResponsePrefix: [0x70, 0x01]
+                )
+            }
+
+        log("Команды: \\(commands.map { $0.name }.joined(separator: ", "))")
+        var attemptedCommands: [Int] = []
         var activationSuccess = true
 
-        for channel in channels {
-            attemptedChannels.append(channel)
-            let request = BMWFRM87OutputControl.makeLampDigitalRequest(
-                channelID: channel,
-                enabled: true
-            )
+        for (index, command) in commands.enumerated() {
+            // Queue recovery before sending ON: even a timeout may mean the ECU
+            // accepted the command and the response was lost.
+            attemptedCommands.append(index)
             let record = await sendFRM87ControlRequest(
-                name: "EXPERIMENTAL_LAMP_ON_\(String(format: "%02X", channel))",
-                request: request,
-                localIdentifier: 0x01,
-                positiveResponsePrefix: [0x70, 0x01]
+                name: "EXPERIMENTAL_ON_\\(command.name)",
+                request: command.on,
+                localIdentifier: command.localIdentifier,
+                positiveResponsePrefix: command.positiveResponsePrefix
             )
             if record.status != .positive {
                 activationSuccess = false
@@ -978,17 +998,14 @@ final class BluetoothManager: NSObject, ObservableObject {
             log("EXPERIMENTAL OUTPUT: task cancelled; OFF recovery will still be attempted")
         }
 
-        var offSuccess = !attemptedChannels.isEmpty
-        for channel in attemptedChannels {
-            let request = BMWFRM87OutputControl.makeLampDigitalRequest(
-                channelID: channel,
-                enabled: false
-            )
+        var offSuccess = !attemptedCommands.isEmpty
+        for index in attemptedCommands {
+            let command = commands[index]
             let record = await sendFRM87ControlRequest(
-                name: "EXPERIMENTAL_LAMP_OFF_\(String(format: "%02X", channel))",
-                request: request,
-                localIdentifier: 0x01,
-                positiveResponsePrefix: [0x70, 0x01]
+                name: "EXPERIMENTAL_OFF_\\(command.name)",
+                request: command.off,
+                localIdentifier: command.localIdentifier,
+                positiveResponsePrefix: command.positiveResponsePrefix
             )
             if record.status != .positive {
                 offSuccess = false
