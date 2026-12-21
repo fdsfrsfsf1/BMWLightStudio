@@ -955,7 +955,7 @@ final class BluetoothManager: NSObject, ObservableObject {
             )]
             : channels.map { channel in
                 (
-                    name: "STEUERN_LAMPEN_DIGITAL_\\(String(format: "%02X", channel))",
+                    name: "STEUERN_LAMPEN_DIGITAL_\(String(format: "%02X", channel))",
                     on: BMWFRM87OutputControl.makeLampDigitalRequest(channelID: channel, enabled: true),
                     off: BMWFRM87OutputControl.makeLampDigitalRequest(channelID: channel, enabled: false),
                     localIdentifier: 0x01,
