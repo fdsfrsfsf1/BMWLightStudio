@@ -330,7 +330,7 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var activeFRM87FunctionID: String?
     // Output activation stays hard-disabled until status layouts and the exact
     // FRM_87 control/restore sequence are independently verified on the vehicle.
-    // Verified permanent control remains disabled; only the separate one-shot experimental pulse is exposed.
+    // All actuator output remains disabled; the legacy one-shot implementation is not exposed in the UI.
     private let frm87OutputControlVerified = false
     private let frm87ExperimentalOutputControlEnabled = false
     private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
@@ -901,7 +901,7 @@ final class BluetoothManager: NSObject, ObservableObject {
         }
     }
 
-    /// Experimental FRM_87 one-second output pulse.
+    /// Legacy FRM_87 pulse implementation retained behind a hard-disabled feature flag.
     /// Uses the documented STEUERN_LAMPEN_DIGITAL request, then explicitly
     /// sends OFF and ReturnControlToECU. No opaque status bytes are interpreted.
     /// This is not field-verified and is exposed only after exact FRM identity,
