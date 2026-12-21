@@ -1108,7 +1108,7 @@ assert "STATUS_LAMPEN_DIGITAL · 0x02" in home_view
 assert "STATUS_LAMPEN_KURZSCHLUSS · 0x14" in home_view
 assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER · 0x16" in home_view
 assert "Индекс записи не считается номером LampNrTexte" in home_view
-assert "func refreshFRM87StatusForDisplay() async" in transport
-assert "await runFRM87StatusProbes()" in transport
-assert "ReportCurrentState only" in transport
+assert "func refreshFRM87StatusForDisplay() async" in bluetooth
+assert "await runFRM87StatusProbes()" in bluetooth
+assert "ReportCurrentState only" in bluetooth
 print("PASS: FRM_87 status inspector refreshes documented read-only jobs and presents raw indexed records without guessing ON/OFF semantics")
