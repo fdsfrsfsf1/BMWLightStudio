@@ -1,6 +1,6 @@
 # Vehicle-independent FRM profile architecture
 
-Status: profile registry added; FRM_87 has a guarded experimental one-shot output path for documented channels. No permanent actuator toggle is enabled.
+Status: profile registry added; FRM_87 output commands are blocked until pre-test output state can be decoded and safely restored. No actuator command is enabled.
 
 ## Goal
 
@@ -62,7 +62,7 @@ A positive response to a read-only status service does not prove that its payloa
 
 Build the common layers first: BLE adapter transport, KWP/diagnostic framing, ECU discovery, exact identity matching, profile selection, raw evidence capture, and per-profile regression fixtures. Populate FRM2/FRM3 and other variants from public diagnostic data, SGBD/PRG definitions, and bench/vehicle traces. Only then add their read-only and actuator capabilities.
 
-The user vehicle is no longer a development dependency. No live actuator command is sent by the current application.
+The user vehicle is no longer a development dependency. No live actuator command is sent by the current application. This is intentional: a forced OFF request without a decoded pre-test state could switch off an output that was already on.
 
 
 ## LampNrTexte reference data and reset-job boundary
