@@ -582,8 +582,14 @@ struct LightListView: View {
                             .labelsHidden()
                         } else if !item.frm87LampReferenceIDs.isEmpty {
                             Button {
-                                selectedFunction = item
-                                showPulseConfirmation = true
+                                if bluetooth.canRunFRM87ExperimentalOutput(for: item) {
+                                    selectedFunction = item
+                                    showPulseConfirmation = true
+                                } else {
+                                    Task {
+                                        await bluetooth.performFRM87ExperimentalLampPulse(for: item)
+                                    }
+                                }
                             } label: {
                                 HStack(spacing: 5) {
                                     if bluetooth.activeFRM87FunctionID == item.id {
@@ -600,7 +606,6 @@ struct LightListView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(.orange)
                             .controlSize(.small)
-                            .disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))
                         } else {
                             Text("Нет подтверждённого канала")
                                 .font(.caption2)
