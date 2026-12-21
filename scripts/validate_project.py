@@ -715,31 +715,20 @@ print("PASS: FRM actuator lockout is checked before BLE writes")
 print("PASS: read-only FRM status probes cannot use ShortTermAdjustment")
 print("PASS: lamp pulse requires the hard verification gate before control requests")
 
-# Experimental FRM_87 output is a separate, explicitly confirmed one-second pulse.
-experimental_start = bluetooth.index("func performFRM87ExperimentalLampPulse(for function: LightFunction) async")
-experimental_end = bluetooth.index("\n    func lampStatusSummary", experimental_start)
-experimental_pulse = bluetooth[experimental_start:experimental_end]
-experimental_guard = experimental_pulse.index("guard canRunFRM87ExperimentalOutput(for: function) else {")
-experimental_first_write = experimental_pulse.index("sendFRM87ControlRequest(")
-assert experimental_guard < experimental_first_write
-assert "enabled: true" in experimental_pulse and "enabled: false" in experimental_pulse
-assert "returnControlRequest" in experimental_pulse
-assert "stopDiagnosticSessionRequest" in experimental_pulse
-assert "setFRM87OutputSafetyLockout(true)" in experimental_pulse
-assert "Task.sleep(nanoseconds: 1_000_000_000)" in experimental_pulse
-assert "wait interrupted; continuing with OFF recovery" in experimental_pulse
-assert "task cancelled; OFF recovery will still be attempted" in experimental_pulse
-assert "requiresSafetyLockout(" in experimental_pulse
-assert "recoveryFixtureSelfTest()" in line_transport
-assert "offConfirmed: false" in line_transport
-assert "returnControlConfirmed: false" in line_transport
-assert "usedSessionFallback: true" in line_transport
-assert "Принудительное завершение приложения, сбой iOS или потеря питания адаптера могут прервать OFF-команду" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "func canRunFRM87ExperimentalOutput(for function: LightFunction) -> Bool" in bluetooth
-assert "channels.allSatisfy { $0 <= 0x1F }" in bluetooth
-assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert ".disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-print("PASS: experimental FRM_87 pulse is identity-gated, time-limited, sends OFF and releases ECU control")
+# FRM_87 actuator output remains hard-disabled until raw status values
+# are semantically decoded and the complete restore sequence is field-verified.
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "private let frm87ExperimentalOutputControlEnabled = false" in bluetooth
+assert "frm87ExperimentalOutputControlEnabled &&" in bluetooth
+assert "private let frm87OutputControlVerified = false" in bluetooth
+assert ".disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))" in home
+assert "Отправка команд ламп отключена." in home
+assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" not in home
+assert "STATUS_LAMPEN_DIGITAL" in bluetooth
+assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
+assert "indexedRecords" in line_transport
+assert "LampNrTexte IDs are documented as ORT arguments" in line_transport
+print("PASS: FRM actuator writes remain hard-disabled while indexed status bytes are undecoded")
 
 
 # The transport screen must show live evidence instead of stale hard-coded
