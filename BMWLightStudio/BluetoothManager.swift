@@ -946,6 +946,15 @@ final class BluetoothManager: NSObject, ObservableObject {
         var activationSuccess = true
 
         for channel in channels {
+            // A cancelled screen/task must not start another output. Channels
+            // already attempted remain in the recovery list because a lost
+            // positive response does not prove that the FRM rejected the ON.
+            guard !Task.isCancelled else {
+                activationSuccess = false
+                log("EXPERIMENTAL OUTPUT: cancelled before next ON request; starting OFF recovery")
+                break
+            }
+
             attemptedChannels.append(channel)
             let request = BMWFRM87OutputControl.makeLampDigitalRequest(
                 channelID: channel,
@@ -959,6 +968,12 @@ final class BluetoothManager: NSObject, ObservableObject {
             )
             if record.status != .positive {
                 activationSuccess = false
+                break
+            }
+
+            if Task.isCancelled {
+                activationSuccess = false
+                log("EXPERIMENTAL OUTPUT: cancelled after ON response; starting OFF recovery")
                 break
             }
         }
