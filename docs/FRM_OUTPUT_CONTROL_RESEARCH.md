@@ -1,6 +1,6 @@
 # FRM output-control protocol research
 
-Status: **FRM_87 has an explicitly gated experimental one-second ON → OFF pulse path. It is not field-verified. Permanent toggles, FRM_70 output, reset jobs, and status-based automatic control remain disabled.**
+Status: **All FRM_87 output commands are currently blocked. The request layout is documented, but the status decoder cannot yet recover the pre-test state of each output, so a forced OFF could change a lamp that was already on. Permanent toggles, experimental pulses, FRM_70 output, reset jobs, and status-based automatic control remain disabled.**
 
 ## Offline evidence
 
@@ -92,14 +92,14 @@ Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanin
 
 ## Why permanent live output remains locked
 
-The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app exposes a guarded one-second experimental pulse for 23 documented FRM_87 output functions only after the exact known FRM_87 part number, KWP Fast Init, active BLE/OBD transport, and diagnostic identity have been confirmed. It sends a one-second ON pulse, then OFF for every attempted channel, then ReturnControlToECU with retry and StopDiagnosticSession fallback. A persistent safety lockout is applied if OFF or ownership restoration cannot be confirmed. This path is not field-verified and must be treated as an experiment, not a proven feature. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
+The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app retains the documented request builder and raw diagnostic path, but live output sending is hard-disabled. The previous pulse design sent OFF without first decoding the original state of each output. That could turn off a lamp that was already on before the test. The status payload parser does not yet expose trustworthy ON/OFF values, so the app must not send an actuator command until the state can be read and restored. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
 
 1. Exact positive and negative response handling for the target software variant.
 2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
 3. Confirmation that the OFF request and ReturnControlToECU restore normal FRM ownership in the target variant.
 4. Recovery behavior for timeout, adapter disconnect, or a negative response on every supported adapter/ECU variant.
 
-Permanent live output execution remains disabled; only the separate FRM_87 experimental one-shot pulse is enabled behind identity and transport gates for the 23 documented output functions. The app keeps `frm87OutputControlVerified = false` for permanent/verified control. The separate experimental one-shot path is enabled only for FRM_87 and only after identity and transport gates pass. It does not interpret opaque status bytes or claim that a positive KWP response proves a lamp physically illuminated. The user must visually confirm the output. FRM_70 and all reset/coding/programming operations remain blocked.
+All live FRM output execution is disabled, including the experimental one-shot path. The app keeps `frm87OutputControlVerified = false` and `frm87ExperimentalOutputControlEnabled = false`. The identity gate alone is not sufficient: the status decoder must first establish the original state, and the full activation/deactivation/return-control sequence must be verified. FRM_70 and all reset/coding/programming operations remain blocked.
 
 ## Implementation boundary
 
@@ -107,4 +107,4 @@ Permanent live output execution remains disabled; only the separate FRM_87 exper
 - Keep all short-circuit reset jobs separate from lamp activation.
 - Do not infer lamp state from opaque two-byte records.
 - Do not mark a command verified merely because the request bytes can be reconstructed.
-- Preserve the hard runtime lock on permanent toggles and all unverified profiles; keep the experimental FRM_87 one-shot path visibly labelled and separately gated for documented channels only.
+- Preserve the hard runtime lock on all actuator commands until the original output state and complete restore sequence are verified.
