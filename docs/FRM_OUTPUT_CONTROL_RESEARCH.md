@@ -1,6 +1,6 @@
 # FRM output-control protocol research
 
-Status: **All FRM_87 output commands are currently blocked. The request layout is documented, but the status decoder cannot yet recover the pre-test state of each output, so a forced OFF could change a lamp that was already on. Permanent toggles, experimental pulses, FRM_70 output, reset jobs, and status-based automatic control remain disabled.**
+Status: **FRM_87 manual ON/OFF output commands are exposed behind exact ECU identity and active KWP transport gates. The diagnostic output-control session remains active until ReturnControlToECU is acknowledged. FRM_70, reset jobs, coding/programming, and status-based automatic control remain disabled. Physical lamp operation is not field-verified.**
 
 ## Offline evidence
 
@@ -90,9 +90,9 @@ The FRM_70 reference documents a separate `STEUERN_LAMPEN_DIGITAL` job with loca
 
 Its `LampNrTexte` table differs from FRM_87, including equipment-specific meanings for several IDs. FRM_70 therefore must not inherit FRM_87 channel mappings or profile capabilities. The separate short-circuit reset job is `STEUERN_RESET_KURZSCHLUSSABSCHALTUNG`.
 
-## Why permanent live output remains locked
+## Manual output control and limitations
 
-The offline references document the job name, argument types, lamp table, state values, and KWP request layout. The app retains the documented request builder and raw diagnostic path, but live output sending is hard-disabled. The previous pulse design sent OFF without first decoding the original state of each output. That could turn off a lamp that was already on before the test. The status payload parser does not yet expose trustworthy ON/OFF values, so the app must not send an actuator command until the state can be read and restored. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
+The app now exposes explicit ON and OFF actions for mapped FRM_87 outputs. Unlike the old one-second pulse, manual commands do not automatically send OFF after ON. This avoids silently turning off a lamp the user did not ask to switch off. The KWP control session remains active after an output command. The UI provides a separate ReturnControlToECU action (`30 01 00`); disconnect is deferred until that release receives a positive response. If the adapter link drops while control is active, the app records a safety lockout. A timeout is treated as an uncertain result because the ECU may have accepted the request even if its response was lost. Manual control is gated by exact known FRM_87 part-number identity, initialized KWP Fast Init, active adapter connection, and documented channel range. The UI requires confirmation for each ON/OFF action and warns that the vehicle must remain stationary. This implementation is protocol-derived, not field-verified. A positive KWP response confirms ECU acceptance of the diagnostic request, not that the physical bulb lit. The raw status decoder still does not expose trustworthy ON/OFF values. The user must explicitly release control back to the ECU after manual operation. FRM_70, reset/coding/programming operations, and status-based automatic control remain disabled. The references do **not** establish all runtime conditions needed for safe execution on a particular FRM:
 
 1. Exact positive and negative response handling for the target software variant.
 2. Reliable decoding of the original output state and short-circuit state from the captured status payloads.
