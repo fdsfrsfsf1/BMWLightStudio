@@ -328,9 +328,8 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var lightTestRunning = false
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
     @Published private(set) var activeFRM87FunctionID: String?
-    // Output activation stays hard-disabled until status layouts and the exact
-    // FRM_87 control/restore sequence are independently verified on the vehicle.
-    // All actuator output remains disabled; the legacy one-shot implementation is not exposed in the UI.
+    // Manual FRM_87 output control uses the documented SGBD ShortTermAdjustment
+    // job and exact ECU identity gate. Acknowledgement is not proof of physical lamp output.
     private let frm87OutputControlVerified = false
     private let frm87ExperimentalOutputControlEnabled = true
     @Published private(set) var frm87ManualControlActive = false
@@ -2454,6 +2453,11 @@ extension BluetoothManager: CBCentralManagerDelegate {
     }
 
     private func resetTransportState(message: String) {
+        if frm87ManualControlActive {
+            setFRM87OutputSafetyLockout(true)
+            lastLampTestMessage = "Соединение потеряно при активном управлении FRM. Блокировка сохранена до выключения зажигания и отключения адаптера."
+            frm87ManualControlActive = false
+        }
         testTask?.cancel()
         testTask = nil
 
