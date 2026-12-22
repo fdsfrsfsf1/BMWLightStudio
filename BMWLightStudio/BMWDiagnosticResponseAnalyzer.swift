@@ -148,12 +148,9 @@ enum BMWDiagnosticResponseAnalyzer {
     }
 
     private static func parseHexBytes(_ input: String) -> [UInt8]? {
-        let compact = input
-            .replacingOccurrences(of: " ", with: "")
-            .replacingOccurrences(of: "\\t", with: "")
-            .replacingOccurrences(of: "\\r", with: "")
-            .replacingOccurrences(of: "\\n", with: "")
-            .replacingOccurrences(of: ">", with: "")
+        let compact = String(
+            input.filter { !$0.isWhitespace && $0 != ">" && $0 != ":" }
+        )
 
         guard compact.count >= 2,
               compact.count.isMultiple(of: 2),

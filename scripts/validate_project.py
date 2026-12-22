@@ -11,10 +11,11 @@ assert not obsolete_catalog.exists(), (
 )
 models = (ROOT / "BMWLightStudio/Models.swift").read_text(encoding="utf-8")
 manager = (ROOT / "BMWLightStudio/LightCommandManager.swift").read_text(encoding="utf-8")
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assessment = (ROOT / "BMWLightStudio/BMWProtocolAssessment.swift").read_text(encoding="utf-8")
 report = (ROOT / "BMWLightStudio/DiagnosticReport.swift").read_text(encoding="utf-8")
-assert "это справочные ID из таблицы LampNrTexte" in report
-assert "не подтверждают индексы записей live-статуса FRM_87" in report
+assert "это документированные аргументы ORT для задания STEUERN_LAMPEN_DIGITAL" in report
+assert "а не индексы записей live-статуса FRM_87" in report
 print("PASS: exported report distinguishes reference IDs from live status indexes")
 
 
@@ -40,11 +41,17 @@ def parse_catalog(section: str):
 
 front = parse_catalog("front")
 rear = parse_catalog("rear")
+auxiliary = parse_catalog("auxiliary")
+individual_channels = parse_catalog("individualChannels")
 
 assert len(front) == 11, f"Expected 11 front functions, found {len(front)}"
 assert len(rear) == 10, f"Expected 10 rear functions, found {len(rear)}"
+assert len(auxiliary) == 5, f"Expected 5 auxiliary functions, found {len(auxiliary)}"
+assert len(individual_channels) == 31, (
+    f"Expected 31 individually addressable FRM_87 channels, found {len(individual_channels)}"
+)
 
-all_items = front + rear
+all_items = front + rear + auxiliary + individual_channels
 ids = [item_id for item_id, _ in all_items]
 titles = [title for _, title in all_items]
 
@@ -83,6 +90,44 @@ for mapping in (
     'frm87LampReferenceIDs: [0x1B, 0x1C]',
 ):
     assert mapping in models, f"Missing documented FRM_87 mapping: {mapping}"
+
+# Exact FRM_87 LampNrTexte mapping for all exposed experimental light functions.
+expected_frm87 = {
+    "front_low_beam": [0x02, 0x03],
+    "front_high_beam": [0x00, 0x01],
+    "front_position": [0x04, 0x05],
+    "front_turn_left": [0x08],
+    "front_turn_right": [0x09],
+    "front_hazard": [0x08, 0x09, 0x0A, 0x0B],
+    "front_fog": [0x06, 0x07],
+    "front_flash": [0x00, 0x01],
+    "rear_position": [0x11, 0x12, 0x13, 0x14],
+    "rear_brake": [0x0E, 0x0F],
+    "rear_third_brake": [0x10],
+    "rear_turn_left": [0x0A],
+    "rear_turn_right": [0x0B],
+    "rear_hazard": [0x0A, 0x0B],
+    "rear_reverse": [0x19, 0x1A],
+    "rear_fog": [0x17, 0x18],
+    "rear_license_plate": [0x15],
+    "rear_brake_force_display": [0x1B, 0x1C],
+    "aux_wbl_button": [0x0D],
+    "aux_interior": [0x16],
+    "aux_terminal_58g": [0x1D],
+    "aux_flc_led": [0x1E],
+    "aux_approach": [0x1F],
+}
+assert "static let auxiliary: [LightFunction]" in models
+assert "LightCatalog.auxiliary" in home
+assert "LightCatalog.individualChannels" in home
+for function_id, expected_channels in expected_frm87.items():
+    line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
+    match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
+    assert match, f"Missing FRM_87 mapping for {function_id}"
+    actual_channels = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
+    assert actual_channels == expected_channels, (
+        f"FRM_87 LampNrTexte mismatch for {function_id}: {actual_channels}"
+    )
 assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_daytime_running"' in line
 )
@@ -93,8 +138,23 @@ assert "frm87LampReferenceIDs" not in next(
     line for line in models.splitlines() if 'id: "front_cornering"' in line
 )
 
-print("PASS: 11 front + 10 rear light functions")
-print("PASS: all 21 identifiers and titles are unique")
+# Individual channel screen must expose every documented FRM_87 output ID
+# except 0x0C, which is explicitly marked UNBELEGT_1 in the SGBD table.
+expected_channel_ids = [value for value in range(0x20) if value != 0x0C]
+for function_id, _ in individual_channels:
+    channel_hex = function_id.removeprefix("frm87_channel_")
+    channel_id = int(channel_hex, 16)
+    assert channel_id in expected_channel_ids, f"Unexpected individual channel {function_id}"
+    line = next(line for line in models.splitlines() if f'id: "{function_id}"' in line)
+    match = re.search(r"frm87LampReferenceIDs: \[(.*?)\]", line)
+    assert match, f"Missing channel reference for {function_id}"
+    actual = [int(value, 16) for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))]
+    assert actual == [channel_id], f"Channel ID mismatch for {function_id}: {actual}"
+assert {int(function_id.removeprefix("frm87_channel_"), 16) for function_id, _ in individual_channels} == set(expected_channel_ids)
+
+print("PASS: 11 front + 10 rear + 5 auxiliary light functions")
+print("PASS: all 26 function identifiers and titles are unique")
+print("PASS: all 31 documented FRM_87 output channels are individually exposed")
 
 print("PASS: real light controls require both FRM and command verification")
 print("PASS: LampNrTexte identifiers are separated from live-status decoding")
@@ -185,6 +245,12 @@ assert "BMWKWPCodec.parseFrame(frame)" in transport
 analyzer = (ROOT / "BMWLightStudio/BMWDiagnosticResponseAnalyzer.swift").read_text(encoding="utf-8")
 assert "BMWKWPCodec.parseFrame(bytes)" in analyzer, (
     "The diagnostic analyzer must use the shared KWP frame validator"
+)
+assert "$0.isWhitespace" in analyzer, (
+    "The diagnostic analyzer must normalize all whitespace"
+)
+assert "let tabSeparated = BMWDiagnosticResponseAnalyzer.analyze(" in (ROOT / "BMWLightStudio/BMWDiagnosticAnalyzerView.swift").read_text(encoding="utf-8"), (
+    "The analyzer must include a tab-separated HEX regression fixture"
 )
 assert "catch BMWKWPCodecError.invalidChecksum" in analyzer
 assert "catch {" in analyzer, (
@@ -308,11 +374,11 @@ assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessme
 assert "private func statusSummary(for record: BMWFRM87ServiceRecord)" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "индексированных записей выделено · значения RAW" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
-assert "Output activation stays hard-disabled" in bluetooth
+assert "Manual FRM_87 output control uses the documented SGBD ShortTermAdjustment" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
-assert 'guard frm87OutputControlVerified else {' in bluetooth
-assert 'ЗАБЛОКИРОВАНО: команда не отправлена.' in bluetooth
+assert 'guard frm87ExperimentalOutputControlEnabled else {' in bluetooth
+assert 'ЗАБЛОКИРОВАНО: экспериментальное управление FRM_87 выключено.' in bluetooth
 assert 'requestHex: ""' in bluetooth
 assert 'status: .blocked' in bluetooth
 assert 'case blocked = "ЗАБЛОКИРОВАНО · КОМАНДА НЕ ОТПРАВЛЕНА"' in bluetooth
@@ -333,8 +399,12 @@ assert "@ObservedObject var bluetooth: BluetoothManager" in (ROOT / "BMWLightStu
 assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "Доступны статусы и краткие тесты каналов" not in home
-assert "Ответы статусов доступны только в сыром виде" in home
-assert "расшифровка каналов и управление лампами заблокированы" in home
+assert "Доступны прямые команды ON/OFF" in home
+assert "Вернуть управление FRM" in home
+assert "После завершения нажми «Вернуть управление FRM»" in home
+assert "bluetooth.canRunFRM87ManualOutput(for: item)" in home
+assert "frm87ExperimentalOutputControlEnabled = true" in bluetooth
+assert "frm87ExperimentalOutputControlEnabled &&" in bluetooth
 assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
 
@@ -369,9 +439,9 @@ assert "Поделиться отчётом" in home
 assert "updatedSnapshot.update(localIdentifier:" in bluetooth
 assert "frm87LampSnapshot = updatedSnapshot" in bluetooth
 assert "bluetooth.lampStatusSummary(for: item)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "FRM_87 · READ-ONLY STATUS" in report
-assert "Команды активации и сброса короткого замыкания сюда не включаются." in report
-assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "FRM_87 · STATUS READOUT" in report
+assert "Экспериментальные импульсы ON/OFF отражаются отдельно ниже." in report
+assert "Постоянное управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
 assert "Блокировка безопасности:" in report
 assert "30%02X01" in bluetooth
 assert "300107" not in bluetooth
@@ -386,8 +456,15 @@ assert "FRM_87.prg reference" in output_research
 assert "FRM_70.prg reference" in output_research
 assert "30 01 07 <LAMPNR> <STATE>" in output_research
 assert "30 03 07 <LAMPNR> <STATE>" in output_research
+line_transport = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+assert "func requestFixtureSelfTest() -> Bool" in line_transport
+assert "[0x30, 0x01, 0x07, 0x02, 0x01]" in line_transport
+assert "[0x30, 0x01, 0x07, 0x02, 0x00]" in line_transport
+assert "makeLowBeamRequest(enabled: true) == [0x30, 0x22, 0x07, 0x01]" in line_transport
+assert "makeLowBeamRequest(enabled: false) == [0x30, 0x22, 0x07, 0x00]" in line_transport
+assert "BMWFRM87OutputControl.requestFixtureSelfTest()" in bluetooth
 assert "ein = 1" in output_research and "aus = 0" in output_research
-assert "live output execution remains disabled" in output_research
+assert "All live FRM output execution is disabled" in output_research
 assert "Request schema documented by the EDIABASX SGBD reference" in transport
 print("PASS: FRM_87 and FRM_70 lamp-control request schemas are documented offline")
 print("PASS: documentation does not unlock live actuator execution")
@@ -406,10 +483,14 @@ for documented_job in (
 ):
     assert documented_job in transport, f"Missing documented FRM job reference: {documented_job}"
 assert 'local identifier 0x03' in (ROOT / "BMWLightStudio/BMWFRMProfileCatalog.swift").read_text(encoding="utf-8")
+vehicle_catalog = (ROOT / "BMWLightStudio/BMWLineTransport.swift").read_text(encoding="utf-8")
+assert re.search(r'\.init\(id: "e9x-frm1".*?prgReference: "FRM_87\.prg"', vehicle_catalog)
+assert re.search(r'\.init\(id: "e9x-frm23".*?prgReference: "FRM_70\.prg"', vehicle_catalog)
+
 assert "func canRunFRM87Test(for function: LightFunction) -> Bool" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
-assert "Управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
-assert "Команды активации ламп в этой версии не отправляются." in report
+assert "Постоянное управление исполнительными выходами: ЗАБЛОКИРОВАНО" in report
+assert "Управление исполнительными выходами FRM_87: ПОЛНОСТЬЮ ЗАБЛОКИРОВАНО" in report
 
 assert "let requestHex: String" in bluetooth
 assert "requestHex: command" in bluetooth
@@ -423,9 +504,11 @@ assert "setFRM87OutputSafetyLockout(true)" in bluetooth
 assert 'UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")' in bluetooth
 assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
 assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "bluetooth.performFRM87LampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert 'Button("Запустить тест", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "Тесты исполнительных выходов в этой версии заблокированы" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "bluetooth.setFRM87ManualOutput(for: function, enabled: selectedOutputEnabled)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "activeFRM87FunctionID" in bluetooth
+assert 'Button("ВЫКЛ")' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'Button("ВКЛ")' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "ручные команды ON/OFF" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 
 
@@ -455,7 +538,7 @@ for field in ("record.status.rawValue", "record.rawFrameHex", "record.identifier
     assert field in report, f"Diagnostic report omits structured field {field}"
 assert "Аппаратная идентификация FRM:" in report
 assert "FRM_87 LAMPNRTEXTE" in report
-assert "не являются подтверждёнными командами активации" in report
+assert "исходное состояние каждого выхода пока нельзя надёжно декодировать и восстановить" in report
 
 print("PASS: ECU probes retain individual status, addresses, checksum, raw frame, and identifier bytes")
 
@@ -598,7 +681,7 @@ print("PASS: app bundle has an iPhone-only display name and version metadata")
 control_sender_start = bluetooth.index("private func sendFRM87ControlRequest(")
 control_sender_end = bluetooth.index("\n    /// Reads only FRM_87", control_sender_start)
 control_sender = bluetooth[control_sender_start:control_sender_end]
-lock_position = control_sender.index("guard frm87OutputControlVerified else {")
+lock_position = control_sender.index("guard frm87ExperimentalOutputControlEnabled else {")
 send_position = control_sender.index("await sendELMCommand(")
 assert lock_position < send_position, (
     "FRM actuator lockout must execute before the first BLE/ELM write"
@@ -631,6 +714,25 @@ assert "commandsVerified = true" not in manager
 print("PASS: FRM actuator lockout is checked before BLE writes")
 print("PASS: read-only FRM status probes cannot use ShortTermAdjustment")
 print("PASS: lamp pulse requires the hard verification gate before control requests")
+
+# FRM_87 manual output controls use the documented SGBD job and require
+# exact ECU identity, initialized KWP transport, and explicit release.
+home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "private let frm87ExperimentalOutputControlEnabled = true" in bluetooth
+assert "func canRunFRM87ManualOutput(for function: LightFunction) -> Bool" in bluetooth
+assert "func setFRM87ManualOutput(for function: LightFunction, enabled: Bool) async" in bluetooth
+assert "func returnFRM87ManualControlToECU() async" in bluetooth
+assert "frm87ManualControlActive = true" in bluetooth
+assert "request: BMWFRM87OutputControl.returnControlRequest" in bluetooth
+assert 'Button("ВКЛ")' in home and 'Button("ВЫКЛ")' in home
+assert "bluetooth.setFRM87ManualOutput(for: function, enabled: selectedOutputEnabled)" in home
+assert "bluetooth.returnFRM87ManualControlToECU()" in home
+assert "Соединение потеряно при активном управлении FRM" in bluetooth
+assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
+assert "indexedRecords" in line_transport
+assert "LampNrTexte IDs are documented as ORT arguments" in line_transport
+print("PASS: FRM_87 manual ON/OFF control uses exact identity and KWP session gates")
+print("PASS: manual output session requires ReturnControlToECU and locks out after link loss")
 
 
 # The transport screen must show live evidence instead of stale hard-coded
@@ -717,8 +819,13 @@ print("PASS: GATT discovery, notifications, RX/TX, and RSSI callbacks ignore ina
 
 capture_comparison = (ROOT / "BMWLightStudio/BMWFRMCaptureComparisonView.swift").read_text(encoding="utf-8")
 assert "compareShortCircuitCounters" in capture_comparison
+assert "payload.count == 73" in capture_comparison
+assert "UInt8(0)...UInt8(0x22)" in capture_comparison
+assert "let offset = 3 + Int(recordID) * 2" in capture_comparison
 assert 'Запись %02X: %02X → %02X' in capture_comparison
-assert 'counterComparison[0].changedBytes == ["Запись 0D: 00 → 32"]' in capture_comparison
+assert "counterBaseline.count == 73" in capture_comparison
+assert 'counterComparison[0].changedBytes == ["Запись 00: 00 → 11", "Запись 0D: 00 → 32", "Запись 22: 00 → 7F"]' in capture_comparison
+assert 'malformedCounterComparison[0].changedBytes == ["Байт 29: 0D → 0C"]' in capture_comparison
 for required_capture_behavior in (
     "static func parse(_ report: String)",
     "status.localizedCaseInsensitiveContains(\"ПОЛОЖИТЕЛЬНЫЙ\")",
@@ -950,9 +1057,9 @@ assert "Лицензия AGPL-3.0" in home_view
 print("PASS: AGPL license and upstream NOTICE are bundled and linked from the app")
 
 ipa_workflow = (ROOT / ".github/workflows/build-ipa.yml").read_text(encoding="utf-8")
-assert "runs-on: macos-26" in ipa_workflow
+assert "runs-on: macos-15" in ipa_workflow
 assert "cancel-in-progress: false" in ipa_workflow
-print("PASS: IPA workflow queues builds safely on stable macOS 15 Intel runner")
+print("PASS: IPA workflow queues unsigned builds on the macOS 15 hosted runner")
 
 
 # Offline PRG dry-run stops before the first wire operation.
@@ -989,3 +1096,30 @@ for pending_identifier in ("FRM_70", "FRM2", "FRM3"):
 assert "return profiles.first { $0.identifier == normalized }" in profile_catalog
 assert "manufacturerPartNumber == 9_128_184" in profile_catalog
 print("PASS: FRM_87, FRM_70, FRM2, and FRM3 are separate exact-match profiles; only FRM_87 is read-only verified")
+
+
+# The read-only FRM_87 status inspector exposes indexed payloads without assigning semantics.
+assert "BMWFRM87RawStatusView(bluetooth: bluetooth)" in home_view
+assert "refreshFRM87StatusForDisplay()" in home_view
+assert "STATUS_LAMPEN_DIGITAL · 0x02" in home_view
+assert "STATUS_LAMPEN_KURZSCHLUSS · 0x14" in home_view
+assert "STATUS_LAMPEN_KURZSCHLUSS_COUNTER · 0x16" in home_view
+assert "Индекс записи не считается номером LampNrTexte" in home_view
+assert "func refreshFRM87StatusForDisplay() async" in bluetooth
+assert "await runFRM87StatusProbes()" in bluetooth
+assert "ReportCurrentState only" in bluetooth
+print("PASS: FRM_87 status inspector refreshes documented read-only jobs and presents raw indexed records without guessing ON/OFF semantics")
+
+
+# Status refresh must remain read-only and the research note must match the shipped UI.
+status_refresh = bluetooth[bluetooth.index("func refreshFRM87StatusForDisplay() async"):]
+status_refresh = status_refresh[:status_refresh.index("private func setFRM87OutputSafetyLockout")]
+assert "identityConfirmed" in status_refresh
+assert "obdTestRunning = true" in status_refresh
+assert "await runFRM87StatusProbes()" in status_refresh
+assert "makeLampDigitalRequest" not in status_refresh
+assert "sendFRM87ControlRequest" not in status_refresh
+research_doc = (ROOT / "docs/FRM_OUTPUT_CONTROL_RESEARCH.md").read_text(encoding="utf-8")
+assert "read-only **FRM_87 status inspector**" in research_doc
+assert "original `FRM_87.prg` binary is not present" in research_doc
+print("PASS: status refresh is identity-gated and read-only; documentation records the PRG extraction limitation")
