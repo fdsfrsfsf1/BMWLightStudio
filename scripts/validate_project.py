@@ -399,7 +399,7 @@ assert "@ObservedObject var bluetooth: BluetoothManager" in (ROOT / "BMWLightStu
 assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "Доступны статусы и краткие тесты каналов" not in home
-assert "управление выходами FRM_87" in home
+assert "Доступны прямые команды ON/OFF" in home
 assert "Вернуть управление FRM" in home
 assert "После завершения нажми «Вернуть управление FRM»" in home
 assert "bluetooth.canRunFRM87ManualOutput(for: item)" in home
