@@ -374,7 +374,7 @@ assert "record.rawStatusEvidence" in (ROOT / "BMWLightStudio/BMWProtocolAssessme
 assert "private func statusSummary(for record: BMWFRM87ServiceRecord)" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "индексированных записей выделено · значения RAW" in (ROOT / "BMWLightStudio/BMWProtocolAssessmentView.swift").read_text(encoding="utf-8")
 assert "clearedSnapshot.clear(localIdentifier: localIdentifier)" in bluetooth
-assert "All actuator output remains disabled; the legacy one-shot implementation is not exposed in the UI." in bluetooth
+assert "Manual FRM_87 output control uses the documented SGBD ShortTermAdjustment" in bluetooth
 assert "guard frm87OutputControlVerified else { return false }" in bluetooth
 assert "private let frm87OutputControlVerified = false" in bluetooth
 assert 'guard frm87ExperimentalOutputControlEnabled else {' in bluetooth
@@ -399,11 +399,11 @@ assert "@ObservedObject var bluetooth: BluetoothManager" in (ROOT / "BMWLightStu
 assert "bluetooth: bluetooth" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "Доступны статусы и краткие тесты каналов" not in home
-assert "управление выходами заблокировано до декодирования исходного состояния" in home
-assert "отправка управления заблокирована" in home
-assert "Команда OFF могла бы выключить лампу, которая уже горела до теста" in home
-assert ".disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))" in home
-assert "frm87ExperimentalOutputControlEnabled = false" in bluetooth
+assert "Доступны прямые команды ON/OFF" in home
+assert "Вернуть управление FRM" in home
+assert "После завершения нажми «Вернуть управление FRM»" in home
+assert "bluetooth.canRunFRM87ManualOutput(for: item)" in home
+assert "frm87ExperimentalOutputControlEnabled = true" in bluetooth
 assert "frm87ExperimentalOutputControlEnabled &&" in bluetooth
 assert "ShareLink(item: bluetooth.fullDiagnosticReport)" in home
 assert "LightShowEditorView()" in home
@@ -504,11 +504,11 @@ assert "setFRM87OutputSafetyLockout(true)" in bluetooth
 assert 'UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")' in bluetooth
 assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
 assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "bluetooth.setFRM87ManualOutput(for: function, enabled: selectedOutputEnabled)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "activeFRM87FunctionID" in bluetooth
-assert '"Выполняется…"' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert 'Button("Отправить ON → OFF", role: .destructive)' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "отправка управления заблокирована" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'Button("ВЫКЛ")' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'Button("ВКЛ")' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert "ручные команды ON/OFF" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
 
 
@@ -715,20 +715,24 @@ print("PASS: FRM actuator lockout is checked before BLE writes")
 print("PASS: read-only FRM status probes cannot use ShortTermAdjustment")
 print("PASS: lamp pulse requires the hard verification gate before control requests")
 
-# FRM_87 actuator output remains hard-disabled until raw status values
-# are semantically decoded and the complete restore sequence is field-verified.
+# FRM_87 manual output controls use the documented SGBD job and require
+# exact ECU identity, initialized KWP transport, and explicit release.
 home = (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
-assert "private let frm87ExperimentalOutputControlEnabled = false" in bluetooth
-assert "frm87ExperimentalOutputControlEnabled &&" in bluetooth
-assert "private let frm87OutputControlVerified = false" in bluetooth
-assert ".disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))" in home
-assert "Отправка команд ламп отключена." in home
-assert "bluetooth.performFRM87ExperimentalLampPulse(for: function)" in home  # confirmation action remains unreachable while its entry button is disabled
-assert "STATUS_LAMPEN_DIGITAL" in bluetooth
+assert "private let frm87ExperimentalOutputControlEnabled = true" in bluetooth
+assert "func canRunFRM87ManualOutput(for function: LightFunction) -> Bool" in bluetooth
+assert "func setFRM87ManualOutput(for function: LightFunction, enabled: Bool) async" in bluetooth
+assert "func returnFRM87ManualControlToECU() async" in bluetooth
+assert "frm87ManualControlActive = true" in bluetooth
+assert "request: BMWFRM87OutputControl.returnControlRequest" in bluetooth
+assert 'Button("ВКЛ")' in home and 'Button("ВЫКЛ")' in home
+assert "bluetooth.setFRM87ManualOutput(for: function, enabled: selectedOutputEnabled)" in home
+assert "bluetooth.returnFRM87ManualControlToECU()" in home
+assert "Соединение потеряно при активном управлении FRM" in bluetooth
 assert "BMWFRM87RawStatusDecoder.decode(" in bluetooth
 assert "indexedRecords" in line_transport
 assert "LampNrTexte IDs are documented as ORT arguments" in line_transport
-print("PASS: FRM actuator writes remain hard-disabled while indexed status bytes are undecoded")
+print("PASS: FRM_87 manual ON/OFF control uses exact identity and KWP session gates")
+print("PASS: manual output session requires ReturnControlToECU and locks out after link loss")
 
 
 # The transport screen must show live evidence instead of stale hard-coded

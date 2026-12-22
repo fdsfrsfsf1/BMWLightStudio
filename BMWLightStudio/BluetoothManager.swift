@@ -328,11 +328,11 @@ final class BluetoothManager: NSObject, ObservableObject {
     @Published private(set) var lightTestRunning = false
     @Published private(set) var lastLampTestMessage = "Тест ламп не запускался"
     @Published private(set) var activeFRM87FunctionID: String?
-    // Output activation stays hard-disabled until status layouts and the exact
-    // FRM_87 control/restore sequence are independently verified on the vehicle.
-    // All actuator output remains disabled; the legacy one-shot implementation is not exposed in the UI.
+    // Manual FRM_87 output control uses the documented SGBD ShortTermAdjustment
+    // job and exact ECU identity gate. Acknowledgement is not proof of physical lamp output.
     private let frm87OutputControlVerified = false
-    private let frm87ExperimentalOutputControlEnabled = false
+    private let frm87ExperimentalOutputControlEnabled = true
+    @Published private(set) var frm87ManualControlActive = false
     private let frm87SafetyLockoutKey = "BMWLightStudio.FRM87OutputSafetyLockout"
     @Published private(set) var frm87OutputSafetyLockout = UserDefaults.standard.bool(forKey: "BMWLightStudio.FRM87OutputSafetyLockout")
 
@@ -921,6 +921,87 @@ final class BluetoothManager: NSObject, ObservableObject {
             Set(channels).count == channels.count &&
             channels.allSatisfy { $0 <= 0x1F } &&
             ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber })
+    }
+
+    /// Direct FRM_87 output control using the documented STEUERN_LAMPEN_DIGITAL job.
+    /// This keeps the KWP output-control override active until ReturnControlToECU.
+    func canRunFRM87ManualOutput(for function: LightFunction) -> Bool {
+        let channels = function.frm87LampReferenceIDs
+        return isConnected &&
+            obdReady &&
+            bmwGT1ProfileReady &&
+            bmwProtocolInitialized &&
+            !obdTestRunning &&
+            !lightTestRunning &&
+            !frm87OutputSafetyLockout &&
+            channels.count > 0 &&
+            channels.count <= 4 &&
+            Set(channels).count == channels.count &&
+            channels.allSatisfy { $0 <= 0x1F } &&
+            ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber })
+    }
+
+    func setFRM87ManualOutput(for function: LightFunction, enabled: Bool) async {
+        guard canRunFRM87ManualOutput(for: function) ||
+              (frm87ManualControlActive && isConnected && !lightTestRunning &&
+               ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber })) else {
+            lastLampTestMessage = "Команда не отправлена: нет активного KWP-соединения, точной идентификации FRM_87 или доступного канала."
+            return
+        }
+
+        let channels = function.frm87LampReferenceIDs
+        guard !channels.isEmpty, channels.count <= 4,
+              Set(channels).count == channels.count,
+              channels.allSatisfy({ $0 <= 0x1F }) else { return }
+
+        lightTestRunning = true
+        activeFRM87FunctionID = function.id
+        // A timeout can still mean the ECU accepted the request. Treat the
+        // control session as active until ReturnControlToECU is acknowledged.
+        frm87ManualControlActive = true
+        defer {
+            activeFRM87FunctionID = nil
+            lightTestRunning = false
+        }
+
+        for channel in channels {
+            let request = BMWFRM87OutputControl.makeLampDigitalRequest(
+                channelID: channel,
+                enabled: enabled
+            )
+            let record = await sendFRM87ControlRequest(
+                name: "MANUAL_\(enabled ? "ON" : "OFF")_\(String(format: "%02X", channel))",
+                request: request,
+                localIdentifier: 0x01,
+                positiveResponsePrefix: [0x70, 0x01]
+            )
+            guard record.status == .positive else {
+                setFRM87OutputSafetyLockout(true)
+                lastLampTestMessage = "FRM не подтвердил команду для канала 0x\(String(format: "%02X", channel)). Сеанс управления оставлен активным; попробуй вернуть управление FRM."
+                return
+            }
+        }
+
+        lastLampTestMessage = "FRM положительно ответил на команду \(enabled ? "ON" : "OFF") для «\(function.title)». Управление остаётся у диагностического тестера до команды возврата."
+    }
+
+    func returnFRM87ManualControlToECU() async {
+        guard isConnected, !lightTestRunning, frm87ManualControlActive else { return }
+        lightTestRunning = true
+        defer { lightTestRunning = false }
+        let record = await sendFRM87ControlRequest(
+            name: "MANUAL_RETURN_CONTROL_TO_ECU",
+            request: BMWFRM87OutputControl.returnControlRequest,
+            localIdentifier: 0x01,
+            positiveResponsePrefix: [0x70, 0x01]
+        )
+        if record.status == .positive {
+            frm87ManualControlActive = false
+            lastLampTestMessage = "FRM подтвердил ReturnControlToECU. Управление выходами возвращено блоку автомобиля."
+        } else {
+            setFRM87OutputSafetyLockout(true)
+            lastLampTestMessage = "Не удалось подтвердить ReturnControlToECU. Не отключай питание автомобиля; выключи зажигание и отсоедини адаптер для сброса диагностического управления."
+        }
     }
 
     func performFRM87ExperimentalLampPulse(for function: LightFunction) async {
@@ -1597,6 +1678,17 @@ final class BluetoothManager: NSObject, ObservableObject {
         guard !lightTestRunning else {
             lastLampTestMessage = "Отключение заблокировано до завершения теста и возврата управления FRM."
             log("BLE disconnect blocked while FRM_87 output test is running")
+            return
+        }
+
+        if frm87ManualControlActive {
+            Task {
+                await returnFRM87ManualControlToECU()
+                if !frm87ManualControlActive {
+                    self.disconnect()
+                }
+            }
+            lastLampTestMessage = "Сначала возвращаю управление FRM блоку автомобиля…"
             return
         }
 
@@ -2361,6 +2453,11 @@ extension BluetoothManager: CBCentralManagerDelegate {
     }
 
     private func resetTransportState(message: String) {
+        if frm87ManualControlActive {
+            setFRM87OutputSafetyLockout(true)
+            lastLampTestMessage = "Соединение потеряно при активном управлении FRM. Блокировка сохранена до выключения зажигания и отключения адаптера."
+            frm87ManualControlActive = false
+        }
         testTask?.cancel()
         testTask = nil
 
