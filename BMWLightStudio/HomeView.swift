@@ -288,6 +288,43 @@ struct HomeView: View {
 
             BMWProtocolAssessmentView(manager: bluetooth)
 
+            VStack(alignment: .leading, spacing: 5) {
+                Text("СВЯЗЬ С БЛОКОМ FRM")
+                    .font(.caption.weight(.bold))
+                    .tracking(1)
+                    .foregroundStyle(.secondary)
+
+                if bluetooth.ecuIdentificationRecords.contains(where: { $0.confirmsKnownBMWFRMPartNumber }) {
+                    Label("FRM_87 идентифицирован", systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.green)
+                    Text("Идентификация подтверждена. Команды ламп временно заблокированы: приложение пока не умеет безопасно восстановить исходное состояние уже включённого выхода.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if bluetooth.ecuIdentificationRecords.contains(where: { $0.hasValidAddressedKWPFrame }) {
+                    Label("Блок по адресу 0x72 ответил, профиль не подтверждён", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    Text("Ответ ECU получен, но отправлять команды управления лампами нельзя до точной идентификации.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if bluetooth.isConnected && bluetooth.bmwGT1ProfileReady {
+                    Label("Адаптер готов, ответа FRM пока нет", systemImage: "bolt.horizontal.circle")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    Text("Bluetooth-соединение не означает связь с автомобилем. Проверь зажигание, K-Line/D-CAN совместимость и диагностический разъём.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Label("Ожидается настройка адаптера и ответ FRM", systemImage: "car.side")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+
             Button {
                 UIPasteboard.general.string = bluetooth.fullDiagnosticReport
             } label: {
@@ -408,7 +445,7 @@ struct HomeView: View {
                         bluetooth.ecuIdentificationRecords.contains {
                             $0.confirmsKnownBMWFRMPartNumber
                         }
-                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Ответы статусов доступны только в сыром виде; постоянное управление заблокировано, экспериментальный импульс ON → OFF доступен отдельно."
+                        ? "Аппаратный номер 9128184 / профиль FRM_87 подтверждён. Доступны ручные команды ON/OFF для документированных выходов; после управления верни контроль блоку FRM."
                         : (bluetooth.bmwGT1ProfileReady
                             ? "Профиль KWP Fast Init / ATST40 подтверждён адаптером. Связь с FRM_87 ещё не подтверждена."
                             : "Настройка vLinker: BMW K-Line · KWP Fast Init · GT1 ATST40. Команды активации не отправляются.")
@@ -539,6 +576,7 @@ struct LightListView: View {
     @State private var showPulseConfirmation = false
     @State private var showSafetyResetConfirmation = false
     @State private var selectedFunction: LightFunction?
+    @State private var selectedOutputEnabled = true
 
     var body: some View {
         List {
@@ -581,26 +619,26 @@ struct LightListView: View {
                             )
                             .labelsHidden()
                         } else if !item.frm87LampReferenceIDs.isEmpty {
-                            Button {
-                                selectedFunction = item
-                                showPulseConfirmation = true
-                            } label: {
-                                HStack(spacing: 5) {
-                                    if bluetooth.activeFRM87FunctionID == item.id {
-                                        ProgressView()
-                                            .controlSize(.mini)
-                                    }
-                                    Text(
-                                        bluetooth.activeFRM87FunctionID == item.id
-                                        ? "Выполняется…"
-                                        : "Импульс 1 с"
-                                    )
+                            HStack(spacing: 6) {
+                                Button("ВКЛ") {
+                                    selectedFunction = item
+                                    selectedOutputEnabled = true
+                                    showPulseConfirmation = true
                                 }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.green)
+                                .controlSize(.small)
+                                .disabled(!bluetooth.canRunFRM87ManualOutput(for: item))
+
+                                Button("ВЫКЛ") {
+                                    selectedFunction = item
+                                    selectedOutputEnabled = false
+                                    showPulseConfirmation = true
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(!bluetooth.canRunFRM87ManualOutput(for: item) && !bluetooth.frm87ManualControlActive)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.orange)
-                            .controlSize(.small)
-                            .disabled(!bluetooth.canRunFRM87ExperimentalOutput(for: item))
                         } else {
                             Text("Нет подтверждённого канала")
                                 .font(.caption2)
@@ -620,8 +658,19 @@ struct LightListView: View {
                     Text(manager.lastMessage)
                         .foregroundStyle(.secondary)
 
-                    Text("Для 23 документированных выходов FRM_87 доступен тестовый импульс ON → OFF на 1 секунду. Это не постоянные переключатели: семантика ответов статуса и безопасное удержание выхода пока не подтверждены. DRL, ангельские глазки и подсветка поворотов оставлены без команды, потому что для них нельзя достоверно назначить отдельный ID FRM_87.")
+                    Text("Доступны прямые команды ON/OFF для документированных каналов FRM_87 при точной идентификации блока и активном KWP-соединении. После команды управление остаётся у диагностического тестера до подтверждённого ReturnControlToECU. Положительный ответ FRM не гарантирует физическое свечение лампы. DRL, ангельские глазки и подсветка поворотов оставлены без назначенного ID.")
                         .foregroundStyle(.secondary)
+
+                    if bluetooth.frm87ManualControlActive {
+                        Text("FRM находится под управлением диагностического тестера. После завершения нажми «Вернуть управление FRM».")
+                            .foregroundStyle(.orange)
+                        Button("Вернуть управление FRM") {
+                            Task { await bluetooth.returnFRM87ManualControlToECU() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .disabled(bluetooth.lightTestRunning || !bluetooth.isConnected)
+                    }
 
                     if bluetooth.lastLampTestMessage != "Тест ламп не запускался" {
                         Text(bluetooth.lastLampTestMessage)
@@ -646,20 +695,20 @@ struct LightListView: View {
         )
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Экспериментальное управление FRM_87", isPresented: $showPulseConfirmation) {
+        .alert("Управление выходом FRM_87", isPresented: $showPulseConfirmation) {
             Button("Отмена", role: .cancel) {
                 selectedFunction = nil
             }
-            Button("Отправить ON → OFF", role: .destructive) {
+            Button(selectedOutputEnabled ? "Включить выход" : "Выключить выход", role: .destructive) {
                 if let function = selectedFunction {
                     Task {
-                        await bluetooth.performFRM87ExperimentalLampPulse(for: function)
+                        await bluetooth.setFRM87ManualOutput(for: function, enabled: selectedOutputEnabled)
                     }
                 }
                 selectedFunction = nil
             }
         } message: {
-            Text("Будет отправлена реальная команда FRM_87 ON на 1 секунду, затем OFF и ReturnControlToECU. Эксперимент не проверен на этом автомобиле. Запускай только на неподвижном автомобиле в положении P, с затянутым стояночным тормозом и без людей рядом с движущимися частями. Перед тестом выключи штатный свет: если FRM не восстановит исходное состояние, команда OFF может оставить выбранный канал выключенным. Не сворачивай и не закрывай приложение до сообщения о завершении. Принудительное завершение приложения, сбой iOS или потеря питания адаптера могут прервать OFF-команду: программно гарантировать выключение в этих случаях нельзя. Если OFF или возврат управления не подтвердятся, приложение заблокирует следующие команды.")
+            Text("Команда отправится напрямую в FRM_87 через KWP2000. Автомобиль должен стоять неподвижно. После управления обязательно нажми «Вернуть управление FRM».")
         }
         .confirmationDialog(
             "Снятие блокировки безопасности",

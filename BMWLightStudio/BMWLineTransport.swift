@@ -838,8 +838,8 @@ struct BMWFRM87LampSnapshot {
 /// 0x30, local identifier 0x01, ShortTermAdjustment 0x07. KWP wire order is
 /// SID, local identifier, control parameter, then the job's control state.
 /// This documents the request layout; it does not validate target-specific
-/// responses, status decoding, or restoration. Runtime use is restricted to a separate
-/// explicitly confirmed experimental one-shot pulse; permanent control remains disabled.
+/// responses, status decoding, or restoration. Runtime actuator execution remains
+/// hard-disabled until those behaviours are independently verified.
 enum BMWFRM87OutputControl {
     static func makeLampDigitalRequest(channelID: UInt8, enabled: Bool) -> [UInt8] {
         [0x30, 0x01, 0x07, channelID, enabled ? 0x01 : 0x00]

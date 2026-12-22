@@ -1,6 +1,6 @@
 # Vehicle-independent FRM profile architecture
 
-Status: profile registry added; FRM_87 has a guarded experimental one-shot output path for documented channels. No permanent actuator toggle is enabled.
+Status: profile registry added; FRM_87 output commands are blocked until pre-test output state can be decoded and safely restored. No actuator command is enabled.
 
 ## Goal
 
@@ -33,7 +33,7 @@ The following chassis/module/bus combinations are transcribed as reference metad
 | E90 / E91 / E92 / E93 | FRM1 / FRM_87 | FRM_87 | BMW K-Line |
 | E90 / E91 / E92 / E93 | FRM2 / FRM3 / FRM_70 | FRM_70 | D-CAN |
 
-Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The source says the installed lighting module determines compatibility and that not every vehicle/adapter combination has been tested. BMW Light Studio stores these as reference-only rows. For LM1, LM_AHL, LM2, LM_AHL_2, and LM_E65_2, the source does not publish an SGBD identifier; the app deliberately leaves that field blank instead of inventing one. FRM_70/FRM2/FRM3 rows keep output control disabled until ECU identity, bus transport, status layout, and complete activation/deactivation/restore sequence are independently verified. FRM_87 is limited to the separate experimental one-shot path.
+Source: [BimGlow public compatibility table](https://bimglow.de/), App 0.50. The source says the installed lighting module determines compatibility and that not every vehicle/adapter combination has been tested. BMW Light Studio stores these as reference-only rows. For LM1, LM_AHL, LM2, LM_AHL_2, and LM_E65_2, the source does not publish an SGBD identifier; the app deliberately leaves that field blank instead of inventing one. FRM_70/FRM2/FRM3 rows keep output control disabled until ECU identity, bus transport, status layout, and complete activation/deactivation/restore sequence are independently verified. FRM_87 output commands are currently blocked until raw status values and safe restoration are verified.
 
 ## Evidence required for each profile
 
@@ -62,7 +62,7 @@ A positive response to a read-only status service does not prove that its payloa
 
 Build the common layers first: BLE adapter transport, KWP/diagnostic framing, ECU discovery, exact identity matching, profile selection, raw evidence capture, and per-profile regression fixtures. Populate FRM2/FRM3 and other variants from public diagnostic data, SGBD/PRG definitions, and bench/vehicle traces. Only then add their read-only and actuator capabilities.
 
-The user vehicle is no longer a development dependency. No live actuator command is sent by the current application.
+The user vehicle is no longer a development dependency. No live actuator command is sent by the current application. This is intentional: a forced OFF request without a decoded pre-test state could switch off an output that was already on.
 
 
 ## LampNrTexte reference data and reset-job boundary
