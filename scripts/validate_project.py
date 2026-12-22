@@ -506,7 +506,7 @@ assert "clearFRM87OutputSafetyLockoutAfterPowerCycle" in bluetooth
 assert "Подтверждаю: зажигание выключено, адаптер отключён" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "bluetooth.setFRM87ManualOutput(for: function, enabled: selectedOutputEnabled)" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "activeFRM87FunctionID" in bluetooth
-assert '"Выполняется…"' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
+assert 'Button("ВЫКЛ")' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert 'Button("ВКЛ")' in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "ручные команды ON/OFF" in (ROOT / "BMWLightStudio/HomeView.swift").read_text(encoding="utf-8")
 assert "_RESET_KURZSCHLUSS_SPERRE" not in bluetooth
