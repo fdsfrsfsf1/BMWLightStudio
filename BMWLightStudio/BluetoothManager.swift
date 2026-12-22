@@ -935,7 +935,6 @@ final class BluetoothManager: NSObject, ObservableObject {
             !obdTestRunning &&
             !lightTestRunning &&
             !frm87OutputSafetyLockout &&
-            !frm87ManualControlActive &&
             channels.count > 0 &&
             channels.count <= 4 &&
             Set(channels).count == channels.count &&
